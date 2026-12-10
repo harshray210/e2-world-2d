@@ -421,6 +421,14 @@ window.E2Euro = (() => {
     place('ferry-e2', 'E2 Ferry Dock', FERRY_E2.stand[0], FERRY_E2.stand[1], 90);
     place('ferry-euro', 'Euroville Ferry', FERRY_EURO.stand[0], FERRY_EURO.stand[1], 90);
 
+    /* Euroville welcome board: use the same mission UI as E2, with a short
+       tour that introduces the train, landmarks, interiors and return ferry. */
+    prop('euroWaySign', 7578, 1168);
+    spot(7578, 1184, 38, 'Read', 'the Euroville welcome board', [
+      'Start a little tour of Euroville: ride the Euro Express, visit Paris and London, then come home by ferry.',
+      'The train loops through the continent. Catch it at any station when it stops.'
+    ]);
+
     prop('ferrySign', FERRY_E2.sign[0], FERRY_E2.sign[1]);
     prop('ferrySign', FERRY_EURO.sign[0], FERRY_EURO.sign[1]);
 
@@ -870,6 +878,23 @@ window.E2Euro = (() => {
       for (const c of F.critters || []) { if (c && inPaint(c.x || 0, c.y || 0)) continue; W.CRITTERS.push(c); }
     }
 
+    // Join the Berlin boulevard to the eastern vineyard road. Keep the rest of
+    // the painting's collision, but clear the common road across their seam.
+    prop('berlinVineyardJoin', 12816, 1249);
+    const road = { x: 12816, y: 1478, w: 160, h: 30 };
+    const clipped = [];
+    for (const [x, y, w, h] of W.WALLS) {
+      const x0 = Math.max(x, road.x), y0 = Math.max(y, road.y);
+      const x1 = Math.min(x + w, road.x + road.w), y1 = Math.min(y + h, road.y + road.h);
+      if (x0 >= x1 || y0 >= y1) { clipped.push([x, y, w, h]); continue; }
+      if (y < y0) clipped.push([x, y, w, y0 - y]);
+      if (y1 < y + h) clipped.push([x, y1, w, y + h - y1]);
+      if (x < x0) clipped.push([x, y0, x0 - x, y1 - y0]);
+      if (x1 < x + w) clipped.push([x1, y0, x + w - x1, y1 - y0]);
+    }
+    W.WALLS.splice(0, W.WALLS.length, ...clipped);
+    W.WALKABLE.push(road);
+
   }
 
 
@@ -1021,6 +1046,7 @@ window.E2Euro = (() => {
       P.dir = dest === FERRY_E2 ? 1 : 2; /* face inland: E2 west toward land, Euro east toward London */
       P.mv = false;
     }
+    if (dest === FERRY_E2 && window.E2Game && window.E2Game.boardDone) window.E2Game.boardDone('euro_return');
     ferryRide = null;
     if (game && game.banner) game.banner(dest === FERRY_EURO ? 'Euroville Harbour' : 'E2 Ferry Dock', 'You have arrived. The ferry is free anytime.', 2400);
     try { if (window.sfx && sfx.out) sfx.out(); } catch (e) {}
@@ -1114,6 +1140,7 @@ window.E2Euro = (() => {
     if (P.car) { P.car.v = 0; P.car = null; }
     P.ride = null; P.mount = null; P.train = false;
     xt.riding = true;
+    if (window.E2Game && window.E2Game.boardDone) window.E2Game.boardDone('euro_train');
     if (xt.dwell < 3) xt.dwell = 3;
     P.x = xtrain.x; P.y = xtrain.y; P.dir = xtrain.dir; P.mv = false;
     if (game.banner) game.banner('Euro Express', 'All aboard', 1600);
