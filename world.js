@@ -461,13 +461,13 @@ window.E2World = (() => {
         ['chadwick', 677, 314, ['Believe. That is the whole talk. It still takes me an hour.', 'My gym is down by the beach road. Go lift something.']],
         ['dinesh', 855, 397, ['Lead dev. I wrote half of this island in my head.', 'If the train ever stops, it was not me.', 'The Library never really closes.'], true],
         ['haddie', 432, 385, ['I am Haddie. I run Hiring HQ, so every new face on E2 says hello to me first.', 'Tell me what you love to make. I will find you the right desk.', 'Best seat in the office? Anywhere the team is.']]] },
-    chateau: { name: 'Chateau', bg: 'room-chateau.jpg?v=3', pw: 934, ph: 350, ref: [2076, 779], inset: [36, 115, 36], dx: 417, exitW: 380, doorY: 158,
-      doors: [[113, 'dave'], [214, 'harsh'], [315, 'asif'], [417, 'raj'], [518, 'tony'], [619, 'ermalieh'], [720, 'subhadeep'], [820, 'ralph']],
+    chateau: { name: 'Chateau', bg: 'room-chateau.jpg?v=4', pw: 1037, ph: 350, ref: [2304, 779], inset: [36, 115, 36], dx: 514, exitW: 480, doorY: 158,
+      doors: [[113, 'dave'], [217, 'harsh'], [312, 'asif'], [415, 'raj'], [514, 'tony'], [617, 'ermalieh'], [717, 'subhadeep'], [820, 'ralph'], [920, 'irish']],
       props: [], npcs: [],
       rects: [
-        [0, 0, 2076, 320],
+        [0, 0, 2304, 320],
         [70, 370, 75, 205], [75, 540, 80, 125],
-        [1940, 210, 75, 140], [1927, 370, 110, 205], [1937, 540, 80, 125]
+        [2168, 210, 75, 140], [2155, 370, 110, 205], [2165, 540, 80, 125]
       ] },
     davehouse: { name: 'The Morning Room', bg: 'room-dave-office-clean.webp', pw: 512, ph: 288, charScale: 2, ref: [1672, 941], inset: [40, 470, 40], dx: 256, exitW: 36, doorY: 160,
       doors: [[61, 'davebed'], [171, 'davekitchen'], [281, 'daveliving'], [413, 'davegym']],
@@ -520,6 +520,9 @@ window.E2World = (() => {
     ralph: { name: "Ralph's Room", bg: 'room-ralph.jpg', pw: 352, ph: 235, ref: [1024, 683], inset: [35, 160, 40], dx: 179, exitW: 40, props: [], npcs: [],   // Ralph's room, art from his own LlamaChat post "New character and room for me!!" (Dec 2026); he is the game maker, so desk + arcade cabinet carry the room
       rects: [[0, 647, 337, 36], [703, 647, 321, 36], [337, 567, 103, 97], [600, 567, 103, 97], [20, 37, 327, 270], [167, 250, 87, 93], [443, 200, 240, 113], [360, 167, 83, 133], [673, 27, 327, 300], [667, 243, 83, 100], [27, 357, 113, 213], [163, 417, 160, 173], [720, 400, 220, 170], [907, 307, 117, 93]],
       spots: [[253, 347, 55, 'Work at', "Ralph's desk", 'me', ['Two screens: code on one, a brand new game world growing on the other.', 'This is where Ralph builds the games the island plays.']], [87, 610, 40, 'Play', 'the arcade cabinet', 'me', ['Ralph built this cabinet himself. The high score table is just his name, ten times.']], [220, 620, 40, 'Listen to', 'the record player', 'me', ['Vinyl only. Ralph says games code better with a record on.']], [563, 360, 45, 'Watch', 'the rain', 'me', ['Rain on the glass, the city glowing below. Good thinking weather.']]] },
+    irish: { name: "Irish's Room", bg: 'room-irish.jpg?v=2', pw: 384, ph: 218, ref: [1024, 580], inset: [35, 165, 35], dx: 188, exitW: 40, props: [], npcs: [],
+      rects: [[0, 535, 435, 45], [570, 535, 454, 45], [345, 505, 70, 45], [585, 505, 70, 45], [105, 130, 265, 100], [105, 180, 95, 100], [225, 195, 65, 85], [375, 165, 75, 105], [440, 200, 145, 75], [575, 165, 65, 105], [620, 110, 280, 210], [115, 305, 75, 115], [190, 325, 95, 85], [645, 330, 65, 105], [725, 355, 145, 85], [695, 440, 95, 75], [870, 360, 120, 160]],
+      spots: [[255, 285, 52, 'Check out', "Irish's desk", 'me', ['Dual monitors, pink mechanical keyboard, and a glowing PC tower.', 'Cozy setup for gaming, coding, and late-night music.']], [220, 465, 55, 'Dance on', 'the dance pad', 'me', ['Arrows light up in neon pink! Left, up, down, right — full combo!']], [175, 415, 48, 'Play a song on', 'the jukebox', 'me', ['Classic jukebox right next to the vinyl collection. Instant good vibes.']], [760, 335, 55, 'Say hi to', 'the plushie collection', 'me', ['Bears, bunnies, and pastel plushies guarding the loft bed.']], [512, 280, 50, 'Look out', 'the window', 'me', ['Purple twilight over the city skyline, with fairy lights overhead.']], [765, 435, 48, 'Chill on', 'the beanbag', 'me', ['Cozy pink beanbag right in front of the console and TV.']]] },
     e2lookout: {
       name: 'E2 Lookout Deck',
       bg: 'room-e2-lookout.webp?v=1',
