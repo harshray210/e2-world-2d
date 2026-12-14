@@ -728,33 +728,53 @@ window.E2Art = (() => {
       left.src = 'euro-berlin-band.webp'; right.src = 'euro-gap-east-vineyards-band.webp';
       return propCache[key] = c;
     }
-    if (name === 'provenceband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-provence-band.webp'; return propCache[key] = c; }
-    if (name === 'italyband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-italy-band.webp'; return propCache[key] = c; }
-    if (name === 'parisband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-paris-band.webp'; return propCache[key] = c; }
-    if (name === 'londonband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-london-band.webp'; return propCache[key] = c; }
-    if (name === 'gapsouthcoast') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-gap-south-coast-band.webp'; return propCache[key] = c; }
-    if (name === 'gapwestcoast') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-gap-west-coast-band.webp'; return propCache[key] = c; }
-    if (name === 'gapsouthernplains') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-gap-southern-plains-band.webp'; return propCache[key] = c; }
-    if (name === 'gapeastvineyards') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-gap-east-vineyards-band.webp'; return propCache[key] = c; }
-    if (name === 'gapeastmountains') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-gap-east-mountains-band.webp'; return propCache[key] = c; }
-    if (name === 'gapnorthfields') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-gap-north-fields-band.webp'; return propCache[key] = c; }
-    if (name === 'lighthouseband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-lighthouse-band.webp'; return propCache[key] = c; }
-    if (name === 'beachesband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-beaches-band.webp'; return propCache[key] = c; }
-    if (name === 'pisaband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-pisa-band.webp'; return propCache[key] = c; }
-    if (name === 'genevaband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-geneva-band.webp'; return propCache[key] = c; }
-    if (name === 'observatoryband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-observatory-band.webp'; return propCache[key] = c; }
-    if (name === 'castleeband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-castlee-band.webp'; return propCache[key] = c; }
-    if (name === 'castlewband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-castlew-band.webp'; return propCache[key] = c; }
-    if (name === 'alpinevillageband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-alpinevillage-band.webp'; return propCache[key] = c; }
-    if (name === 'blackforestband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-blackforest-band.webp'; return propCache[key] = c; }
-    if (name === 'pineforestband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-pineforest-band.webp'; return propCache[key] = c; }
-    if (name === 'stationband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-station-band.webp'; return propCache[key] = c; }
-    if (name === 'greekband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-greek-band.webp'; return propCache[key] = c; }
-    if (name === 'barcelonaband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-barcelona-band.webp'; return propCache[key] = c; }
-    if (name === 'veniceband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-venice-band.webp'; return propCache[key] = c; }
-    if (name === 'berlinband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-berlin-band.webp'; return propCache[key] = c; }
-    if (name === 'alpsband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-alps-band.webp'; return propCache[key] = c; }
-    if (name === 'dutchband') { const [c, g] = mk(1440, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-dutch-band.webp'; return propCache[key] = c; }
+    if (name === 'provenceband' || name === 'italyband' || name === 'parisband' || name === 'londonband' ||
+        name === 'gapsouthcoast' || name === 'gapwestcoast' || name === 'gapsouthernplains' ||
+        name === 'gapeastvineyards' || name === 'gapeastmountains' || name === 'gapnorthfields' ||
+        name === 'lighthouseband' || name === 'beachesband' || name === 'pisaband' || name === 'genevaband' ||
+        name === 'observatoryband' || name === 'castleeband' || name === 'castlewband' ||
+        name === 'alpinevillageband' || name === 'blackforestband' || name === 'pineforestband' ||
+        name === 'stationband' || name === 'greekband' || name === 'barcelonaband' || name === 'veniceband' ||
+        name === 'berlinband' || name === 'alpsband' || name === 'dutchband') {
+      const BAND_FILES = {
+        provenceband: 'euro-provence-band.webp', italyband: 'euro-italy-band.webp',
+        parisband: 'euro-paris-band.webp', londonband: 'euro-london-band.webp',
+        gapsouthcoast: 'euro-gap-south-coast-band.webp', gapwestcoast: 'euro-gap-west-coast-band.webp',
+        gapsouthernplains: 'euro-gap-southern-plains-band.webp', gapeastvineyards: 'euro-gap-east-vineyards-band.webp',
+        gapeastmountains: 'euro-gap-east-mountains-band.webp', gapnorthfields: 'euro-gap-north-fields-band.webp',
+        lighthouseband: 'euro-lighthouse-band.webp', beachesband: 'euro-beaches-band.webp',
+        pisaband: 'euro-pisa-band.webp', genevaband: 'euro-geneva-band.webp',
+        observatoryband: 'euro-observatory-band.webp', castleeband: 'euro-castlee-band.webp',
+        castlewband: 'euro-castlew-band.webp', alpinevillageband: 'euro-alpinevillage-band.webp',
+        blackforestband: 'euro-blackforest-band.webp', pineforestband: 'euro-pineforest-band.webp',
+        stationband: 'euro-station-band.webp', greekband: 'euro-greek-band.webp',
+        barcelonaband: 'euro-barcelona-band.webp', veniceband: 'euro-venice-band.webp',
+        berlinband: 'euro-berlin-band.webp', alpsband: 'euro-alps-band.webp',
+        dutchband: 'euro-dutch-band.webp'
+      };
+      const [c, g] = mk(1440, 480), im = new Image();
+      im.onload = () => {
+        g.imageSmoothingEnabled = false;
+        g.drawImage(im, 0, 0, c.width, c.height);
+        g.save();
+        g.globalCompositeOperation = 'destination-out';
+        const m = 32;
+        const fadeEdge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+          const gr = g.createLinearGradient(x0, y0, x1, y1);
+          gr.addColorStop(0, 'rgba(0,0,0,1)');
+          gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gr;
+          g.fillRect(rx, ry, rw, rh);
+        };
+        fadeEdge(0, 0, m, 0, 0, 0, m, c.height);
+        fadeEdge(c.width, 0, c.width - m, 0, c.width - m, 0, m, c.height);
+        fadeEdge(0, 0, 0, m, 0, 0, c.width, m);
+        fadeEdge(0, c.height, 0, c.height - m, 0, c.height - m, c.width, m);
+        g.restore();
+      };
+      im.src = BAND_FILES[name];
+      return propCache[key] = c;
+    }
     if (name === 'skiresort') { const [c, g] = mk(144, 219), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'ski-resort.webp'; return propCache[key] = c; }
     if (name === 'dirtbikew' || name === 'dirtbikeo') { const [c, g] = mk(38, 25), /* Dave, Dec 2 2026: the parked track bikes were twice too big, halved from 76x50 */ im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = name === 'dirtbikew' ? 'bike-white2.webp?v=1' : 'bike-orange2.webp?v=1'; return propCache[key] = c; }
     if (name === 'vendgrape') { const [c, g] = mk(44, 66), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'vending-grape.webp?v=2'; return propCache[key] = c; }
