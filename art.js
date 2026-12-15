@@ -89,6 +89,19 @@ window.E2Art = (() => {
   function drawDecal(g, d) {
     const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     if (d.t === 'cobble' || d.t === 'plaza') {
+      if (d.x >= 6240 && euroReady) {
+        const pat = euroPat(g, PATH);
+        if (pat) {
+          g.save();
+          g.fillStyle = pat;
+          g.fillRect(d.x, d.y, d.w, d.h);
+          g.strokeStyle = 'rgba(120,98,68,.45)';
+          g.lineWidth = 1.5;
+          g.strokeRect(d.x + .75, d.y + .75, d.w - 1.5, d.h - 1.5);
+          g.restore();
+          return;
+        }
+      }
       const a = d.t === 'cobble' ? ['#b9b2a6', '#a59e92', '#cdc7bb'] : ['#e6dcc6', '#d2c7ae', '#f3ecda'];
       P(d.x, d.y, d.w, d.h, a[0]);
       for (let y = d.y; y < d.y + d.h; y += 6) for (let x = d.x - ((y / 6) % 2 ? 4 : 0); x < d.x + d.w; x += 8) { const xx = Math.max(d.x, x), ww = Math.min(x + 7, d.x + d.w) - xx, hh = Math.min(5, d.y + d.h - y); if (ww > 0) { P(xx, y, ww, hh, hash(x, y) < .3 ? a[2] : a[0]); P(xx, y + hh, ww, 1, a[1]); if (x + 7 < d.x + d.w) P(x + 7, y, 1, hh + 1, a[1]); } }
@@ -213,6 +226,93 @@ window.E2Art = (() => {
     schedulePreRender();
   }
   function ensureIdle() { if (idleStarted) return; idleStarted = true; schedulePreRender(); }
+  /* ---------- Euroville 3x High-Res Painterly Terrain ---------- */
+  let euroReady = false, euroStarted = false;
+  const euroCanv = {};
+  function makeMirrorTile(srcIm, sx, sy, sw, sh, tint) {
+    const [c, g] = mk(sw * 2, sh * 2);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(srcIm, sx, sy, sw, sh, 0, 0, sw, sh);
+    g.save(); g.translate(sw * 2, 0); g.scale(-1, 1); g.drawImage(srcIm, sx, sy, sw, sh, 0, 0, sw, sh); g.restore();
+    g.save(); g.translate(0, sh * 2); g.scale(1, -1); g.drawImage(srcIm, sx, sy, sw, sh, 0, 0, sw, sh); g.restore();
+    g.save(); g.translate(sw * 2, sh * 2); g.scale(-1, -1); g.drawImage(srcIm, sx, sy, sw, sh, 0, 0, sw, sh); g.restore();
+    if (tint) { g.fillStyle = tint; g.fillRect(0, 0, sw * 2, sh * 2); }
+    return c;
+  }
+  function makePainterlyTile(base, cols, specks) {
+    const S = 144, [c, g] = mk(S, S);
+    g.fillStyle = base; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 180; i++) {
+      const x = hash(i, 1, 9) * S, y = hash(i, 2, 9) * S, rx = 5 + hash(i, 3, 9) * 11, ry = 3 + hash(i, 4, 9) * 7;
+      g.fillStyle = cols[i % cols.length];
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        if (x + ox + rx < 0 || x + ox - rx > S || y + oy + ry < 0 || y + oy - ry > S) continue;
+        g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, hash(i, 5, 9) * 3.14, 0, 6.29); g.fill();
+      }
+    }
+    if (specks) for (let i = 0; i < 65; i++) {
+      g.fillStyle = specks[i % specks.length];
+      g.beginPath(); g.arc(hash(i, 6, 3) * S, hash(i, 7, 3) * S, 1 + hash(i, 8, 3) * 1.4, 0, 6.29); g.fill();
+    }
+    return c;
+  }
+  function initEuroTex() {
+    if (euroStarted || typeof Image === 'undefined') return;
+    euroStarted = true;
+    euroCanv[GRASS] = makePainterlyTile('#74be3e', ['rgba(134,206,68,.42)', 'rgba(92,162,44,.38)', 'rgba(156,220,86,.30)', 'rgba(78,144,38,.28)'], ['rgba(255,244,168,.55)', 'rgba(255,255,240,.45)', 'rgba(245,176,204,.42)']);
+    euroCanv[FOREST] = makePainterlyTile('#4c8f32', ['rgba(60,124,38,.48)', 'rgba(92,158,52,.36)', 'rgba(38,94,26,.40)'], ['rgba(148,202,84,.35)']);
+    euroCanv[ROCK] = makePainterlyTile('#8a8784', ['rgba(116,112,108,.45)', 'rgba(156,152,146,.42)', 'rgba(92,88,84,.40)'], ['rgba(200,196,188,.35)']);
+    euroReady = true;
+    const clearEuroChunks = () => { for (const k of [...chunks.keys()]) { const cx = ((k / 2 | 0) % 8192) - 512; if (cx * CH >= 390) chunks.delete(k); } };
+    const bIm = new Image();
+    bIm.onload = () => {
+      euroCanv[PATH] = makeMirrorTile(bIm, 140, 208, 96, 48);
+      euroCanv[SAND] = makeMirrorTile(bIm, 420, 340, 96, 48);
+      euroCanv[SHALLOW] = makeMirrorTile(bIm, 450, 428, 96, 48);
+      euroCanv[LAKE] = makeMirrorTile(bIm, 450, 428, 96, 48, 'rgba(20,90,150,.18)');
+      euroCanv[OCEAN] = makeMirrorTile(bIm, 450, 428, 96, 48, 'rgba(14,58,128,.42)');
+      clearEuroChunks();
+    };
+    bIm.src = 'euro-beaches-band.webp';
+    const aIm = new Image();
+    aIm.onload = () => {
+      euroCanv[SNOW] = makeMirrorTile(aIm, 56, 408, 72, 56);
+      clearEuroChunks();
+    };
+    aIm.src = 'euro-alps-band.webp';
+  }
+  function euroPat(g, t) { const c = euroCanv[t]; return c ? g.createPattern(c, 'repeat') : null; }
+  function drawEuroChunk(cx, cy, fr) {
+    initEuroTex();
+    const S = 3, [c, g] = mk(CH * T * S, CH * T * S);
+    g.scale(S, S);
+    g.translate(-cx * CH * T, -cy * CH * T);
+    const pats = {};
+    for (let t = 0; t <= 8; t++) pats[t] = euroPat(g, t) || BASE[t];
+    g.fillStyle = pats[OCEAN];
+    g.fillRect(cx * CH * T, cy * CH * T, CH * T, CH * T);
+    const order = [SHALLOW, LAKE, SAND, GRASS, FOREST, ROCK, SNOW, PATH];
+    for (const t of order) {
+      g.save();
+      g.fillStyle = pats[t];
+      if (t >= SAND) { g.shadowColor = BASE[t]; g.shadowBlur = t === PATH ? 2.5 : 4; }
+      for (let y = -1; y <= CH; y++) for (let x = -1; x <= CH; x++) {
+        const tx = cx * CH + x, ty = cy * CH + y;
+        if (tileAt(tx, ty) !== t) continue;
+        const px = tx * T, py = ty * T;
+        if (t === PATH) {
+          g.beginPath(); g.roundRect(px - 2, py - 2, T + 4, T + 4, 4); g.fill();
+        } else {
+          g.fillRect(px - 1, py - 1, T + 2, T + 2);
+        }
+      }
+      g.restore();
+    }
+    const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;
+    for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) drawDecal(g, d);
+    drawRail(g, x0, y0, x1, y1);
+    return c;
+  }
   function chunk(cx, cy, fr) {
     noteReq(cx, cy); ensureIdle();
     const key = chunkKey(cx, cy); let e = chunks.get(key);
@@ -224,6 +324,7 @@ window.E2Art = (() => {
     }
     const f = e.wet ? fr : 0;
     if (!e.f[f]) {
+      if (cx * CH >= 390) { e.f[f] = drawEuroChunk(cx, cy, f); return e.f[f]; }
       const [c, g] = mk(CH * T, CH * T); g.translate(-cx * CH * T, -cy * CH * T);
       for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) drawTile(g, cx * CH + x, cy * CH + y, f);
       const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;

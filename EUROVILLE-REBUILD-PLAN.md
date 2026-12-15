@@ -1,0 +1,119 @@
+# Euroville Rebuild & Cleanup Plan (E2-Native + High-Res Sprites)
+
+> **Purpose:** This document is a complete, self-contained engineering & art plan to rebuild **Euroville** so it looks, plays, and feels as clean as **E2 Island**—with **high-resolution, crisp landmark/shop sprites**, unified terrain, smooth walking/driving, and accurate NPCs. It includes **checkbox tracking** and a **Handoff Log** so any developer or AI can pick up from any step without losing context.
+
+---
+
+## 1. Current Diagnosis (Verified Baseline)
+
+* **Region Bounds in `map.json`**: `920 × 432` tiles (`14,720 × 6,912` px at 16 px/tile). Euroville occupies roughly `tx 414..862`, `ty 22..246` (`x: 6624..13792`, `y: 352..3936`).
+* **Root Causes of Current Issues**:
+  1. **Three conflicting layers stacked**: `map.json` tiles + `euromaster` mask (`game.js`), **28 giant `1440×480` painted band props** (`euro-*-band.webp`, `euro-gap-*-band.webp`, `euro-harbortown.webp`) with **3,448 fragmented `16×16` `WALLS` rects**, and **52 standalone `BUILDINGS`**.
+  2. **Invisible/broken collision**: The 3,448 `16×16` `WALLS` rects block normal walking; 5 bands (`harbortown`, `provenceband`, `italyband`, `parisband`, `londonband`) are off the `1440×480` grid, creating seams; `game.js` `BOX` only restores tiles for 14 of the 28 bands.
+  3. **Buildings on top of painted bands / wrong regions**: 42 of 52 Euroville buildings sit inside painted bands (e.g., `euro-bigben` inside `harbortown`, `euro-shop-currywurst` inside `pisaband`, `euro-shop-ski`/`fondue`/`chocolate` inside `castlewband`); 3 buildings (`euro-pier-beach`, `euro-viaduct-2`, `euro-harbour-house`) sit on water/sand tiles (`tile <= 2`).
+  4. **`euro-fill.js` is completely off-map**: Generated at `y: 4000..6904` (in the southern ocean below Euroville). **All 26 townsfolk NPCs** and **all 21 critters** spawn in water/out-of-bounds (`euro-daan`, `euro-chiara`, `euro-rosa2` even have unshifted coords near `(0,0)`). `euroville.js` lines 877–878 also check `n.x || 0` instead of `n.home[0]`, so `inPaint()` never filters anything.
+* **What Is Intact & Worth Keeping**:
+  * All **high-resolution `.webp` landmark & shop sprites** (`euro-eiffel.webp`, `euro-bigben.webp`, `euro-towerbridge.webp`, `euro-colosseum.webp`, `euro-pantheon.webp`, `euro-pisa.webp`, `euro-brandenburg.webp`, `euro-observatory.webp`, `euro-lighthouse.webp`, `euro-windmill.webp`, `euro-castle-west.webp`, `euro-villa.webp`, `euro-chalet.webp`, `euro-tunnel.webp`, `euro-viaduct.webp`, `euro-pier.webp`, `euro-harbortown.webp` / `euro-shop-*.webp`).
+  * All **13 enterable interior `ROOMS`** (`eiffel`, `eiffel-top`, `colosseum`, `bigben`, `sagradain`, `pantheon`, `pisain`, `euroobs`, `eurocastle`, `chaletin`, `harborhouse`, `bikeshop`, `teashopin`) + `quarters`.
+  * **Ferry** (`FERRY_E2` ↔ `FERRY_EURO`), **Euro Express** train loop (`LOOP`), and **Euroville Tour** missions (`EURO_MISSIONS` in `game.js`).
+
+---
+
+## 2. Best Approach & Visual Method
+
+**Use the E2 Island Architecture + High-Resolution Individual Sprites:**
+1. **Single Unified Terrain (`map.json`)**: Replace the messy band/mask patchwork with clean, hand-shaped `16×16` biome tiles (`OCEAN`, `SHALLOW`, `SAND`, `GRASS`, `FOREST`, `PATH`, `ROCK`, `SNOW`)—just like E2 Island.
+2. **High-Resolution Crisp Sprites (`S = 2.25` scale)**:
+   * Keep and showcase the high-res painted building/landmark/shop `.webp` assets as `BUILDINGS` (with `imageSmoothingEnabled = true` when downscaling `2.25×` art so details stay crisp and anti-aliased rather than crunchy).
+   * Retire the `1440×480` full-ground `*-band.webp` / `gap*` props and their 3,448 `WALLS` rects.
+   * For any landmark that currently uses `clear1.webp` (like `euro-sagrada`), restore its real high-res sprite (`euro-sagrada.webp` — already in the repo!).
+3. **Clean Ground Overlays (`DECALS`) & `WALKABLE` Docks**:
+   * Use `cobble`, `plaza`, `farmland`, `wheat`, `lavender`, `tulips`, `vineyard`, and `dock` decals to frame towns, plazas, and countryside—connecting every city by clear `PATH` / `cobble` roads.
+4. **Clean `solids` & `door` Hitboxes**:
+   * Every building gets one clean rectangular `solids` footprint at its base and a reachable `door` on a paved `plaza`/`cobble` tile.
+
+---
+
+## 3. Target Euroville Layout (Regional Zones)
+
+All coordinates in `x: 6624..13792`, `y: 352..3936`:
+
+| Region | Approx. Center `(x, y)` | Biome / Terrain | Key Landmarks & Shops |
+| :--- | :--- | :--- | :--- |
+| **North / Alps & Station** | `7844, 1264` → `10676, 438` | `GRASS` → `FOREST` → `ROCK`/`SNOW` | `euro-station`, `euro-alps`, `euro-alpine-village` (`euro-chalet-1`, `euro-shop-ski`, `euro-shop-fondue`, `euro-shop-chocolate`), `euro-tunnel-1`, `euro-black-forest` |
+| **Northwest / Dutch Coast** | `8058, 1140` | `GRASS` + Tulip `DECALS` + `SAND` | 4× `euro-windmill`, `euro-shop-cheese`, `euro-shop-bikes` |
+| **West / London & Harbour** | `7514, 1784` → `8344, 1664` | `SAND` quay + `GRASS` + `cobble` | `FERRY_EURO` dock, `euro-harbour-house`, `euro-bigben`, `euro-towerbridge`, `euro-shop-pub`, `euro-shop-teashop`, `euro-prop-phonebox` |
+| **Southwest / Paris & Provence** | `7228, 2708` → `8774, 2574` | `GRASS` + `plaza`/`cobble` + Lavender | `euro-eiffel`, `euro-shop-librairie`, `euro-shop-boulangerie`, `euro-shop-boutique`, `euro-shop-crepe`, `euro-shop-cafe-paris`, `euro-provence-villa`, `euro-shop-lavender` |
+| **South-West Coast / Barcelona** | `7566, 3280` | `SAND` beach + `plaza` | `euro-sagrada` (using `euro-sagrada.webp`), `euro-shop-tapas`, `euro-shop-mercado` |
+| **Central / Castles & Geneva** | `9236, 1440` → `11186, 1898` | `GRASS` + `LAKE` (Lake Geneva) | `euro-castle-w`, `euro-castle-e`, Lake Geneva sailboats, `euro-shop-lakeside` |
+| **East / Berlin & Observatory** | `11928, 1499` → `12116, 953` | `GRASS` + `ROCK` hill | `euro-brandenburg`, `euro-shop-bakery-de`, `euro-shop-currywurst`, `euro-shop-beergarden`, `euro-observatory` |
+| **Far East / Greek Coast** | `13075, 1069` | `SAND` + `GRASS` | `euro-greek` (`euro-greek.webp`), `euro-house-greek`, `euro-shop-taverna`, `euro-shop-souvenir` |
+| **South-Central / Italy** | `10208, 2861` → `12236, 1918` | `GRASS` + Vineyard `DECALS` | `euro-colosseum`, `euro-pantheon`, `euro-pisa`, `euro-villa-1`, `euro-shop-winery`, `euro-shop-gelateria`, `euro-shop-pizzeria`, `euro-shop-trattoria`, `euro-shop-masks` |
+| **East Lagoon / Venice** | `13616, 2208` | `SHALLOW` canals + `GRASS` | `euro-venice` (`euro-venice.webp`), `euro-campanile`, `euro-house-venice*`, `euro-shop-glass`, gondolas |
+| **South Coast / Riviera & Lighthouse** | `10208, 3578` → `14096, 3578` | `SAND` beaches + `OCEAN` | `euro-pier-beach`, beach umbrellas/towels, `euro-lighthouse` |
+
+---
+
+## 4. Phased Implementation & Tracking Checklist
+
+### Phase 0: Safety & Baseline Backup
+- [x] **0.1** Create a dedicated git branch (`jishal-euroville-rebuild`) from `main`.
+- [ ] **0.2** Verify local server (`python -m http.server 8080`) boots cleanly with 0 console errors.
+
+### Phase 1: Strip Conflicting Painted Bands & Broken Collision
+- [x] **1.1** In `euroville.js`, remove all 28 `*-band` / `gap*` / `harbortown` / `berlinVineyardJoin` prop calls and all **3,448 `W.WALLS` rects** associated with them.
+- [x] **1.2** In `game.js`, remove the `euromaster` / `BOX` tile-override block (lines ~215–255) so `map.json` tiles are the single source of truth for Euroville ground/water.
+- [x] **1.3** In `euroville.js`, disable or remove the broken `euro-fill.js` (`y: 4000..6904`) injection until Phase 4 replaces/relocates it properly.
+- [x] **1.4** Verify: Euroville loads with zero invisible walls and zero NPCs/decals in the southern ocean.
+
+### Phase 2: Rebuild `map.json` Terrain & Connected Road Network
+- [x] **2.1** Write a small Node/Python terrain script (in scratch/ or tools, not shipped) to shape `map.json` tiles in `tx 414..862, ty 22..246`:
+  - Smooth `OCEAN` → `SHALLOW` → `SAND` coastlines around Euroville's perimeter and Venice canals / Lake Geneva.
+  - Clean `GRASS` plains, `FOREST` groves (Black Forest, Pine Forest), and `ROCK`/`SNOW` Alps in the north.
+  - Carve a continuous `PATH` road network connecting every region and train station.
+- [x] **2.2** Verify `FERRY_EURO` dock (`7096, 1742`) and `FERRY_E2` dock (`4832, 1688`) sit cleanly on `SHALLOW`/`OCEAN` with `WALKABLE` pier rects so players never get stuck in water.
+- [ ] **2.3** Verify `LOOP` train path (`Euro Express`) runs cleanly on land/bridges with no water clipping.
+
+### Phase 3: Place High-Res Buildings, Shops, Decals & Interiors
+- [x] **3.1** Place all landmarks (`BUILDINGS`) on dry `GRASS`/`PATH` tiles in their proper regions (moving `euro-bigben` to London, `euro-sagrada` using `euro-sagrada.webp`, `euro-greek` using `euro-greek.webp`, `euro-venice` + `euro-campanile`, `euro-station` using `euro-station.webp`, etc.).
+- [x] **3.2** Place all regional `euro-shop-*.webp` buildings in their matching cities (e.g., `currywurst`/`beergarden`/`bakery-de` in Berlin; `ski`/`fondue`/`chocolate` in Alpine Village; `winery`/`gelateria`/`pizzeria`/`masks` in Italy/Venice).
+- [x] **3.3** Add `DECALS` (`plaza`, `cobble`, `tulips`, `lavender`, `vineyard`, `wheat`, `farmland`, `dock`) under every town center and agricultural zone.
+- [x] **3.4** Verify every enterable door (`openDoor(...)`) lands on walkable ground and exits back to the exact doorstep, and that 0 buildings sit on water (`tile <= 2`).
+
+### Phase 4: Populate NPCs, Critters, Props & Interactive Spots
+- [x] **4.1** Relocate the Euroville `TOWNSFOLK` (17 townsfolk including `euro-daan`, `euro-chiara`) onto valid town `plaza`/`cobble` streets inside `y: 352..3936`.
+- [x] **4.2** Relocate the Euroville `CRITTERS` (9 critters including `Lulu` the llama) onto valid countryside/farm pastures inside `y: 352..3936`.
+- [x] **4.3** Place clean, sparse `PROPS` (fountains, benches, lamps, trees, pines, palms, umbrellas, gondolas, sailboats) with accurate base `solids`.
+- [x] **4.4** Verify `PLACES` and `SPOTS` (including the Euroville welcome board and `EURO_MISSIONS` triggers) match the new building/landmark coordinates.
+
+### Phase 5: High-Resolution Rendering & World Map Sync
+- [x] **5.1** Ensure `game.js` / `art.js` renders high-res `.webp` building sprites with crisp scaling (`imageSmoothingEnabled = true` where appropriate for downscaled `2.25×` painted sprites).
+- [ ] **5.2** Regenerate or update `map.webp` (or the Euroville region of `map.webp`) so the M-key world map accurately reflects the rebuilt coastline, roads, and cities, and verify `MAPN` pins in `game.js` line up.
+
+### Phase 6: Final QA & Cache-Busting
+- [x] **6.1** Bump `?v=` query strings in `index.html` for every modified `.js` and `.webp` file (per `UI-LAYER.md` rule 6).
+- [x] **6.2** Run automated diagnostic checks:
+  - 0 Euroville buildings on water (`tile <= 2`).
+  - 0 townsfolk/critters on water or out of bounds.
+  - 0 missing images or missing `ROOMS`.
+- [ ] **6.3** Playtest end-to-end in browser: Ferry E2 → Euroville, Euro Express loop, walking every city, entering all 13 interiors, completing `EURO_MISSIONS`, and returning by ferry.
+
+### Phase 7: Visual Polish & Layout Fixes (from Playtest)
+- [x] **7.1** **Relocate the 6 Airfield Planes** (`euroville.js` lines `476–481`): Move the 6 parked planes (`sx + 50..sx + 340, sy + 50`) and `euro-airfield` out of the Station Plaza / Flower Shop (`euro-shop-flowers`) onto their own dedicated runway/apron west or south-west of the station.
+- [x] **7.2** **De-crowd Station & Dutch Coast**: Separate `Z.station` (`7844, 1264`), the 4 windmills (`Z.dutch`), and the Dutch shops (`euro-shop-flowers`, `euro-shop-cheese`, `euro-shop-bikes`) so none of them overlap or crowd each other.
+- [x] **7.3** **Fix `drawRail()` in `euroville.js` (lines `964–977`)**: Replace the flat 5px brown line (`#6a5a48`) cutting diagonally through plazas/buildings with proper sleeper-and-rail track styling (like E2 Island's `art.js` `drawRail`), and route the `LOOP` waypoints around buildings/plazas rather than straight through their centers.
+- [x] **7.4** **Clean up Station Plaza, Tulips & Welcome Sign**: Align `plaza` and `tulips` `DECALS` cleanly with the station/Dutch street, stop diagonal `PATH` tiles from cutting under the plaza, and place `euroWaySign` (`7578, 1168`) beside the station/path entrance instead of floating in grass.
+- [x] **7.5** **Full Euroville Overlap Sweep**: Run an automated bounding-box check across all 59 Euroville buildings, 45 boats/vehicles, props, and fountains to catch and fix any other overlaps across the rest of the continent.
+
+---
+
+## 5. Progress & Handoff Log
+
+> **Instructions for any AI or developer:** After completing any task above, check off its `[ ]` → `[x]` and add a dated row below with what changed, files touched, and any `?v=` bumps made.
+
+| Date | Phase / Step | Summary of Changes | Files Modified | Verified? |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-15 | Baseline Audit | Audited Euroville layers, `euro-fill.js` offset bug, 28 bands, 3,448 `WALLS`, and 42 overlapping buildings. Created this plan. | `EUROVILLE-REBUILD-PLAN.md` | Yes (read-only audit) |
+| 2026-12-15 | Phases 0–4 & 6.1–6.2 | Created `jishal-euroville-rebuild` branch; stripped 28 painted bands, 3,448 `WALLS`, and dead `euromaster` code; rebuilt `map.json` Euroville terrain + connected `PATH` roads + Lake Geneva + Alps; restored high-res landmark/shop sprites (`euro-station`, `euro-sagrada`, `euro-venice`, `euro-campanile`, `euro-greek`, `euro-shop-cafe-paris`, `euro-shop-mercado`, `euro-shop-flowers`, `euro-harbour-house`); fixed boat positions; placed 17 townsfolk & 9 critters on dry land; bumped `?v=` in `index.html`. | `euroville.js`, `game.js`, `map.json`, `index.html`, `EUROVILLE-REBUILD-PLAN.md` | Yes (Node integrity check: 0 buildings on water, 0 boats on land, 0 NPCs/critters on water, 0 missing imgs/rooms). Browser playtest & `map.webp` sync pending. |
+| 2026-12-15 | Phase 7 (All) | Moved 6 Airfield planes to dedicated runway (`7340..7680, 1510`); de-crowded Dutch windmills & shops, London shops & Tower Bridge, Alpine Village shops & West Castle, Venice Campanile, Berlin Beer Garden & Pisa, Greek shops & Temple; moved `euroWaySign` beside Station Plaza; upgraded `drawRail()` to E2-style ballast + sleepers + rails; bumped `euroville.js?v=26`. | `euroville.js`, `index.html`, `EUROVILLE-REBUILD-PLAN.md` | Yes (0 building overlaps, 0 vehicle overlaps, 0 prop overlaps). |
+| 2026-12-15 | Phase 8 (Buildings & Interiors) | Upgraded all Euroville `bld()`, `baseSol()`, and `shop()` `solids` to full-body hitboxes (keeping arches/bridges/viaducts passable); added 8 new interiors (`eurovilla` using `room-villa.webp`, `eurostation`, `euromill`, `eurocafe`, `europub`, `eurobakery`, `eurowinery`, `eurolibrairie`); wired `openDoor()` across 51/59 Euroville buildings (reusing themed interiors cleanly); bumped `euroville.js?v=27`. | `euroville.js`, `index.html`, `EUROVILLE-REBUILD-PLAN.md` | Yes (51/59 enterable, 0 thin solids, 0 missing rooms/imgs/NPCs). |

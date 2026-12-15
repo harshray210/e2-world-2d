@@ -357,7 +357,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <!--PAGE-->
 <div id="wrap">
 <canvas id="game"></canvas>
-<div id="hudL"><div id="place" class="pill">E2 Island</div><button id="bCustoms" class="pill" type="button" hidden style="pointer-events:auto;background:linear-gradient(135deg, #1e1b2e 0%, #111019 100%);border:2px solid #f59e0b;color:#f8fafc;font-weight:700;cursor:pointer;display:none;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(245,158,11,0.4);"><span style="font-size:16px;">🚗</span> Customize Truck <kbd style="background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:4px;font-size:10px;">C</kbd></button><button id="bClothes" class="pill" type="button" hidden style="pointer-events:auto;background:linear-gradient(135deg, #1e1b2e 0%, #111019 100%);border:2px solid #ec4899;color:#f8fafc;font-weight:700;cursor:pointer;display:none;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(236,72,153,0.4);"><span style="font-size:16px;">👕</span> Pick Clothes <kbd style="background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:4px;font-size:10px;">C</kbd></button></div>
+<div id="hudL"><div id="place" class="pill">E2 Island</div><button id="bExit" class="pill" type="button" hidden style="pointer-events:auto;padding:6px 14px;font:800 13px var(--ui);color:#ffd23f;cursor:pointer">&#8592; Exit Building</button><button id="bCustoms" class="pill" type="button" hidden style="pointer-events:auto;background:linear-gradient(135deg, #1e1b2e 0%, #111019 100%);border:2px solid #f59e0b;color:#f8fafc;font-weight:700;cursor:pointer;display:none;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(245,158,11,0.4);"><span style="font-size:16px;">🚗</span> Customize Truck <kbd style="background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:4px;font-size:10px;">C</kbd></button><button id="bClothes" class="pill" type="button" hidden style="pointer-events:auto;background:linear-gradient(135deg, #1e1b2e 0%, #111019 100%);border:2px solid #ec4899;color:#f8fafc;font-weight:700;cursor:pointer;display:none;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(236,72,153,0.4);"><span style="font-size:16px;">👕</span> Pick Clothes <kbd style="background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:4px;font-size:10px;">C</kbd></button></div>
 <div id="hudR">
   <button id="bMap" class="ib pill" type="button" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg></button>
   <button id="bSound" class="ib pill" type="button" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
@@ -420,11 +420,11 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <script>window.E2MAP = fetch('map.json').then(r => r.json());</script>
 <div id="dropSheet" hidden><div class="dsCard"><div class="dsT">🎁 Airdrop Tippy pesos</div><div class="dsSub">From your Tippy balance. Whoever walks over the coin pile in the next 75 seconds shares it.</div><div class="dsRow"><button type="button" data-amt="1">₱1</button><button type="button" data-amt="5">₱5</button><button type="button" data-amt="10">₱10</button><button type="button" data-amt="20">₱20</button><button type="button" data-amt="50">₱50</button></div><button id="dropX" type="button">Cancel</button></div></div>
 <script src="chars.js?v=11"></script>
-<script src="art.js?v=71"></script>
+<script src="art.js?v=72"></script>
 <script src="world.js?v=156"></script>
 <script src="euro-fill.js?v=1"></script>
-<script src="euroville.js?v=24"></script>
-<script src="game.js?v=201"></script>
+<script src="euroville.js?v=32"></script>
+<script src="game.js?v=206"></script>
 
 <script src="mqtt.min.js?v=1"></script>
 <script src="net.js?v=75"></script>
