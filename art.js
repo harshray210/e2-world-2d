@@ -284,7 +284,7 @@ window.E2Art = (() => {
   function euroPat(g, t) { const c = euroCanv[t]; return c ? g.createPattern(c, 'repeat') : null; }
   function drawEuroChunk(cx, cy, fr) {
     initEuroTex();
-    const S = 3, [c, g] = mk(CH * T * S, CH * T * S);
+    const S = 2, [c, g] = mk(CH * T * S, CH * T * S);
     g.scale(S, S);
     g.translate(-cx * CH * T, -cy * CH * T);
     const pats = {};
@@ -293,20 +293,14 @@ window.E2Art = (() => {
     g.fillRect(cx * CH * T, cy * CH * T, CH * T, CH * T);
     const order = [SHALLOW, LAKE, SAND, GRASS, FOREST, ROCK, SNOW, PATH];
     for (const t of order) {
-      g.save();
       g.fillStyle = pats[t];
-      if (t >= SAND) { g.shadowColor = BASE[t]; g.shadowBlur = t === PATH ? 2.5 : 4; }
+      const pad = t === PATH ? 2 : 3, rad = t === PATH ? 4 : 5;
       for (let y = -1; y <= CH; y++) for (let x = -1; x <= CH; x++) {
         const tx = cx * CH + x, ty = cy * CH + y;
         if (tileAt(tx, ty) !== t) continue;
         const px = tx * T, py = ty * T;
-        if (t === PATH) {
-          g.beginPath(); g.roundRect(px - 2, py - 2, T + 4, T + 4, 4); g.fill();
-        } else {
-          g.fillRect(px - 1, py - 1, T + 2, T + 2);
-        }
+        g.beginPath(); g.roundRect(px - pad, py - pad, T + pad * 2, T + pad * 2, rad); g.fill();
       }
-      g.restore();
     }
     const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;
     for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) drawDecal(g, d);
@@ -315,16 +309,18 @@ window.E2Art = (() => {
   }
   function chunk(cx, cy, fr) {
     noteReq(cx, cy); ensureIdle();
+    const isEuro = cx * CH >= 390;
     const key = chunkKey(cx, cy); let e = chunks.get(key);
     if (e) { chunks.delete(key); chunks.set(key, e); }
     if (!e) {
-      let wet = false; for (let y = -1; y <= CH && !wet; y++) for (let x = -1; x <= CH; x++) if (isWater(tileAt(cx * CH + x, cy * CH + y))) { wet = true; break; }
+      let wet = false;
+      if (!isEuro) for (let y = -1; y <= CH && !wet; y++) for (let x = -1; x <= CH; x++) if (isWater(tileAt(cx * CH + x, cy * CH + y))) { wet = true; break; }
       e = { wet, f: [null, null] }; chunks.set(key, e);
       while (chunks.size > CHUNK_CAP) { const oldest = chunks.keys().next().value; if (oldest === key) break; chunks.delete(oldest); }
     }
     const f = e.wet ? fr : 0;
     if (!e.f[f]) {
-      if (cx * CH >= 390) { e.f[f] = drawEuroChunk(cx, cy, f); return e.f[f]; }
+      if (isEuro) { e.f[f] = drawEuroChunk(cx, cy, f); return e.f[f]; }
       const [c, g] = mk(CH * T, CH * T); g.translate(-cx * CH * T, -cy * CH * T);
       for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) drawTile(g, cx * CH + x, cy * CH + y, f);
       const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;
