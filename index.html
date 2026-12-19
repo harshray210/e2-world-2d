@@ -339,7 +339,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   #authBar{top:calc(88.5% + 44px);font-size:10px;padding:3px 9px}
   #authBtn{padding:4px 10px;font-size:12px}
 }
-@media (max-width:640px) and (min-height:481px){#title{--cardh:calc((100vw - 24px)*.2794 + 40px)}#pick{flex-wrap:nowrap;gap:6px}.who{width:calc((100vw - 24px)/5);padding:6px 2px}.who canvas{width:100%;height:auto}.who .nm{font-size:11px;margin-top:2px}} /* Dave, Dec 1 2026: on phones the five cards stay in ONE row and shrink to fit, so the Enter button spacing rule holds there too */
+@media (max-width:640px) and (min-height:481px){#title{--cardh:calc((100vw - 24px)*.2328 + 40px)}#pick{flex-wrap:nowrap;gap:4px}.who{width:calc((100vw - 28px)/6);padding:6px 2px}.who canvas{width:100%;height:auto}.who .nm{font-size:11px;margin-top:2px}}
 </style>
 <!--/PAGE-->
 <!-- Google tag (gtag.js) -->
@@ -403,7 +403,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div id="deskOv" hidden><div id="deskBox"><div id="deskBar"><b id="deskTitle">Desk</b><a id="deskLink" href="#" target="_blank" rel="noopener">Open in a new tab</a><button id="deskX" type="button" aria-label="Close">&times;</button></div><iframe id="deskFrame" title="Desk" allowfullscreen allow="fullscreen"></iframe><div id="deskNote">This desk opens a page from the E2 web.<br><a id="deskNoteLink" href="#" target="_blank" rel="noopener">open it</a></div></div></div>
 <div id="pianoUI" hidden><div id="keys"><button type="button">A</button><button type="button">S</button><button type="button">D</button><button type="button">F</button><button type="button">G</button><button type="button">H</button><button type="button">J</button><button type="button">K</button><button type="button">L</button></div><button id="pianoUp" class="pill" type="button">Stand up</button></div>
 <div id="title" hidden>
-  <div id="titleVer">V0.48</div>
+  <div id="titleVer">V0.1</div>
   <h1>E2 WORLD <em>2D</em></h1>
     <div id="pick"></div>
   <button id="enterBtn" type="button">Enter world <span aria-hidden="true">&#9654;</span></button>
@@ -411,18 +411,18 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   <div class="keys kb">Move with WASD or the arrow keys. Hold Shift to run. E or Space to talk, drive, sail, ride the train and open doors. M for the map.</div>
   <div class="keys tc">Steer with the stick (push it to the edge to run). The gold button talks, drives, sails, rides the train and opens doors.</div>
 </div>
-<div id="loading"><div>Fetching the island…</div><div id="loadVer">V0.48</div></div>
+<div id="loading"><div>Fetching the island…</div><div id="loadVer">V0.1</div></div>
 <audio id="music" loop preload="none" src="../findyourisland.mp3"></audio>
 </div>
 <!--/PAGE-->
 <!--SCRIPTS-->
 <script>window.E2MAP = fetch('map.json').then(r => r.json());</script>
 <div id="dropSheet" hidden><div class="dsCard"><div class="dsT">🎁 Airdrop Tippy pesos</div><div class="dsSub">From your Tippy balance. Whoever walks over the coin pile in the next 75 seconds shares it.</div><div class="dsRow"><button type="button" data-amt="1">₱1</button><button type="button" data-amt="5">₱5</button><button type="button" data-amt="10">₱10</button><button type="button" data-amt="20">₱20</button><button type="button" data-amt="50">₱50</button></div><button id="dropX" type="button">Cancel</button></div></div>
-<script src="chars.js?v=11"></script>
-<script src="art.js?v=73"></script>
+<script src="chars.js?v=12"></script>
+<script src="art.js?v=71"></script>
 <script src="world.js?v=156"></script>
 <script src="euro-fill.js?v=1"></script>
-<script src="euroville.js?v=26"></script>
+<script src="euroville.js?v=24"></script>
 <script src="game.js?v=202"></script>
 
 <script src="mqtt.min.js?v=1"></script>
