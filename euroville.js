@@ -75,7 +75,7 @@ window.E2Euro = (() => {
     dec('plaza', 7644, 2344, 280, 180);             /* Paris square (shifted +60 Dec 1 2026, clear of the painted town) */
     /* London square decal removed Dec 1 2026: inside the painted Harbour Town. */
     dec('plaza', 9964, 2684, 360, 200);             /* Rome square */
-    dec('plaza', 12604, 2164, 320, 140);            /* Venice campo */
+    dec('plaza', 12604, 2164, 280, 140);            /* Venice campo */
     dec('plaza', 11704, 1344, 280, 140);            /* Berlin */
     dec('plaza', 9024, 904, 280, 140);             /* Alpine village */
     dec('plaza', 12344, 864, 220, 120);            /* Observatory terrace */
@@ -1157,20 +1157,7 @@ window.E2Euro = (() => {
     try { if (window.sfx && sfx.out) sfx.out(); } catch (e) {}
   }
 
-  function drawRail(g, cam, vw, vh) {
-    const pts = LOOP.map(k => Z[k]);
-    if (!pts.length) return;
-    let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-    for (const p of pts) { if (p[0] < minX) minX = p[0]; if (p[1] < minY) minY = p[1]; if (p[0] > maxX) maxX = p[0]; if (p[1] > maxY) maxY = p[1]; }
-    if (maxX < cam.x - 40 || minX > cam.x + vw + 40 || maxY < cam.y - 40 || minY > cam.y + vh + 40) return;
-    g.save();
-    g.strokeStyle = '#6a5a48'; g.lineWidth = 5; g.lineJoin = 'round'; g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(pts[0][0] - cam.x, pts[0][1] - cam.y);
-    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] - cam.x, pts[i][1] - cam.y);
-    g.stroke();
-    g.restore();
-  }
+  function drawRail() {}
 
   function drawClouds(g, cam, vw, vh, clock) {
     const [ax, ay] = GATE, [bx, by] = Z.station;
