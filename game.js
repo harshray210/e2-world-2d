@@ -12,6 +12,24 @@
   const MAIN = ['dave', 'harsh', 'sam', 'raj', 'erm', 'dinesh', 'chadwick', 'jishal'], FACES = ['dave', 'harsh', 'sam', 'sally', 'dinesh', 'chadwick', 'marty', 'jen', 'jah']; const TITLE = ['dave', 'harsh', 'sam', 'raj', 'erm', 'ralph'];
   let Z = 3, VW = 400, VH = 230, M = null, WW = 0, WH = 0;
   let zoomF = parseFloat(localStorage.getItem('e2w2d-zoom')) || 1; // Cmd +/-/0 view zoom
+  // Paint campus labels at game resolution so the source art's lettering cannot blur when scaled down.
+  const campusSigns = {
+    hall: [51, 61, 42, 9, 'STARVARD', '#54232a', '#f0bf61'],
+    sv1: [28, 22, 24, 8, 'LABS', '#54232a', '#f0bf61'],
+    sv2: [25, 22, 30, 8, 'VR LAB', '#263f59', '#84cfee'],
+    sv3: [16, 22, 44, 9, 'HUMANITIES', '#54232a', '#f0bf61'],
+    sv4: [21, 22, 34, 9, 'SCIENCE', '#54232a', '#f0bf61']
+  };
+  const signGlyphs = { A:'010101111101101', B:'110101110101110', C:'011100100100011', D:'110101101101110', E:'111100110100111', H:'101101111101101', I:'111010010010111', L:'100100100100111', M:'101111111101101', N:'110101101101101', R:'110101110101101', S:'011100010001110', T:'111010010010010', U:'101101101101111', V:'101101101101010', ' ':'000000000000000' };
+  function drawCampusSign(b) {
+    const sign = campusSigns[b.id]; if (!sign) return;
+    const [sx, sy, sw, sh, label, bg, ink] = sign, x = Math.round(b.x + sx - cam.x), y = Math.round(b.y + sy - cam.y);
+    g.fillStyle = ink; g.fillRect(x, y, sw, sh);
+    g.fillStyle = bg; g.fillRect(x + 1, y + 1, sw - 2, sh - 2);
+    g.fillStyle = ink;
+    let tx = x + Math.floor((sw - (label.length * 4 - 1)) / 2), ty = y + Math.floor((sh - 5) / 2);
+    for (const ch of label) { const glyph = signGlyphs[ch] || signGlyphs[' ']; for (let i = 0; i < 15; i++) if (glyph[i] === '1') g.fillRect(tx + i % 3, ty + Math.floor(i / 3), 1, 1); tx += 4; }
+  }
 
   /* ---------- save ---------- */
   const S = { id: null, x: W.START[0], y: W.START[1], found: [], met: [], sound: true, done: false };
@@ -269,6 +287,7 @@
             g.imageSmoothingEnabled = true;
             g.drawImage(bImg, b.x - cam.x, b.y - cam.y, b.w, b.h);
             g.imageSmoothingEnabled = false;
+            drawCampusSign(b);
           } else {
             g.drawImage(spr.c, b.x + spr.ox - cam.x, b.y + spr.oy - cam.y);
           }
