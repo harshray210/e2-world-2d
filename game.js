@@ -1960,11 +1960,10 @@
   function renderBoard() {
     const missions = boardMissions();
     elMis.dataset.region = missions === EURO_MISSIONS ? 'euroville' : 'e2';
-    $('#misTitle').textContent = missions === EURO_MISSIONS ? 'EUROVILLE TOUR' : 'E2 ISLAND TOUR';
     let doneN = 0;
     for (const m of BOARD_MISSIONS.concat(EURO_MISSIONS)) {
       const row = elMis.querySelector('[data-m="' + m.id + '"]'); if (!row) continue;
-      row.style.display = missions.includes(m) ? 'flex' : 'none';
+      row.hidden = !missions.includes(m);
       if (!missions.includes(m)) continue;
       const btn = row.querySelector('.misBtn'); row.querySelector('.misName').textContent = m.name;
       if (boardState.done[m.id]) { doneN++; btn.textContent = '✓ Done'; btn.className = 'misBtn done'; row.classList.add('isDone'); }
