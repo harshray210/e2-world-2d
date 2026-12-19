@@ -29,6 +29,7 @@ window.E2Chars = (() => {
     liza: { name: 'Liza', skin: '#dba67c', hair: '#1c1410', hstyle: 'long', shirt: '#c94a6a', pants: '#2e2e3e', shoes: '#f4f4f4', sleeves: 'short', lash: true },
     jishal: { name: 'Jishal', skin: '#b07a4e', hair: '#17130f', hstyle: 'messy', shirt: '#191a20', tee: '#f4f4f4', pants: '#191a20', shoes: '#2a2230', sleeves: 'long' },
     raj: { name: 'Raj', skin: '#9c6b40', hair: '#14100e', hstyle: 'messy', glasses: true, shirt: '#26355e', pants: '#3a3f4a', shoes: '#f4f4f4', sleeves: 'short' },
+    ralph: { name: 'Ralph', skin: '#c98b62', hair: '#211918', hstyle: 'curly', shirt: '#087f80', tee: '#f7f7f2', pants: '#30303b', shoes: '#b82930', sleeves: 'long', ralph: true },
     asif: { name: 'Asif', skin: '#c98a5a', hair: '#2a1a12', hstyle: 'short', shirt: '#e9daa4', stripes: ['#d8c88e', '#d8c88e'], pants: '#3a5a8a', shoes: '#f4f4f4', sleeves: 'long' },   // Asif, from his Level 1 art; Dave, Dec 1 2026: livestream guests play as themselves via ?play= links
     sub: { name: 'Sub', skin: '#a06a42', hair: '#14100c', hstyle: 'short', glasses: true, shirt: '#23232a', open: '#f7f5f0', pants: '#2c2f3a', shoes: '#2a2230', sleeves: 'long' },   // Subhadeep, from his /people portrait
     jesselle: { name: 'Jesselle', skin: '#d9a06a', hair: '#2a160e', hstyle: 'long', shirt: '#23232a', open: '#f7f5f0', pants: '#2e2e3e', shoes: '#f4f4f4', sleeves: 'long', lash: true },   // Jesselle, from her BookTube portrait: long dark wavy hair, black blazer, white top
@@ -156,6 +157,12 @@ window.E2Chars = (() => {
       P(bx + 1, ht, bw - 2, 2, h); P(bx, ht + 1, bw, 1, h); P(bx + 1, ht + 2, bw - 2, 1, hD);
       P(cx + 2, ht - 4, 4, 1, hL); P(bx + 3, ht, 5, 1, hL); P(cx + cw - 2, ht - 3, 1, 2, hD);
       for (let i = 0; i < bw - 4; i += 3) P(bx + 2 + i, ht + 1, 1, 1, hD); // woven straw
+    }
+    if (s.ralph) { // small procedural fallback when the portrait atlas is still loading
+      P(side ? 7 : 13, ht - 1, 3, 2, '#12b6b0');
+      if (!up) { P(side ? 8 : 15, 18 + y, 2, 5, '#f7f7f2'); P(side ? 11 : 9, 18 + y, 1, 5, '#f0b91c'); P(side ? 12 : 7, 22 + y, 3, 3, '#e9ad17'); }
+      else { P(8, 17 + y, 1, 5, '#f0b91c'); P(9, 21 + y, 4, 3, '#e9ad17'); }
+      P(8, 29, 4, 1, '#f7f7f2'); P(12, 29, 4, 1, '#f7f7f2');
     }
   }
 
