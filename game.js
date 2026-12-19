@@ -9,7 +9,7 @@
      blitted to the screen once per frame (review item 12); name tags are
      drawn afterwards, straight onto the screen canvas. */
   const wcv = document.createElement('canvas'), wg = wcv.getContext('2d');
-  const MAIN = ['dave', 'harsh', 'sam', 'raj', 'erm', 'dinesh', 'chadwick', 'jishal'], FACES = ['dave', 'harsh', 'sam', 'sally', 'dinesh', 'chadwick', 'marty', 'jen', 'jah']; const TITLE = ['dave', 'harsh', 'sam', 'raj', 'erm']; /* the title picker shows five for now (Dave, Nov 30 2026): Dinesh, Chadwick and Jishal stay in the world and on the brand page, just hidden here until he says add them back */
+  const MAIN = ['dave', 'harsh', 'sam', 'raj', 'erm', 'dinesh', 'chadwick', 'jishal'], FACES = ['dave', 'harsh', 'sam', 'sally', 'dinesh', 'chadwick', 'marty', 'jen', 'jah']; const TITLE = ['dave', 'harsh', 'sam', 'raj', 'erm', 'ralph'];
   let Z = 3, VW = 400, VH = 230, M = null, WW = 0, WH = 0;
   let zoomF = parseFloat(localStorage.getItem('e2w2d-zoom')) || 1; // Cmd +/-/0 view zoom
   // Paint campus labels at game resolution so the source art's lettering cannot blur when scaled down.
@@ -1302,7 +1302,7 @@
   /* ---------- draw ---------- */
   /* the cast: cut from the character sheet (cast.webp), 144x196 cells, feet at the bottom centre. Columns: front, side, back, back three-quarter.
      The sheet has one pose per view, so walking is animated here: legs lift in turn for front and back, and step open and closed for the side. */
-  const CAST_ROW = { dave: 0, harsh: 1, sam: 2, sally: 3, dinesh: 4, chadwick: 5, marty: 6, jen: 7, jah: 8, ray: 9, mike: 10, henri: 11, glove: 12, jishal: 13, raj: 14, erm: 15 }, SC = 34 / 178, CUT = 160;
+  const CAST_ROW = { dave: 0, harsh: 1, sam: 2, sally: 3, dinesh: 4, chadwick: 5, marty: 6, jen: 7, jah: 8, ray: 9, mike: 10, henri: 11, glove: 12, jishal: 13, raj: 14, erm: 15, ralph: 16 }, SC = 34 / 178, CUT = 160;
   let atlas = null;
   /* each walk frame is put together once, at the sheet's own resolution with whole-pixel moves, then drawn as a single image (no seams) */
   const frames = new Map();
@@ -1979,11 +1979,10 @@
   function renderBoard() {
     const missions = boardMissions();
     elMis.dataset.region = missions === EURO_MISSIONS ? 'euroville' : 'e2';
-    $('#misTitle').textContent = missions === EURO_MISSIONS ? 'EUROVILLE TOUR' : 'E2 ISLAND TOUR';
     let doneN = 0;
     for (const m of BOARD_MISSIONS.concat(EURO_MISSIONS)) {
       const row = elMis.querySelector('[data-m="' + m.id + '"]'); if (!row) continue;
-      row.style.display = missions.includes(m) ? 'flex' : 'none';
+      row.hidden = !missions.includes(m);
       if (!missions.includes(m)) continue;
       const btn = row.querySelector('.misBtn'); row.querySelector('.misName').textContent = m.name;
       if (boardState.done[m.id]) { doneN++; btn.textContent = '✓ Done'; btn.className = 'misBtn done'; row.classList.add('isDone'); }
@@ -2190,7 +2189,20 @@
     }
   }
   (window.E2MAP ? Promise.resolve(window.E2MAP) : fetch('map.json').then(r => r.json())).then(map => layoutWait.then(layout => {
-    applyLayout(layout); setup(map); const im = new Image(); im.onload = () => { atlas = im; window.E2Atlas = im; if (S.id) hud(); }; im.src = window.E2CAST || 'cast.webp?v=9'; $('#loading').hidden = true; const playId = (new URLSearchParams(location.search).get('play') || '').toLowerCase(); const goPlay = () => { if (playId && C.CAST[playId]) start(playId); else title(); }; if (playId && C.CAST[playId] && new URLSearchParams(location.search).get('def') === '1') { const w0 = Date.now(); const wIv = setInterval(() => { if (!authPending) { clearInterval(wIv); if (auth && auth.charId && C.CAST[auth.charId] && auth.charId !== playId) defStartAs(auth.charId); else goPlay(); } else if (Date.now() - w0 > 3000) { clearInterval(wIv); defPending = true; goPlay(); } }, 100); } else goPlay(); requestAnimationFrame(frame); /* ?play=<id> links (Dave, Dec 1 2026): a guest taps one link and spawns as that character, no picker */
+    applyLayout(layout); setup(map); const im = new Image(); im.onload = () => {
+      const rp = new Image(), finish = loaded => {
+        const sheet = document.createElement('canvas'), cg = sheet.getContext('2d'); sheet.width = im.naturalWidth; sheet.height = im.naturalHeight + 196;
+        cg.drawImage(im, 0, 0);
+        cg.imageSmoothingEnabled = false;
+        if (loaded) {
+          const centers = [422, 862, 1303, 1750];
+          for (let col = 0; col < 4; col++) cg.drawImage(rp, centers[col] - 250, 40, 500, 640, col * 144, im.naturalHeight + 16, 144, 180);
+        }
+        else { const fallback = C.sheet('ralph'); [0, 1, 3, 2].forEach((dir, col) => cg.drawImage(fallback, 0, dir * 32, 24, 32, col * 144, im.naturalHeight, 144, 196)); }
+        atlas = sheet; window.E2Atlas = sheet; frames.clear(); if (S.id) hud();
+      };
+      rp.onload = () => finish(true); rp.onerror = () => finish(false); rp.src = 'ralph-sprites.png?v=2';
+    }; im.src = window.E2CAST || 'cast.webp?v=9'; $('#loading').hidden = true; const playId = (new URLSearchParams(location.search).get('play') || '').toLowerCase(); const goPlay = () => { if (playId && C.CAST[playId]) start(playId); else title(); }; if (playId && C.CAST[playId] && new URLSearchParams(location.search).get('def') === '1') { const w0 = Date.now(); const wIv = setInterval(() => { if (!authPending) { clearInterval(wIv); if (auth && auth.charId && C.CAST[auth.charId] && auth.charId !== playId) defStartAs(auth.charId); else goPlay(); } else if (Date.now() - w0 > 3000) { clearInterval(wIv); defPending = true; goPlay(); } }, 100); } else goPlay(); requestAnimationFrame(frame); /* ?play=<id> links (Dave, Dec 1 2026): a guest taps one link and spawns as that character, no picker */
     window.E2Game = { boardDone, grantItem, P, S, cam, cars, clearFrames: () => frames.clear(), npcs: () => npcs, face: id => face(id), drawHead, critterFace: k => critterFace(k), start, act: () => { actQ = true; }, go: (x, y) => { P.x = x; P.y = y; }, enter: id => enterRoom(doors.find(d => d.b.enter === id)), enterDoor: (x, id) => enterDoor(x, id), enterSky, leaveRoom, solid, room: () => room, rects: () => rects, spots: () => spots, TR, teleport, toggleMap, note, piano: () => piano, step: (dt) => { update(dt); draw(); }, view: () => { const [vvw, vvh, vz] = viewDims(); return { z: vz, vw: vvw, vh: vvh }; }, skyOpen, skyCount, noteSkyTalk, setSkyNight: on => { skyNightOn = !!on; }, banner, openLookout, closeLookout, openDeskPage: (t, u) => openDesk(t, u), openHub, openBoard, callMeeting: () => { if (!meeting) startMeeting(); }, runMeetingCast: () => openMeetCast(), closeMeetingCast: () => closeMeetCast(), endMeetingCall: () => { if (meeting) endMeeting(false); }, boardState: () => boardState, seatAt, cigSeatAt, ferrySeatAt, rideSeats, squishAt, treeAt: (x, y) => flattenTrees(x, y, 38), carAt: (x, y) => flattenCarsAt(x, y, 34), enterSkyRide, enterQuarters, engineOn: () => !!eng, inv: () => myInv(), freeSpot: (x, y) => freeSpot(x, y, 5, 3, 0, null, 120), doorRooms: () => [...new Set(doors.filter(d => d.b && d.b.enter).map(d => d.b.enter))], worldSize: () => [WW, WH] };
   })).catch(e => { $('#loading').textContent = 'The island did not load. Refresh to try again.'; console.error(e); });
 })();
