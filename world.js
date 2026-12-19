@@ -28,13 +28,13 @@ window.E2World = (() => {
     { id: 'garage', x: 249, y: 1321, w: 289, h: 145, img: 'ms-garage.webp?v=3', enter: 'garage', label: 'the Garage', door: 144 }, // Dave, Nov 23 2026: moved to the west end of Second Street on the E2 Canvas board, pushed to the game from there
             { id: 'comedy', x: 1205, y: 1347, w: 153, h: 115, img: 'ms-comedy.webp', enter: 'comedy', label: 'the Comedy Club', door: 77 },
 
-    { id: 'hall', x: 1580, y: 584, w: 144, h: 96, roof: '#b8553f', wall: '#b05a48', brick: true, wallH: 38, tower: true, sign: 'STARVARD', signBg: '#5a1a26', enter: 'library', label: 'the Starvard Library', bigDoor: true },
-    { id: 'sv1', x: 1484, y: 606, w: 80, h: 60, roof: '#b8553f', wall: '#b05a48', brick: true, wallH: 28, sign: 'LABS' },
-    { id: 'sv2', x: 1740, y: 606, w: 80, h: 60, roof: '#b8553f', wall: '#b05a48', brick: true, wallH: 28, sign: 'VR LAB' },
-    { id: 'sv3', x: 1506, y: 714, w: 76, h: 96, roof: '#a84c3a', wall: '#b05a48', brick: true, wallH: 28 },
-    { id: 'sv4', x: 1722, y: 714, w: 76, h: 100, roof: '#a84c3a', wall: '#b05a48', brick: true, wallH: 28 },
-    { id: 'sv5', x: 1514, y: 858, w: 68, h: 50, roof: '#b8553f', wall: '#b05a48', brick: true, wallH: 26 },
-    { id: 'sv6', x: 1722, y: 858, w: 68, h: 50, roof: '#b8553f', wall: '#b05a48', brick: true, wallH: 26 },
+    { id: 'hall', x: 1580, y: 554, w: 144, h: 126, img: 'starvard-hall.webp', door: 72, enter: 'library', label: 'the Starvard Library', solids: [[6, 74, 132, 50]] },
+    { id: 'sv1', x: 1484, y: 602, w: 80, h: 64, img: 'starvard-labs.webp', door: 40, enter: 'labs', label: 'the Starvard Labs', solids: [[4, 30, 72, 32]] },
+    { id: 'sv2', x: 1740, y: 602, w: 80, h: 64, img: 'starvard-vrlab.webp', door: 40, enter: 'vrlab', label: 'the VR Lab', solids: [[4, 30, 72, 32]] },
+    { id: 'sv3', x: 1506, y: 726, w: 76, h: 84, img: 'starvard-humanities.webp', solids: [[4, 32, 68, 50]] },
+    { id: 'sv4', x: 1722, y: 726, w: 76, h: 84, img: 'starvard-science.webp', solids: [[4, 32, 68, 50]] },
+    { id: 'sv5', x: 1514, y: 856, w: 68, h: 54, img: 'starvard-dorm.webp', solids: [[4, 24, 60, 28]] },
+    { id: 'sv6', x: 1722, y: 856, w: 68, h: 54, img: 'starvard-dorm.webp', solids: [[4, 24, 60, 28]] },
     { id: 'davehouse', name: "Dave's House", sub: 'Your mountain home', x: 2310, y: 668, w: 125, h: 55, door: 63, img: 'dave-house-cutout.webp', enter: 'davehouse' },
     { id: 'studio', x: 1785, y: 1738, w: 214, h: 128, door: 107, rs: 'glass', wall: '#f4f4f0', wallH: 36, sign: 'THE STUDIO', signBg: '#1c1a26', signFg: '#ff9ec4', enter: 'studio', label: 'The Studio', bigDoor: true, winGap: 24 },
     { id: 'mtgarage', x: 1408, y: 1833, w: 340, h: 162, img: 'monster-garage.webp', label: 'Monster Truck Garage', solids: [[8, 128, 324, 34]] },
@@ -67,6 +67,10 @@ window.E2World = (() => {
     { t: 'plaza', x: 1136, y: 1512, w: 128, h: 16 }, // park cross path
     { t: 'cobble', x: 1140, y: 1276, w: 94, h: 40 },
     { t: 'plaza', x: 1636, y: 680, w: 32, h: 336 }, // Starvard promenade
+    { t: 'plaza', x: 1592, y: 744, w: 120, h: 120 }, // Starvard central quad
+    { t: 'plaza', x: 1516, y: 676, w: 272, h: 22 }, // Starvard north labs walk
+    { t: 'plaza', x: 1582, y: 786, w: 140, h: 24 }, // Starvard quad cross walk
+    { t: 'plaza', x: 1668, y: 952, w: 196, h: 28 }, // Starvard east gate walk
     { t: 'dock', x: 1726, y: 2350, w: 28, h: 118 }, // E2 Marina
     { t: 'dock', x: 86, y: 1226, w: 226, h: 34 }, // West Dock pier: the wood runs to the end of the water (Dave, Nov 23 2026)
     { t: 'dock', x: 300, y: 427, w: 160, h: 26 }, // the secret dock, NW shore: no sign, no map pin, just a pier in the pines (Dave, Nov 22 2026)
@@ -92,6 +96,10 @@ window.E2World = (() => {
     ['bench', 1050, 1866, 26, 6], ['hoop', 1014, 1903, 10, 4], ['hoop', 1096, 1903, 10, 4],
     ['umbrella', 2250, 2240, 4, 3], ['towel', 2282, 2254, 0, 0, 0], ['umbrella', 2440, 2276, 4, 3], ['towel', 2420, 2288, 0, 0, 1], ['umbrella', 2130, 2208, 4, 3], ['towel', 2160, 2220, 0, 0, 1], ['umbrella', 2540, 2260, 4, 3], ['towel', 2570, 2274, 0, 0, 0], ['umbrella', 2300, 2190, 4, 3],
     ['bush', 2124, 1316, 12, 6, 1], ['bush', 2300, 1316, 12, 6, 0], ['bush', 2144, 1316, 12, 6, 0], ['bush', 2280, 1316, 12, 6, 1], ['flowers', 790, 1222, 0, 0], ['flowers', 954, 1222, 0, 0], ['bush', 1600, 688, 12, 6, 1], ['bush', 1690, 688, 12, 6, 1],
+    ['statue', 1640, 776, 16, 10], ['lamp', 1624, 732, 6, 4], ['lamp', 1670, 732, 6, 4], ['lamp', 1624, 868, 6, 4], ['lamp', 1670, 868, 6, 4],
+    ['bench', 1594, 760, 26, 6], ['bench', 1680, 760, 26, 6], ['bench', 1594, 836, 26, 6], ['bench', 1680, 836, 26, 6],
+    ['tree', 1464, 688, 8, 6], ['tree', 1814, 688, 8, 6], ['tree', 1464, 926, 8, 6], ['tree', 1814, 926, 8, 6],
+    ['flowers', 1606, 796, 0, 0], ['flowers', 1684, 796, 0, 0], ['flowers', 1600, 996, 0, 0], ['flowers', 1690, 996, 0, 0], ['sign', 1602, 998, 8, 4],
     ['sign', 1706, 2318, 8, 4], ['crate', 1700, 2340, 14, 8], ['hoop', 1388, 1790, 6, 4], ['sign', 1448, 1380, 8, 4], ['bench', 2440, 2110, 26, 6], ['bench', 2520, 2126, 26, 6], ['bench', 2600, 2110, 26, 6],
     ['bush', 1470, 1508, 12, 6, 0], ['bush', 1540, 1508, 12, 6, 1], ['bush', 1610, 1508, 12, 6, 0], ['lamp', 1524, 1586, 6, 4], ['lamp', 1592, 1650, 6, 4],
     /* E2 Farm pasture fences: the farm grew east (Dave, Nov 22 2026); the east gate is now the wide lane gap at y 1684-1748 where the dirt road comes in */
@@ -760,7 +768,58 @@ window.E2World = (() => {
       rects: [[235, 345, 585, 315], [560, 560, 200, 170], [835, 520, 270, 170], [160, 300, 140, 100], [815, 300, 150, 90], [970, 300, 340, 125], [1310, 430, 130, 280], [1320, 330, 120, 110], [1140, 700, 300, 116], [0, 620, 165, 196]],
       spots: [[680, 650, 44, 'Talk to', 'the editor', 'Editor', ['Shh, rendering. The new E2 video drops tonight.', 'I cut the island down to ninety seconds. The dogs approved it.', 'Do not touch the timeline. Or the coffee.'], [590, 425, 190, 190]],
         [965, 650, 40, 'Pet the', 'dogs', 'Good dogs', ['Woof! The big one leans on your leg.', 'The little one wants the same. Then more.', 'Two tails, wagging in stereo.'], [835, 480, 150, 150], '', 'woof']] },
-    library: { name: 'Starvard Library', style: 'library', w: 24, h: 14, props: [['shelf', 24, 32, 1], ['shelf', 58, 32, 1, 1], ['shelf', 92, 32, 1], ['shelf', 126, 32, 1, 1], ['shelf', 228, 32, 1], ['shelf', 262, 32, 1, 1], ['shelf', 296, 32, 1], ['shelf', 330, 32, 1, 1], ['shelf', 40, 100, 1, 1], ['shelf', 74, 100, 1], ['shelf', 280, 100, 1], ['shelf', 314, 100, 1, 1], ['table', 130, 110, 1], ['table', 220, 110, 1], ['table', 176, 160, 1], ['plant', 20, 180, 1], ['plant', 350, 180, 1], ['rug', 168, 66, 0]], npcs: [] },
+    library: { name: 'Starvard Library', style: 'library', w: 28, h: 16, dx: 224,
+      props: [
+        ['shelf', 22, 24, 1], ['shelf', 56, 24, 1, 1], ['shelf', 90, 24, 1], ['shelf', 124, 24, 1, 1],
+        ['shelf', 294, 24, 1], ['shelf', 328, 24, 1, 1], ['shelf', 362, 24, 1], ['shelf', 396, 24, 1, 1],
+        ['chalkboard', 196, 24, 1], ['lectern', 215, 68, 1], ['globe', 172, 64, 1],
+        ['shelf', 26, 114, 1, 1], ['shelf', 60, 114, 1], ['shelf', 358, 114, 1], ['shelf', 392, 114, 1, 1],
+        ['studyDesk', 112, 108, 1], ['studyDesk', 302, 108, 1, 1],
+        ['studyDesk', 112, 168, 1, 1], ['studyDesk', 302, 168, 1],
+        ['table', 209, 138, 1], ['rug', 200, 88, 0], ['rug', 200, 180, 0],
+        ['plant', 20, 214, 1], ['plant', 414, 214, 1], ['chand', 148, 8, 0], ['chand', 272, 8, 0]
+      ],
+      npcs: [
+        ['jesselle', 224, 86, ['Welcome to Starvard Library! Every story on E2 has a shelf here.', 'Check the lectern if you want the history of the island, or grab a desk with a green lamp.', 'Dinesh and Ruth are my best regulars.'], true],
+        ['noah', 128, 138, ['Shh... actually, you do not have to whisper. Nobody here minds.', 'I am studying island meteorology. Mostly it says: sunny with a chance of monster trucks.']]
+      ],
+      spots: [
+        [224, 92, 34, 'Read', "the Scholar's Lectern", 'me', ['"Founded on E2 Island to keep every story, map, and invention open to all."', 'Somebody scribbled in the margin: "And free coffee in the quad."']],
+        [180, 88, 30, 'Spin', 'the Brass Globe', 'me', ['You spin the globe. It stops right between E2 Island and Euroville.']],
+        [129, 132, 34, 'Study at', 'the reading desk', 'me', ["A warm green banker's lamp, an open ledger, and zero deadlines."]],
+        [374, 58, 36, 'Browse', 'the rare books', 'me', ['"101 Uses for Tippy Pesos", "How to Land a Plane on Main Street", and "Chateau Architecture".']]
+      ]
+    },
+    labs: { name: 'Starvard Labs', style: 'labs', w: 22, h: 14, dx: 176,
+      props: [
+        ['chalkboard', 148, 24, 1], ['labBench', 32, 40, 1], ['labBench', 276, 40, 1],
+        ['labBench', 32, 118, 1], ['desk', 284, 118, 1, 1], ['table', 161, 112, 1],
+        ['shelf', 24, 168, 1], ['shelf', 298, 168, 1, 1], ['rug', 152, 140, 0],
+        ['plant', 96, 36, 1], ['plant', 242, 36, 1]
+      ],
+      npcs: [
+        ['sub', 176, 92, ['Welcome to Starvard Labs! We prototype everything from ferry routes to solar lanterns.', "Check the chalkboard for today's island equations."], true]
+      ],
+      spots: [
+        [176, 62, 38, 'Inspect', 'the Chalkboard', 'me', ['Chalk diagrams of E2 Express loops, ferry currents, and "v = fast".']],
+        [54, 68, 34, 'Test', 'the Lab Bench', 'me', ["Oscilloscope humming, dual monitors glowing. The island's lighthouse beacon was tuned right here."]],
+        [298, 144, 34, 'Check', 'the Dev Terminal', 'me', ['Clean code, zero warnings, and a sticky note that says "Ship it!"']]
+      ]
+    },
+    vrlab: { name: 'Starvard VR Lab', style: 'studio', w: 20, h: 13, dx: 160,
+      props: [
+        ['tv', 78, 22, 0], ['vrPod', 44, 112, 1, 0], ['vrPod', 248, 112, 1, 1],
+        ['couch', 144, 118, 1], ['desk', 24, 48, 1, 1], ['desk', 266, 48, 1],
+        ['rug', 136, 148, 0], ['plant', 20, 168, 1], ['plant', 286, 168, 1]
+      ],
+      npcs: [
+        ['timjuice', 160, 96, ['Welcome to the Starvard VR Lab! Step up to a VR pod to preview E2 in 3D.', 'You can also launch full VR mode anytime from the gold Enter VR button!'], true]
+      ],
+      spots: [
+        [58, 142, 34, 'Try on', 'the VR Headset', 'me', ['Whoa! You can see Main Street, the mountains, and Euroville in full 3D scale.']],
+        [262, 142, 34, 'Inspect', 'the Holo-Cube', 'me', ['A spinning cyan wireframe of E2 Island. Even the tiny train is chugging along.']]
+      ]
+    },
     dhaba: { name: 'Panjabi Dhaba', bg: 'room-dhaba.jpg', pw: 352, ph: 235, ref: [1024, 682], inset: [35, 120, 35], dx: 176, props: [], npcs: [['omar', 140, 180, ['I come here three times a week. The naan alone is worth it.', 'Pro tip: extra garlic naan. Always.']]],
       rects: [
         [0, 0, 80, 682], [944, 0, 80, 682],
@@ -896,7 +955,7 @@ window.E2World = (() => {
     { id: 'dana', name: 'Dana', home: [1698, 2200], street: [2248, 2000], look: { skin: '#6e4525', hair: '#120d0b', shirt: '#e8b93b', pants: '#7a2e3a' }, job: 'I walk the beach every day and pick up anything the tide leaves behind. Treasures, mostly. Some trash.', fact: 'I live down by the beach. Sand in everything I own, and I would not change it.', lines: ['The tide brought in something shiny today. It always does.', 'Beach rule: if you find a shell, you have to show somebody.'] },
     { id: 'felix', name: 'Felix', home: [2548, 2090], street: [2548, 3700], look: { skin: '#e8b48c', hair: '#6b4423', shirt: '#4a4e57', pants: '#22242c' }, job: 'I set up chairs at the Amphitheater before shows and sweep confetti after. Glamorous, I know.', fact: 'I live near the Amphitheater. Every show night sounds like it is in my kitchen.', lines: ['Show nights are the best nights on this island.', 'Sit anywhere. Every seat hears Sally just fine.'] },
     { id: 'maria', name: 'Maria', home: [3398, 1610], street: [3398, 4550], look: { skin: '#d9a066', hair: '#571f14', shirt: '#2e7d4f', pants: '#efe6d0' }, job: 'I walk out to Peaceful Lookout most days. The sea air fixes almost everything.', fact: 'I live on the east shore path. The lighthouse light sweeps my window at night.', lines: ['The lookout is worth every step. Go see it.', 'Buenas! The sea is showing off today.'] },
-    { id: 'ruth', name: 'Ruth', home: [1598, 810], street: [1598, 2750], look: { skin: '#f0c4a0', hair: '#d8d8dc', shirt: '#5b8c3e', pants: '#4a3626' }, job: 'I study at Starvard and walk the grounds between classes. Learning keeps you young, ask me how I know.', fact: 'I live by the university. My window faces the library, which explains a lot about me.', lines: ['Starvard classes are free. Free! Tell everyone.', 'I am on my third course. Or is it my fourth?'] },
+    { id: 'ruth', name: 'Ruth', home: [1618, 792], street: [1618, 2750], look: { skin: '#f0c4a0', hair: '#d8d8dc', shirt: '#5b8c3e', pants: '#4a3626' }, job: 'I study at Starvard and walk the grounds between classes. Learning keeps you young, ask me how I know.', fact: 'I live by the university. My window faces the library, which explains a lot about me.', lines: ['Starvard classes are free. Free! Tell everyone.', 'I am on my third course. Or is it my fourth?'] },
     { id: 'emre', name: 'Emre', home: [2468, 1010], street: [2468, 3620], look: { skin: '#b07a4e', hair: '#17130f', shirt: '#3f8f8a', pants: '#5a4632' }, job: 'I fish the west shore of Crystal Lake. The fish are smart here. So far they are winning.', fact: 'I live by the lake path. Quiet water, loud birds.', lines: ['The lake fish have seen every lure I own.', 'Best thinking happens by still water.'] },
     { id: 'tessa', name: 'Tessa', home: [1740, 2330], street: [2148, 2600], look: { skin: '#ffd9b3', hair: '#e3c565', shirt: '#38618c', pants: '#8a3324' }, job: 'I help down at the E2 Marina. Ropes, docks, and pointing at boats like I know things.', fact: 'I live by the marina. The speedboats are my favorite neighbors, even the loud one.', lines: ['Boats go west to the little resort island. No fare, just hop in.', 'Marina rule: wave at every boat. They wave back.'] },
     { id: 'walt', name: 'Walt', home: [1955, 1888], street: [1955, 3107], look: { skin: '#8a5a34', hair: '#3a3a40', shirt: '#d94f30', pants: '#26324a' }, job: 'I hang around the Studio and carry cables for the band. Roadie work, island edition.', fact: 'I live near the Studio. If music is playing, I am probably nearby holding a cable.', lines: ['The Studio is where the songs come from. Go peek in.', 'I have carried this cable across the whole island. Twice.'] },
@@ -944,6 +1003,8 @@ window.E2World = (() => {
     { x: 2302, y: 905, r: 50, label: 'Play', what: 'E2 Dirtbike Ride', name: null, lines: null, li: 0, room: null, snd: 'dirtbike' },
     { x: 2730, y: 2015, r: 55, label: 'Play', what: 'Monster Truck Alley', name: null, lines: null, li: 0, room: null, snd: 'monstertruck' },
     { x: 2715, y: 2341, r: 55, label: 'Play', what: 'Monster Truck Alley', name: null, lines: null, li: 0, room: null, snd: 'monstertruck' },
+    { x: 2804, y: 812, r: 36, label: 'Admire', what: "the Founder's Statue", name: 'me', lines: ['"To every builder, dreamer, and traveler who calls E2 Island home."', 'The bronze plaque gleams in the campus sun.'], li: 0, room: null },
+    { x: 2762, y: 1012, r: 36, label: 'Read', what: 'the Starvard Campus Map', name: 'me', lines: ['Starvard University: Library (North), Labs (NW), VR Lab (NE), Humanities & Science Halls (Quad).', 'Classes are free and the library never closes!'], li: 0, room: null },
     { x: 3064, y: 440, r: 55, label: 'Go', what: 'Skiing', name: null, lines: null, li: 0, room: null, snd: 'ski_open' },
     { x: 2244, y: 1920, r: 42, label: 'Shoot', what: 'Free Throws', name: null, lines: null, li: 0, room: null, snd: 'hoops' } /* live coords: SPOTS are not shifted by the OX pass; the bcourt decal (1008,1888 authored) sits at 2160 live */
   ];
