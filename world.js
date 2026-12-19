@@ -28,7 +28,7 @@ window.E2World = (() => {
     { id: 'garage', x: 249, y: 1321, w: 289, h: 145, img: 'ms-garage.webp?v=3', enter: 'garage', label: 'the Garage', door: 144 }, // Dave, Nov 23 2026: moved to the west end of Second Street on the E2 Canvas board, pushed to the game from there
             { id: 'comedy', x: 1205, y: 1347, w: 153, h: 115, img: 'ms-comedy.webp', enter: 'comedy', label: 'the Comedy Club', door: 77 },
 
-    { id: 'hall', x: 1580, y: 554, w: 144, h: 126, img: 'starvard-hall.webp', door: 72, enter: 'library', label: 'the Starvard Library', solids: [[6, 74, 132, 50]] },
+    { id: 'hall', x: 1580, y: 554, w: 144, h: 126, img: 'starvard-hall-v2.png', door: 72, enter: 'library', label: 'the Starvard Library', solids: [[6, 74, 132, 50]] },
     { id: 'sv1', x: 1484, y: 602, w: 80, h: 64, img: 'starvard-labs.webp', door: 40, enter: 'labs', label: 'the Starvard Labs', solids: [[4, 30, 72, 32]] },
     { id: 'sv2', x: 1740, y: 602, w: 80, h: 64, img: 'starvard-vrlab.webp', door: 40, enter: 'vrlab', label: 'the VR Lab', solids: [[4, 30, 72, 32]] },
     { id: 'sv3', x: 1506, y: 726, w: 76, h: 84, img: 'starvard-humanities.webp', solids: [[4, 32, 68, 50]] },
