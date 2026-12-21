@@ -89,10 +89,21 @@ window.E2Art = (() => {
   function drawDecal(g, d) {
     const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     if (d.t === 'cobble' || d.t === 'plaza') {
-      if (d.x >= 6880 && euroReady) { /* Euroville plazas: painterly path texture */
+      if (d.x >= 6880 && euroReady) { /* Euroville plazas: painterly path texture,
+           rounded corners + soft feathered edge so they blend into the grass */
         initEuroTex();
         const pat = euroPat(g, PATH);
-        if (pat) { g.fillStyle = pat; g.fillRect(d.x, d.y, d.w, d.h); return; }
+        if (pat) {
+          const r = Math.min(28, d.w / 2, d.h / 2);
+          g.save(); g.fillStyle = pat;
+          g.globalAlpha = 0.32;
+          g.beginPath(); g.roundRect(d.x, d.y, d.w, d.h, r); g.fill();
+          g.globalAlpha = 0.62;
+          g.beginPath(); g.roundRect(d.x + 7, d.y + 7, d.w - 14, d.h - 14, Math.max(0, r - 7)); g.fill();
+          g.globalAlpha = 1;
+          g.beginPath(); g.roundRect(d.x + 14, d.y + 14, d.w - 28, d.h - 28, Math.max(0, r - 14)); g.fill();
+          g.restore(); return;
+        }
       }
       const a = d.t === 'cobble' ? ['#b9b2a6', '#a59e92', '#cdc7bb'] : ['#e6dcc6', '#d2c7ae', '#f3ecda'];
       P(d.x, d.y, d.w, d.h, a[0]);
@@ -284,16 +295,19 @@ window.E2Art = (() => {
         g.beginPath(); g.roundRect(px - pad, py - pad, T + pad * 2, T + pad * 2, rad); g.fill();
       }
     }
-    /* foam where Euroville water meets land, animated with the water frame */
-    g.fillStyle = 'rgba(233,247,255,.85)';
+    /* foam where Euroville water meets land, animated with the water frame:
+       thin, translucent, ends trimmed at corners so shores don't look boxy */
+    g.fillStyle = fr ? 'rgba(233,247,255,.55)' : 'rgba(233,247,255,.38)';
     for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
       const tx = cx * CH + x, ty = cy * CH + y;
       if (!isWater(tileAt(tx, ty))) continue;
-      const px = tx * T, py = ty * T, k = fr ? 3 : 2;
-      if (!isWater(tileAt(tx, ty - 1))) g.fillRect(px, py, T, k);
-      if (!isWater(tileAt(tx, ty + 1))) g.fillRect(px, py + T - k, T, k);
-      if (!isWater(tileAt(tx - 1, ty))) g.fillRect(px, py, k, T);
-      if (!isWater(tileAt(tx + 1, ty))) g.fillRect(px + T - k, py, k, T);
+      const px = tx * T, py = ty * T, k = fr ? 2 : 1;
+      const nL = !isWater(tileAt(tx, ty - 1)), sL = !isWater(tileAt(tx, ty + 1));
+      const wL = !isWater(tileAt(tx - 1, ty)), eL = !isWater(tileAt(tx + 1, ty));
+      if (nL && !(wL && eL)) g.fillRect(px + (wL ? 3 : 0), py, T - (wL ? 3 : 0) - (eL ? 3 : 0), k);
+      if (sL && !(wL && eL)) g.fillRect(px + (wL ? 3 : 0), py + T - k, T - (wL ? 3 : 0) - (eL ? 3 : 0), k);
+      if (wL && !(nL && sL)) g.fillRect(px, py + (nL ? 3 : 0), k, T - (nL ? 3 : 0) - (sL ? 3 : 0));
+      if (eL && !(nL && sL)) g.fillRect(px + T - k, py + (nL ? 3 : 0), k, T - (nL ? 3 : 0) - (sL ? 3 : 0));
     }
     const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;
     for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) drawDecal(g, d);
@@ -814,7 +828,7 @@ window.E2Art = (() => {
     if (name === 'dirtbikew' || name === 'dirtbikeo') { const [c, g] = mk(38, 25), /* Dave, Dec 2 2026: the parked track bikes were twice too big, halved from 76x50 */ im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = name === 'dirtbikew' ? 'bike-white2.webp?v=1' : 'bike-orange2.webp?v=1'; return propCache[key] = c; }
     if (name === 'vendgrape') { const [c, g] = mk(44, 66), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'vending-grape.webp?v=2'; return propCache[key] = c; }
     if (name === 'rajtruck' || name === 'empcart' || name === 'empcartS') { const [c, g] = mk(name === 'rajtruck' ? 148 : name === 'empcartS' ? 46 : 132, name === 'rajtruck' ? 96 : name === 'empcartS' ? 56 : 160), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = name === 'rajtruck' ? 'raj-truck.webp' : 'empanada-cart.webp'; return propCache[key] = c; }
-    const size = { skyCastle: [200, 156], zeldaChest: [28, 22], zeldaPot: [18, 20], zeldaSwitch: [24, 18], zeldaThrone: [36, 44], zeldaTorch: [12, 24], fountain: [48, 44], umbrella: [28, 30], bench: [28, 14], gazebo: [48, 52], scope: [14, 22], lamp: [10, 30], ring: [64, 52], stageIn: [112, 40], train: [150, 30], sign: [18, 20], bush: [16, 14], towel: [14, 22], rack: [30, 20], bag: [12, 28], hoop: [22, 34], desk: [30, 24], bigdesk: [64, 26], mgrdesk: [66, 27], bigmgr: [88, 34], shelf: [30, 30], couch: [32, 22], plant: [14, 24], table: [30, 22], piano: [32, 26], drums: [30, 26], amp: [16, 20], mixer: [44, 22], seat: [14, 16], bed: [18, 30], rug: [48, 30], mic: [10, 24], tug: [40, 26], counter: [48, 20], chand: [28, 18], flowers: [16, 12], crate: [16, 16], board: [76, 40], tv: [164, 70], turntables: [58, 28], records: [30, 30], onair: [30, 12], tree: [26, 38], fence: [32, 14], fenceV: [14, 32], atm: [16, 26], llama: [28, 32], portal: [48, 56], cottage: [54, 46], windmill: [36, 56], stall: [40, 30], picnicBlanket: [56, 36], picnicBasket: [18, 20], picnicFood: [26, 16], picnicTable: [72, 44], picnicTree: [56, 74], lanterns: [100, 32], picket: [32, 14], skyPond: [56, 40], cloudHome: [64, 56], skyBalloon: [48, 78], rainbow: [84, 44], chime: [18, 36], skyGarden: [40, 28], skyWell: [36, 36], kite: [22, 40], lookoutDeck: [80, 36], lookoutScope: [36, 48], pineTree: [36, 56], palm: [28, 48], hedge: [40, 18], bridge: [64, 28], haybale: [22, 16], closet: [32, 48], fishShop: [64, 54], deliveryBoard: [22, 28], parcelCrate: [20, 18], missionsBoard: [64, 56], keeperCottage: [56, 44], barrel: [12, 14], eiffelTower: [48, 64], bigBen: [28, 86], londonBridge: [80, 36], colosseum: [96, 60], pantheon: [56, 44], sagrada: [52, 88], pisaTower: [22, 78], brandenburg: [72, 44], dutchWindmill: [44, 70], alpineChalet: [42, 38], observatory: [52, 48], greekTemple: [68, 42], euroStation: [96, 52], euroWaySign: [64, 32], ferrySign: [32, 26], gondola: [30, 16], veniceHouse: [22, 30], whiteHouse: [20, 24], euroCastle: [70, 60], alpineTunnel: [56, 36], euroCloud: [28, 16], globe: [16, 24], studyDesk: [34, 24], chalkboard: [56, 30], labBench: [44, 24], vrPod: [28, 30], lectern: [18, 26], statue: [24, 38] }[name] || [16, 16];
+    const size = { skyCastle: [200, 156], zeldaChest: [28, 22], zeldaPot: [18, 20], zeldaSwitch: [24, 18], zeldaThrone: [36, 44], zeldaTorch: [12, 24], fountain: [48, 44], umbrella: [28, 30], bench: [28, 14], gazebo: [48, 52], scope: [14, 22], lamp: [10, 30], ring: [64, 52], stageIn: [112, 40], train: [150, 30], sign: [18, 20], bush: [16, 14], towel: [14, 22], rack: [30, 20], bag: [12, 28], hoop: [22, 34], desk: [30, 24], bigdesk: [64, 26], mgrdesk: [66, 27], bigmgr: [88, 34], shelf: [30, 30], couch: [32, 22], plant: [14, 24], table: [30, 22], piano: [32, 26], drums: [30, 26], amp: [16, 20], mixer: [44, 22], seat: [14, 16], bed: [18, 30], rug: [48, 30], mic: [10, 24], tug: [40, 26], counter: [48, 20], chand: [28, 18], flowers: [16, 12], crate: [16, 16], board: [76, 40], tv: [164, 70], turntables: [58, 28], records: [30, 30], onair: [30, 12], tree: [26, 38], fence: [32, 14], fenceV: [14, 32], atm: [16, 26], llama: [28, 32], portal: [48, 56], cottage: [54, 46], windmill: [36, 56], stall: [40, 30], picnicBlanket: [56, 36], picnicBasket: [18, 20], picnicFood: [26, 16], picnicTable: [72, 44], picnicTree: [56, 74], lanterns: [100, 32], picket: [32, 14], skyPond: [56, 40], cloudHome: [64, 56], skyBalloon: [48, 78], rainbow: [84, 44], chime: [18, 36], skyGarden: [40, 28], skyWell: [36, 36], kite: [22, 40], lookoutDeck: [80, 36], lookoutScope: [36, 48], pineTree: [36, 56], palm: [28, 48], hedge: [40, 18], bridge: [64, 28], haybale: [22, 16], closet: [32, 48], fishShop: [64, 54], deliveryBoard: [22, 28], parcelCrate: [20, 18], missionsBoard: [64, 56], keeperCottage: [56, 44], barrel: [12, 14], eiffelTower: [48, 64], bigBen: [28, 86], londonBridge: [80, 36], colosseum: [96, 60], pantheon: [56, 44], sagrada: [52, 88], pisaTower: [22, 78], brandenburg: [72, 44], dutchWindmill: [44, 70], alpineChalet: [42, 38], observatory: [52, 48], greekTemple: [68, 42], euroStation: [96, 52], euroWaySign: [64, 32], euroStationSign: [64, 32], ferrySign: [32, 26], gondola: [30, 16], veniceHouse: [22, 30], whiteHouse: [20, 24], euroCastle: [70, 60], alpineTunnel: [56, 36], euroCloud: [28, 16], globe: [16, 24], studyDesk: [34, 24], chalkboard: [56, 30], labBench: [44, 24], vrPod: [28, 30], lectern: [18, 26], statue: [24, 38] }[name] || [16, 16];
     const [c, g] = mk(size[0] + 2, size[1] + 2); g.translate(1, 1); if (name === 'llama') g.scale(28 / 26, 32 / 30); // Dave, Dec 2 2026: the llama 8% bigger
     const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     const el = (cx, cy, rx, ry, col) => { g.fillStyle = col; for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(1 - y * y / (ry * ry + .01))); g.fillRect(cx - w, cy + y, w * 2, 1); } };
@@ -1132,6 +1146,16 @@ case 'bigBen': {
         text(g, 'THIS WAY', 10, 9, '#5a3a1e');
         /* arrow */
         P(52, 8, 8, 2, '#c8384a'); P(58, 6, 4, 6, '#c8384a');
+        break; }
+      case 'euroStationSign': {
+        P(30, 14, 4, 18, '#4a3a28');
+        P(0, 0, 64, 18, '#274b73'); P(0, 0, 64, 2, '#3a6ea8'); P(0, 16, 64, 2, '#18324e');
+        P(0, 0, 2, 18, '#18324e'); P(62, 0, 2, 18, '#18324e');
+        text(g, 'EURO', 8, 3, '#ffffff');
+        text(g, 'EXPRESS', 8, 9, '#ffd968');
+        /* little train glyph */
+        P(44, 6, 14, 6, '#c8384a'); P(46, 3, 8, 3, '#e8e8f0');
+        P(46, 13, 3, 3, '#22202a'); P(53, 13, 3, 3, '#22202a');
         break; }
       case 'gondola': {
         P(2, 8, 26, 6, '#231a2e'); P(0, 10, 30, 4, '#12141c');

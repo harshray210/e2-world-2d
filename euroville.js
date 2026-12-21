@@ -334,12 +334,13 @@ window.E2Euro = (() => {
     prop('gondola', 13900, 2100, 0, 0, 1);
     prop('gondola', 13680, 1950, 0, 0, 2);
     prop('gondola', 14150, 2360, 0, 0, 0);
-    prop('umbrella', bh - 80, bhy - 10, 4, 3);
-    prop('towel', bh - 50, bhy + 8, 0, 0, 0);
-    prop('umbrella', bh + 20, bhy - 6, 4, 3, 1);
-    prop('towel', bh + 50, bhy + 10, 0, 0, 1);
-    prop('umbrella', bh + 100, bhy - 14, 4, 3);
-    prop('umbrella', bh - 140, bhy + 4, 4, 3, 1);
+    /* beach kit sits on the sand strip south of the plaza (bases ~y3700) */
+    prop('umbrella', bh - 80, bhy + 92, 4, 3);
+    prop('towel', bh - 50, bhy + 100, 0, 0, 0);
+    prop('umbrella', bh + 20, bhy + 96, 4, 3, 1);
+    prop('towel', bh + 50, bhy + 102, 0, 0, 1);
+    prop('umbrella', bh + 100, bhy + 88, 4, 3);
+    prop('umbrella', bh - 140, bhy + 98, 4, 3, 1);
     prop('bench', bh - 200, bhy + 10, 26, 6);
     prop('flowers', dx - 20, dy + 70);
     prop('flowers', bx + 90, by - 24); prop('flowers', prv - 60, prvy + 20);
@@ -350,7 +351,7 @@ window.E2Euro = (() => {
     prop('pineTree', Z.alps[0] - 80, Z.alps[1] + 80, 16, 10);
     prop('pineTree', Z.alps[0] + 40, Z.alps[1] + 100, 16, 10);
     prop('alpineChalet', Z.alps[0] - 18, Z.alps[1] - 8, 28, 10);
-    prop('euroWaySign', Z.alps[0] + 28, Z.alps[1] + 6, 20, 8);
+    prop('euroStationSign', Z.alps[0] + 28, Z.alps[1] + 6, 20, 8);
     prop('sign', Z.alps[0] + 22, Z.alps[1] + 28, 8, 4);
 
     const extras = [
@@ -461,9 +462,9 @@ window.E2Euro = (() => {
     [[px + 40, py + 40], [lx - 20, ly + 40], [rx + 40, ry + 50], [bl + 20, bly + 40]].forEach(p => prop('bench', p[0], p[1], 26, 6));
     [[px + 200, py + 40], [lx - 160, ly + 40], [cw + 80, cwy + 20], [ce + 80, cey + 20], [prv - 40, prvy + 40]].forEach(p => { prop('fence', p[0], p[1]); prop('fence', p[0] + 30, p[1]); });
     /* palms and umbrellas along the golden beaches */
-    [[bh - 120, bhy + 20], [bh - 40, bhy + 40], [bh + 40, bhy + 16], [bh + 120, bhy + 36],
-     [bh + 200, bhy + 10], [bh - 200, bhy + 8], [lh - 80, lhy + 40], [lh + 70, lhy + 30]].forEach(p => prop('palm', p[0], p[1]));
-    [[bh - 160, bhy + 8], [bh + 70, bhy + 8], [bh + 160, bhy - 6], [bh - 30, bhy + 24]].forEach((p, i) => {
+    [[bh - 120, bhy + 74], [bh - 40, bhy + 82], [bh + 40, bhy + 70], [bh + 120, bhy + 80],
+     [bh + 200, bhy + 72], [bh - 200, bhy + 78], [lh - 110, lhy + 72], [lh + 54, lhy + 84]].forEach(p => prop('palm', p[0], p[1]));
+    [[bh - 160, bhy + 104], [bh + 70, bhy + 106], [bh + 160, bhy + 96], [bh - 30, bhy + 112]].forEach((p, i) => {
       prop('umbrella', p[0], p[1], 4, 3, i & 1); prop('towel', p[0] + 16, p[1] + 10, 0, 0, i & 1);
     });
     /* extra pines on the alpine slopes */
@@ -1200,7 +1201,7 @@ window.E2Euro = (() => {
         }
       }
       /* station signs at every Euro Express stop */
-      for (const k of LOOP) prop('euroWaySign', NODE[k][0] + 28, NODE[k][1] - 34, 20, 8);
+      for (const k of LOOP) prop('euroStationSign', NODE[k][0] + 28, NODE[k][1] - 34, 20, 8);
     }
 
   }
