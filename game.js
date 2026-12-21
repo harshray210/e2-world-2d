@@ -264,7 +264,7 @@
       if (b.solids) for (const [sx, sy, sw, sh] of b.solids) addRect(b.x + sx, b.y + sy, sw, sh); else addRect(b.x, b.y + 6, b.w, b.h - 6); // a building can carry its own solids so transparent parts of its art stay walkable (E2 Radio's antenna, Dave, Nov 20 2026)
       const spr = b.stage ? A.stage(b.w, b.h) : A.building(b);
       const bImg = b.img ? img(b.img) : null;
-      statics.push({
+      if (!b.painted) statics.push({ /* painted-only: painting is the building */
         y: b.y + b.h,
         draw: () => {
           if (bImg && ok(bImg)) {
@@ -690,7 +690,7 @@
     for (const id in W.CREW) { if (id === S.id) continue; const c = W.CREW[id], p = freeSpot(c.home[0], c.home[1], 5, 3, 0) || c.home; npcs.push({ id, name: C.CAST[id].name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: c.lines, li: 0, room: null, range: c.wander || 44, crew: MAIN.includes(id) }); }
     // room critters keep their authored home: the outdoor freeSpot rescue would drag them out of their room
     for (const c of W.CRITTERS) { const p = c.room ? c.home : (freeSpot(c.home[0], c.home[1], 8, 4, 0) || c.home); npcs.push({ id: c.id, kind: c.kind, name: c.name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: c.lines, li: 0, room: c.room ? W.ROOMS[c.room] : null, range: c.range, slow: !!c.slow }); }
-    for (const t of W.TOWNSFOLK || []) { if (t.id === S.id || t.drive) continue; const p = freeSpot(t.home[0], t.home[1], 5, 3, 0) || t.home; npcs.push({ id: t.id, name: t.name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: t.lines, li: 0, room: null, range: 30, blocky: true, look: t.look, street: t.street, job: t.job, fact: t.fact }); }
+    for (const t of W.TOWNSFOLK || []) { if (t.id === S.id || t.drive) continue; const p = freeSpot(t.home[0], t.home[1], 5, 3, 0) || t.home; npcs.push({ id: t.id, name: t.name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: t.lines, li: 0, room: null, range: 30, blocky: !t.cast, cast: t.cast, look: t.look, street: t.street, job: t.job, fact: t.fact }); }
     for (const rid in W.ROOMS) for (const [id, x, y, lines, still] of (W.ROOMS[rid].npcs || [])) if (id !== S.id) npcs.push({ id, name: C.CAST[id].name, x, y, hx: x, hy: y, dir: 0, t: 1, mv: 0, tx: x, ty: y, lines, li: 0, room: W.ROOMS[rid], range: still ? 0 : 24 });
   }
 
@@ -1449,7 +1449,7 @@
       for (const c of cars) if (c.room === room) list.push({ y: c.y + 6, draw: () => drawCar(c) });
       if (room.walls) for (const [wx, wy, ww, wh] of room.walls) list.push({ y: wy + wh + 3, draw: () => { const X = wx - cam.x, Y = wy - cam.y; g.fillStyle = '#231a2e'; g.fillRect(X - 1, Y - 13, ww + 2, wh + 18); g.fillStyle = '#e6f0f6'; g.fillRect(X, Y - 12, ww, wh); g.fillStyle = '#a9c6d6'; g.fillRect(X, Y - 12 + wh, ww, 16); g.fillStyle = '#7fa4b8'; g.fillRect(X, Y + wh, ww, 4); } });
     }
-    for (const n of npcs) if (n.room === room && !realHere(n.id)) list.push({ y: n.y, draw: () => { const sq = sqScaleOf(n); if (!sq) { n.blocky ? drawBlockyS(n) : n.kind ? drawCritter(n) : drawChar(n.id, n.x, n.y, n.dir, n.mv ? ((n.at || 0) | 0) % 4 : 0, false, !!n.mv); return; } const X = Math.round(n.x) - cam.x, Y = Math.round(n.y) - cam.y; g.save(); g.translate(X, Y + 2); g.scale(sq[0], sq[1]); g.translate(-X, -(Y + 2)); n.blocky ? drawBlockyS(n) : n.kind ? drawCritter(n) : drawChar(n.id, n.x, n.y, n.dir, 0, false, false); g.restore(); } });
+    for (const n of npcs) if (n.room === room && !realHere(n.id)) list.push({ y: n.y, draw: () => { const sq = sqScaleOf(n); if (!sq) { n.blocky ? drawBlockyS(n) : n.kind ? drawCritter(n) : drawChar(n.cast || n.id, n.x, n.y, n.dir, n.mv ? ((n.at || 0) | 0) % 4 : 0, false, !!n.mv); return; } const X = Math.round(n.x) - cam.x, Y = Math.round(n.y) - cam.y; g.save(); g.translate(X, Y + 2); g.scale(sq[0], sq[1]); g.translate(-X, -(Y + 2)); n.blocky ? drawBlockyS(n) : n.kind ? drawCritter(n) : drawChar(n.cast || n.id, n.x, n.y, n.dir, 0, false, false); g.restore(); } });
     for (const n of npcs) if (n.room === room && n.bubT > 0 && n.bub) list.push({ y: n.y + 2, draw: () => drawBubble(n) });
     if (P.train) { }
     else if (P.ride) list.push({ y: (P.ride.balloon || P.ride.fly) ? 99999 : P.ride.y + 7, draw: () => drawHead(S.id, P.dir, Math.round(P.x) - cam.x, Math.round(P.y) - cam.y - (P.ride.kind === 'plane' ? 2 + (P.ride._lift || 0) : (P.ride.balloon || P.ride.fly) ? 18 + (P.ride._lift || 0) : P.ride.kind === 'rickshaw' ? 24 : P.ride.kind === 'cigarette' ? 2 : P.ride.kind === 'tractor' ? 2 : P.ride.kind === 'monster' ? 2 : 13), 19) });

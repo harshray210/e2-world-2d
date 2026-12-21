@@ -36,16 +36,27 @@ window.E2Euro = (() => {
     observatory: [12116, 1010], greek: [13075, 1140], lighthouse: [14060, 3520],
     lakeside: [10800, 2480], tunnel2: [12344, 940]
   };
+  /* Train stops sit on painted streets south of each town centre, so the
+     track does not cut through painted buildings to reach a plaza node. */
+  const STOP_PT = {
+    station: [7844, 1320], dutch: [8380, 1470], alpine_village: [9400, 1340],
+    tunnel: [10495, 980], observatory: [12116, 1010], berlin: [12060, 1660],
+    venice: [13480, 2260], pisa: [12160, 2110], tuscany: [11642, 2580],
+    rome: [10208, 3020], barcelona: [8120, 3360], provence: [8774, 2720],
+    paris: [7560, 2860], london: [8950, 2180]
+  };
   /* Euro Express track: stops at NODE plazas, waypoints keep the line on land
      (Berlin/Venice/Pisa via the north shore, Barcelona/Provence via the pass). */
   const LOOP_POINTS = [
-    [...NODE.station, 'station'], [...NODE.dutch, 'dutch'],
-    [...NODE.alpine_village, 'alpine_village'], [9620, 1340], [...NODE.tunnel, 'tunnel'],
-    [...NODE.observatory, 'observatory'], [...NODE.berlin, 'berlin'],
-    [12400, 1780], [12850, 1750], [...NODE.venice, 'venice'], [12850, 1750],
-    [...NODE.pisa, 'pisa'], [...NODE.tuscany, 'tuscany'], [...NODE.rome, 'rome'],
-    [...NODE.barcelona, 'barcelona'], [8120, 2900], [...NODE.provence, 'provence'], [8920, 2860],
-    [...NODE.paris, 'paris'], [8720, 2190], [...NODE.london, 'london']
+    [...STOP_PT.station, 'station'], [8328, 1320], [...STOP_PT.dutch, 'dutch'],
+    [...STOP_PT.alpine_village, 'alpine_village'], [9620, 1340], [...STOP_PT.tunnel, 'tunnel'],
+    [...STOP_PT.observatory, 'observatory'], [...STOP_PT.berlin, 'berlin'],
+    [12400, 1780], [12850, 1750], [...STOP_PT.venice, 'venice'], [12850, 1750],
+    [...STOP_PT.pisa, 'pisa'], [11980, 2200], [11760, 2310], [...STOP_PT.tuscany, 'tuscany'],
+    [11200, 2520], [10680, 2640], [10360, 2760], [...STOP_PT.rome, 'rome'],
+    [9900, 2960], [9300, 3030], [8680, 3060], [...STOP_PT.barcelona, 'barcelona'],
+    [8120, 2900], [...STOP_PT.provence, 'provence'], [8920, 2860],
+    [...STOP_PT.paris, 'paris'], [8720, 2190], [...STOP_PT.london, 'london'], [8328, 1320]
   ];
   const LOOP_STOPS = LOOP.slice();
 
@@ -227,6 +238,32 @@ window.E2Euro = (() => {
       const bc = bandCanvas(p);
       if (bc) g.drawImage(bc, p[1], p[2]);
     }
+    /* Master-only gaps (no band coverage) are 0.25px/world-px and read
+       blurry next to 1px bands: unsharp-mask the chunk where no band
+       covers, so Rome/Tuscany-south/Provence gaps gain edge detail. */
+    {
+      let covered = 0;
+      for (const p of PAINT) {
+        const ox = Math.max(0, Math.min(x0 + GCH, p[1] + p[3]) - Math.max(x0, p[1]));
+        const oy = Math.max(0, Math.min(y0 + GCH, p[2] + p[4]) - Math.max(y0, p[2]));
+        if (ox > 0 && oy > 0) covered += ox * oy;
+      }
+      if (covered < GCH * GCH * 0.92 && x0 + GCH > MASTER.x && x0 < MASTER.x + MASTER.w && y0 + GCH > MASTER.y && y0 < MASTER.y + MASTER.h) {
+        try {
+          const W2 = GCH * 2, im = g.getImageData(0, 0, W2, W2), d = im.data, src = new Uint8ClampedArray(d);
+          const amt = 0.85;
+          for (let y = 1; y < W2 - 1; y++) for (let x = 1; x < W2 - 1; x++) {
+            const i = (y * W2 + x) * 4;
+            if (!src[i + 3]) continue;
+            for (let ch = 0; ch < 3; ch++) {
+              const blur = (src[i - W2 * 4 + ch] + src[i + W2 * 4 + ch] + src[i - 4 + ch] + src[i + 4 + ch]) / 4;
+              d[i + ch] = src[i + ch] + (src[i + ch] - blur) * amt;
+            }
+          }
+          g.putImageData(im, 0, 0);
+        } catch (_) {}
+      }
+    }
     /* South extension (y>3616, below the painting): feather the painting's
        bottom edge into the painterly terrain underneath so the Riviera
        coast/beaches read as one shore, not a hard rectangle. */
@@ -296,12 +333,27 @@ window.E2Euro = (() => {
     const facadeSol = (w, h, mainTop, roofTop, mainHalf, roofHalf) => [
       ...solFrac(w, h, 0.5 - roofHalf, 0.5 + roofHalf, roofTop, mainTop + 0.04),
       ...solFrac(w, h, 0.5 - mainHalf, 0.5 + mainHalf, mainTop, 0.99)];
+    /* The painting already contains the towns: sprite buildings stacked
+       over painted ones read as duplicates (Colosseum over Colosseum).
+       Only landmarks with NO painted equivalent keep their sprite, on
+       open ground: Eiffel (Paris band has none), windmills, castles and
+       observatory (their bands are open ovals), Brandenburg, tunnel,
+       lighthouse, pier, phoneboxes. Everything else is painted-only:
+       no sprite drawn, door/interior kept, solid shrunk to a base strip
+       at the painted facade foot so there are no invisible giant blocks. */
+    const KEEP_SPRITE = new Set(['euro-eiffel', 'euro-mill-1', 'euro-mill-2', 'euro-mill-3',
+      'euro-mill-4', 'euro-castle-w', 'euro-castle-e', 'euro-observatory', 'euro-brandenburg',
+      'euro-tunnel-1', 'euro-lighthouse', 'euro-pier-beach', 'euro-prop-phonebox', 'euro-prop-phonebox-2']);
     const bld = (id, file, footX, footY, iw, ih, sol, scale) => {
       const sc = scale || S;
       const w = Math.round(iw / sc), h = Math.round(ih / sc);
       const x = Math.round(footX - w / 2), y = Math.round(footY - h);
-      const solids = sol || facadeSol(w, h, 0.32, 0.14, 0.44, 0.30);
-      W.BUILDINGS.push({ id, x, y, w, h, img: file.indexOf('?') >= 0 ? file : file + '?v=1', door: null, solids });
+      const painted = !KEEP_SPRITE.has(id);
+      const solids = painted
+        ? [[Math.round(w * 0.18), h - 30, Math.round(w * 0.64), 28]]
+        : (sol || facadeSol(w, h, 0.32, 0.14, 0.44, 0.30));
+      W.BUILDINGS.push({ id, x, y, w, h, painted,
+        img: painted ? null : (file.indexOf('?') >= 0 ? file : file + '?v=1'), door: null, solids });
       return { x, y, w, h, footX, footY };
     };
     /* centred base solid: frac of the width, from topFrac of the height down.
@@ -1187,6 +1239,10 @@ window.E2Euro = (() => {
       { id: 'euro-helen', name: 'Helen', home: [10220, 3580], street: [10020, 10460], look: { skin: '#f0c4a0', hair: '#571f14', shirt: '#7a3fa0', pants: '#1c2a20' }, job: 'I rent umbrellas and opinions.', fact: 'The sand here is gold, not beige.', lines: ['Towel? Umbrella? Both?', 'The water is friendlier than it looks.'] },
       { id: 'euro-otto', name: 'Otto', home: [12140, 1000], street: [11980, 12300], look: { skin: '#8a5a34', hair: '#2a1c12', shirt: '#d94f30', pants: '#d8d2c4' }, job: 'I open the observatory dome on clear nights.', fact: 'The aurora sometimes visits.', lines: ['Look up after dark.', 'Step inside the Observatory for the star chart.'] }
     );
+    { /* Euroville folk use detailed cast sprites, not blocky placeholders */
+      const CASTS = ['sally', 'henri', 'marty', 'erm', 'chadwick', 'jen', 'liza', 'bea', 'noah', 'omar', 'haddie', 'glove', 'jesselle', 'raj', 'asif', 'sub', 'jah'];
+      W.TOWNSFOLK.filter(f => f.id.startsWith('euro-')).forEach((f, i) => { f.cast = CASTS[i % CASTS.length]; });
+    }
     W.CRITTERS.push(
       { id: 'euro-cow-1', kind: 'cow', name: 'Daisy', home: [8740, 3220], range: 50, lines: ['Moo.'] },
       { id: 'euro-cow-2', kind: 'cow', name: 'Bella', home: [8820, 3260], range: 50, lines: ['Moo.'] },
@@ -1255,7 +1311,7 @@ window.E2Euro = (() => {
         }
       }
       /* station signs at every Euro Express stop */
-      for (const k of LOOP) prop('euroStationSign', NODE[k][0] + 44, NODE[k][1] + (k === 'venice' ? -64 : 26), 8, 6);
+      for (const k of LOOP) prop('euroStationSign', STOP_PT[k][0] + 44, STOP_PT[k][1] + (k === 'london' ? -52 : 26), 8, 6);
     }
 
   }
@@ -1488,7 +1544,7 @@ window.E2Euro = (() => {
   function trainRiding() { return xt.riding; }
   function trainBoardAt(x, y) {
     if (!xtrain || xt.dwell <= 0 || xt.riding) return null;
-    const s = NODE[LOOP[xt.stop]];
+    const s = STOP_PT[LOOP[xt.stop]];
     if (Math.hypot(x - s[0], y - s[1]) < 118) return { snd: 'eurotrain', label: 'Board the', what: 'Euro Express at ' + STOP_NAMES[LOOP[xt.stop]], lines: ['The Euro Express loops all of Euroville. All aboard.'], li: 0, room: null, name: 'me' };
     return null;
   }
@@ -1509,7 +1565,7 @@ window.E2Euro = (() => {
     if (!xt.riding || !P) return;
     if (xt.dwell <= 0) { if (game.banner) game.banner('The Euro Express is moving', 'Wait for the next stop', 1500); return; }
     xt.riding = false;
-    const s = NODE[LOOP[xt.stop]];
+    const s = STOP_PT[LOOP[xt.stop]];
     P.x = s[0]; P.y = s[1] + 14; P.dir = 0; P.mv = false;
     if (game.banner) game.banner(STOP_NAMES[LOOP[xt.stop]], 'You have arrived', 1600);
     try { if (window.sfx && sfx.out) sfx.out(); } catch (e) {}
@@ -1560,7 +1616,7 @@ window.E2Euro = (() => {
     g.lineCap = 'round'; g.lineJoin = 'round';
     /* station platforms: pale slab beside the line at every stop */
     for (const k of LOOP) {
-      const [nx2, ny2] = NODE[k];
+      const [nx2, ny2] = STOP_PT[k];
       if (nx2 < x0 - 90 || nx2 > x1 + 90 || ny2 < y0 - 70 || ny2 > y1 + 70) continue;
       g.fillStyle = 'rgba(216,196,160,.28)';
       g.beginPath(); g.roundRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 20, 7); g.fill();
@@ -1568,41 +1624,48 @@ window.E2Euro = (() => {
       g.beginPath(); g.roundRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 20, 7); g.stroke();
       g.fillStyle = 'rgba(180,90,80,.5)'; g.fillRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 2);
     }
-    const seg = (a, b, off) => {
-      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-      const nx = -dy / L, ny = dx / L;
-      g.beginPath();
-      g.moveTo(a[0] + nx * off - x0, a[1] + ny * off - y0);
-      g.lineTo(b[0] + nx * off - x0, b[1] + ny * off - y0);
-      g.stroke();
-      return [dx, dy, L, nx, ny];
-    };
+    /* Painted-rail style: wide tan ballast, dark timber sleepers, twin
+       steel rails, following a smoothed curve through the loop points
+       (straight chords read as a cartoon ladder over the painting).
+       South segments already follow the painted rail curve. */
+    const curve = [];
     for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      if (Math.max(a[0], b[0]) < x0 - 20 || Math.min(a[0], b[0]) > x1 + 20 || Math.max(a[1], b[1]) < y0 - 20 || Math.min(a[1], b[1]) > y1 + 20) continue;
-      g.strokeStyle = 'rgba(150,134,112,.55)'; g.lineWidth = 10; seg(a, b, 0);
-      g.strokeStyle = 'rgba(172,156,128,.45)'; g.lineWidth = 7; seg(a, b, 0);
-    }
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      if (Math.max(a[0], b[0]) < x0 - 20 || Math.min(a[0], b[0]) > x1 + 20 || Math.max(a[1], b[1]) < y0 - 20 || Math.min(a[1], b[1]) > y1 + 20) continue;
-      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-      const nx = -dy / L, ny = dx / L, ang = Math.atan2(dy, dx);
-      const st = Math.max(1, Math.floor(L / 13));
-      for (let k = 0; k <= st; k++) {
-        const t = k / st, wx = a[0] + dx * t, wy = a[1] + dy * t;
-        const x = wx - x0, y = wy - y0;
-        if (x < -14 || x > vw + 14 || y < -14 || y > vh + 14) continue;
-        const wet = terrainAt(wx, wy) <= 2;
-        g.save(); g.translate(x, y); g.rotate(ang);
-        g.fillStyle = wet ? 'rgba(122,90,56,.75)' : 'rgba(106,74,46,.62)';
-        g.fillRect(-1.6, wet ? -7 : -5.8, 3.2, wet ? 14 : 11.6);
-        g.fillStyle = 'rgba(255,235,200,.18)'; g.fillRect(-1.6, wet ? -7 : -5.8, 3.2, 1.2);
-        g.restore();
+      const p0 = pts[(i - 1 + pts.length) % pts.length], p1 = pts[i];
+      const p2 = pts[(i + 1) % pts.length], p3 = pts[(i + 2) % pts.length];
+      const L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      const steps = Math.max(2, Math.floor(L / 26));
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps, t2 = t * t, t3 = t2 * t;
+        curve.push([
+          0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+          0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)]);
       }
-      g.strokeStyle = 'rgba(74,72,70,.85)'; g.lineWidth = 1.4; seg(a, b, 3.4); seg(a, b, -3.4);
-      g.strokeStyle = 'rgba(210,208,200,.7)'; g.lineWidth = 0.7; seg(a, b, 2.9); seg(a, b, -3.9);
     }
+    const strokeCurve = (off, style, width) => {
+      g.strokeStyle = style; g.lineWidth = width; g.beginPath();
+      for (let i = 0; i <= curve.length; i++) {
+        const a = curve[i % curve.length], b = curve[(i + 1) % curve.length];
+        const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+        const px = a[0] - dy / L * off - x0, py = a[1] + dx / L * off - y0;
+        if (!i) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.stroke();
+    };
+    strokeCurve(0, 'rgba(176,158,124,.85)', 17);
+    strokeCurve(0, 'rgba(196,178,142,.8)', 12);
+    for (let i = 0; i < curve.length; i++) {
+      const a = curve[i], b = curve[(i + 1) % curve.length];
+      const x = a[0] - x0, y = a[1] - y0;
+      if (x < -16 || x > vw + 16 || y < -16 || y > vh + 16) continue;
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const wet = terrainAt(a[0], a[1]) <= 2;
+      g.save(); g.translate(x, y); g.rotate(ang);
+      g.fillStyle = wet ? 'rgba(110,80,50,.9)' : 'rgba(92,64,40,.85)';
+      g.fillRect(-2.2, wet ? -8.5 : -7.5, 4.4, wet ? 17 : 15);
+      g.restore();
+    }
+    strokeCurve(4.2, 'rgba(70,68,66,.9)', 1.7); strokeCurve(-4.2, 'rgba(70,68,66,.9)', 1.7);
+    strokeCurve(3.6, 'rgba(220,218,208,.8)', 0.8); strokeCurve(-4.8, 'rgba(220,218,208,.8)', 0.8);
     g.restore();
   }
 
@@ -1672,7 +1735,7 @@ window.E2Euro = (() => {
   if (window.E2World) install();
 
   return { TX0, TY0, TW, TH, X0, Y0, Z, NODE, GATE, LOOP, LOOP_POINTS, LOOP_STOPS,
-    inEuro, goto, draw, drawGround, drawAirfield, setMap, terrainGrid, terrainAt, drawRail,
+    inEuro, goto, draw, drawGround, STOP_PT, drawAirfield, setMap, terrainGrid, terrainAt, drawRail,
     drawClouds, drawAurora, drawJet, install, FLIGHT,
     FERRY_E2, FERRY_EURO, FERRY_PATH, bindFerry, startFerry, ferryTick, ferrySkip,
     ferryActive, ferryBoardAt, ferryNoSwim,
