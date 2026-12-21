@@ -1611,6 +1611,55 @@
       else { here.style.right = 'auto'; here.style.margin = ''; here.style.transformOrigin = ''; }
     }
   }
+
+  /* Minimap rail canvas: E2 rail + Euro Express loop over the map image.
+     Euroville shows the ORIGINAL illustrated painting (euro-master.webp at
+     its true world rect 6880,224,7536x3392) so the minimap looks like the
+     original; pins/dot/rail use world coords and line up by construction.
+     The south extension (beaches/lighthouse, y>3616) is outside the
+     painting, so it is filled from the terrain grid in painterly colours.
+     E2 pixels of map.webp are never touched. */
+  let euroMapImg = null, euroMapReady = false;
+  function drawMapRail() {
+    const c = $('#mapRail'); if (!c) return;
+    const q = c.getContext('2d'), k = c.width / WW, r = M.rail;
+    q.clearRect(0, 0, c.width, c.height);
+    if (window.E2Euro && E2Euro.terrainGrid) {
+      const tg = E2Euro.terrainGrid();
+      const COL = [[37,99,184],[63,155,224],[69,169,232],[238,217,164],[111,188,62],[71,140,49],[217,192,142],[138,135,132],[238,243,251]];
+      const tileCanvas = (j0, rows) => {
+        const oc = document.createElement('canvas'); oc.width = tg.w; oc.height = rows;
+        const og = oc.getContext('2d'), im = og.createImageData(tg.w, rows);
+        for (let j = 0; j < rows; j++) for (let i = 0; i < tg.w; i++) {
+          const col = COL[tg.tiles[(j0 + j) * tg.w + i]] || COL[0], o = (j * tg.w + i) * 4;
+          im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255;
+        }
+        og.putImageData(im, 0, 0); return oc;
+      };
+      q.imageSmoothingEnabled = true;
+      if (euroMapReady && euroMapImg) {
+        /* south strip first (under the painting's bottom edge blend) */
+        const j0 = Math.round((3616 - tg.y0) / 16), rows = tg.h - j0;
+        if (rows > 0) q.drawImage(tileCanvas(j0, rows), tg.x0 * k, 3616 * k, tg.w * 16 * k, rows * 16 * k);
+        q.drawImage(euroMapImg, 6880 * k, 224 * k, 7536 * k, 3392 * k);
+        /* soft blend where painting meets the south strip */
+        const gr = q.createLinearGradient(0, 3580 * k, 0, 3660 * k);
+        gr.addColorStop(0, 'rgba(63,155,224,0)'); gr.addColorStop(1, 'rgba(63,155,224,.35)');
+        q.fillStyle = gr; q.fillRect(6880 * k, 3580 * k, 7536 * k, 80 * k);
+      } else {
+        /* painting not loaded yet (or missing): painterly tile colours,
+           smoothed, until the image arrives and redraws this canvas */
+        q.drawImage(tileCanvas(0, tg.h), tg.x0 * k, tg.y0 * k, tg.w * 16 * k, tg.h * 16 * k);
+        if (!euroMapImg) {
+          euroMapImg = new Image();
+          euroMapImg.onload = () => { euroMapReady = true; if (railDrawn) drawMapRail(); };
+          euroMapImg.onerror = () => { euroMapImg = null; };
+          euroMapImg.src = 'euro-master.webp?v=2';
+        }
+      }
+    }
+    const solid = new Path2D(), dash = new Path2D(); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], p = i >= TUN_A && i < TUN_B ? dash : solid; p.moveTo(a[0] * k, a[1] * k); p.lineTo(b[0] * k, b[1] * k); } q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(solid); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(solid); q.strokeStyle = '#2e2620'; q.lineWidth = 1.4; q.setLineDash([1.5, 4.5]); q.stroke(dash); q.setLineDash([]); for (const st of TR.stops) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(st.x * k, st.y * k, 2.6, 0, 7); q.fill(); q.stroke(); } if (window.E2Euro && E2Euro.LOOP_POINTS) { const ep = new Path2D(); E2Euro.LOOP_POINTS.forEach((p, i) => i ? ep.lineTo(p[0] * k, p[1] * k) : ep.moveTo(p[0] * k, p[1] * k)); ep.closePath(); q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(ep); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(ep); for (const p of E2Euro.LOOP_POINTS) if (p[2]) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(p[0] * k, p[1] * k, 2.6, 0, 7); q.fill(); q.stroke(); } }
+  }
   function toggleMap() {
     const m = $('#map'); m.hidden = !m.hidden; if (m.hidden) return;
     const sky = false; // Dave, Nov 23 2026: the Sky Islands get the normal map too; a separate sky map may return if Euroville lands
@@ -1630,11 +1679,7 @@
       $('#mapHint').textContent = 'You are in the Sky Islands';
     } else {
     { const mi = $('#mapImg'); if (mi && mi.dataset.src) { mi.src = mi.dataset.src; delete mi.dataset.src; } } // the real island render loads on first open, not on page load
-    if (!railDrawn) { railDrawn = true; const c = $('#mapRail'), q = c.getContext('2d'), k = c.width / WW, r = M.rail;
-      /* Euroville tile overlay: drawn only over the Euroville rect of the map
-         canvas, so the E2 island pixels of map.webp are never touched. */
-      if (window.E2Euro && E2Euro.terrainGrid) { const tg = E2Euro.terrainGrid(), oc = document.createElement('canvas'); oc.width = tg.w; oc.height = tg.h; const og = oc.getContext('2d'), im = og.createImageData(tg.w, tg.h), COL = [[43,108,196],[70,160,228],[79,178,236],[239,220,166],[111,194,78],[77,159,66],[223,197,140],[143,140,152],[243,246,252]]; for (let i = 0; i < tg.tiles.length; i++) { const col = COL[tg.tiles[i]] || COL[0]; im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = 255; } og.putImageData(im, 0, 0); q.imageSmoothingEnabled = false; q.drawImage(oc, tg.x0 * k, tg.y0 * k, tg.w * 16 * k, tg.h * 16 * k); }
-      const solid = new Path2D(), dash = new Path2D(); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], p = i >= TUN_A && i < TUN_B ? dash : solid; p.moveTo(a[0] * k, a[1] * k); p.lineTo(b[0] * k, b[1] * k); } q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(solid); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(solid); q.strokeStyle = '#2e2620'; q.lineWidth = 1.4; q.setLineDash([1.5, 4.5]); q.stroke(dash); q.setLineDash([]); for (const st of TR.stops) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(st.x * k, st.y * k, 2.6, 0, 7); q.fill(); q.stroke(); } if (window.E2Euro && E2Euro.LOOP_POINTS) { const ep = new Path2D(); E2Euro.LOOP_POINTS.forEach((p, i) => i ? ep.lineTo(p[0] * k, p[1] * k) : ep.moveTo(p[0] * k, p[1] * k)); ep.closePath(); q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(ep); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(ep); for (const p of E2Euro.LOOP_POINTS) if (p[2]) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(p[0] * k, p[1] * k, 2.6, 0, 7); q.fill(); q.stroke(); } } }
+    if (!railDrawn) { railDrawn = true; drawMapRail(); }
     mapLive(); const MT1 = new Set(['mountains', 'lake', 'starvard', 'studio', 'french', 'tugboat', 'bank', 'welcome', 'farm', 'beach', 'euro-paris', 'euro-london', 'euro-rome', 'euro-venice', 'euro-alps', 'euroville']), MT2 = new Set(['tawny', 'rue', 'arcade', 'theater', 'grocery', 'garden', 'radio', 'rail-station', 'marina', 'park', 'town', 'raj', 'comedy', 'customs', 'amph', 'lookout', 'lighthouse', 'westdock', 'forest', 'biggym', 'coffee', 'euro-berlin', 'euro-barcelona', 'euro-pisa', 'euro-dutch', 'euro-geneva', 'euro-observatory', 'euro-greek', 'euro-castle', 'euro-sagrada', 'euro-blackforest', 'euro-village', 'euro-tuscany', 'euro-provence', 'euro-bridge', 'euro-beaches', 'euro-eurolight', 'euro-windmills', 'euro-station']);
     const LBLB = new Set(['welcome', 'arcade', 'tugboat', 'biggym', 'kaintayo', 'tawny', 'garden', 'orange', 'town', 'park', 'customs', 'marina', 'westdock']), LBLL = new Set(['rue', 'photo']), LBLR = new Set(['comedy', 'gallery']); const lblCls = id => LBLB.has(id) ? ' lblbelow' : LBLL.has(id) ? ' lbll' : LBLR.has(id) ? ' lblr' : '';
     const MAPN = { 'euro-paris': 'Paris', 'euro-london': 'London', 'euro-rome': 'Rome', 'euro-venice': 'Venice', 'euro-alps': 'Swiss Alps', 'euro-berlin': 'Berlin', 'euro-barcelona': 'Barcelona', 'euro-pisa': 'Pisa', 'euro-dutch': 'Dutch Coast', 'euro-geneva': 'Geneva', 'euro-observatory': 'Observatory', 'euro-greek': 'Greek Ruins', 'euro-castle': 'Neuschwanstein', 'euro-sagrada': 'Sagrada Familia', 'euro-blackforest': 'Black Forest', 'euro-village': 'Alpine Village', 'euro-tuscany': 'Tuscany', 'euro-provence': 'Provence', 'euro-bridge': 'Millau Bridge', 'euro-beaches': 'French Riviera', 'euro-eurolight': 'Lighthouse Point', 'euro-windmills': 'Windmills', 'euro-station': 'Euroville Station', 'euroville': 'Euroville' };

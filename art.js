@@ -229,55 +229,242 @@ window.E2Art = (() => {
     schedulePreRender();
   }
   function ensureIdle() { if (idleStarted) return; idleStarted = true; schedulePreRender(); }
-  /* ---------- Euroville painterly terrain ----------
-     Same tile classes as E2, rendered at 2x with procedural painterly
-     textures (no image files). Water has two frames so Euroville seas and
-     lakes shimmer like E2's. Deterministic: seeded hash only. */
+  /* ---------- Euroville painterly terrain (painting theme) ----------
+     Same tile classes/collision as E2, but Euroville ground is painted at
+     4x internal resolution with rich procedural brushwork per biome, in
+     the spirit of the original Euroville painting: layered strokes,
+     tufts, cobbles, canopy, drifts, wave marks. Deterministic (seeded
+     hash only, no image files, no load timing). Water has two frames. */
   let euroReady = false, euroStarted = false;
   const euroCanv = [{}, {}]; /* [frame][class] */
-  function makePainterlyTile(base, cols, specks, seed) {
-    const S = 144, [c, g] = mk(S, S), sd = seed || 0;
-    g.fillStyle = base; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 180; i++) {
-      const x = hash(i, 1, 9 + sd) * S, y = hash(i, 2, 9 + sd) * S;
-      const rx = 5 + hash(i, 3, 9 + sd) * 11, ry = 3 + hash(i, 4, 9 + sd) * 7;
-      g.fillStyle = cols[i % cols.length];
+  const EURO_S = 288; /* texture px; pattern-scaled to 144 world px */
+  function euroTexture(cls, fr) {
+    const S = EURO_S, [c, g] = mk(S, S);
+    g.imageSmoothingEnabled = true;
+    const H = (i, s) => hash(i, cls * 131 + fr * 977, s);
+    /* draw fn(x,y) at all wrap offsets so the texture tiles seamlessly */
+    const wrap = (x, y, r, fn) => {
       for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-        if (x + ox + rx < 0 || x + ox - rx > S || y + oy + ry < 0 || y + oy - ry > S) continue;
-        g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, hash(i, 5, 9 + sd) * 3.14, 0, 6.29); g.fill();
+        if (x + ox + r < 0 || x + ox - r > S || y + oy + r < 0 || y + oy - r > S) continue;
+        fn(x + ox, y + oy);
       }
-    }
-    if (specks) for (let i = 0; i < 65; i++) {
-      g.fillStyle = specks[i % specks.length];
-      g.beginPath(); g.arc(hash(i, 6, 3 + sd) * S, hash(i, 7, 3 + sd) * S, 1 + hash(i, 8, 3 + sd) * 1.4, 0, 6.29); g.fill();
+    };
+    const blob = (x, y, rx, ry, rot, col) => wrap(x, y, Math.max(rx, ry), (X, Y) => {
+      g.fillStyle = col; g.beginPath(); g.ellipse(X, Y, rx, ry, rot, 0, 6.29); g.fill();
+    });
+    const stroke = (x, y, len, ang, w, col) => wrap(x, y, len, (X, Y) => {
+      g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(X - Math.cos(ang) * len / 2, Y - Math.sin(ang) * len / 2);
+      g.quadraticCurveTo(X, Y - len * 0.12, X + Math.cos(ang) * len / 2, Y + Math.sin(ang) * len / 2); g.stroke();
+    });
+    const dot = (x, y, r, col) => blob(x, y, r, r, 0, col);
+    const base = ['#2563b8', '#3f9be0', '#45a9e8', '#eed9a4', '#6fbc3e', '#478c31', '#d9c08e', '#8a8784', '#eef3fb'][cls];
+    g.fillStyle = base; g.fillRect(0, 0, S, S);
+    if (cls === GRASS || cls === FOREST) {
+      const dark = cls === FOREST;
+      /* large light/shade meadow patches */
+      const patches = dark
+        ? ['rgba(38,94,26,.50)', 'rgba(60,124,38,.45)', 'rgba(92,158,52,.32)', 'rgba(28,76,22,.45)']
+        : ['rgba(134,206,68,.40)', 'rgba(92,162,44,.36)', 'rgba(168,224,96,.30)', 'rgba(78,144,38,.30)', 'rgba(196,220,110,.22)'];
+      for (let i = 0; i < 90; i++)
+        blob(H(i, 1) * S, H(i, 2) * S, 22 + H(i, 3) * 46, 12 + H(i, 4) * 24, H(i, 5) * 3.14, patches[i % patches.length]);
+      /* directional brush strokes */
+      const strokes = dark
+        ? ['rgba(24,70,20,.55)', 'rgba(52,116,34,.55)', 'rgba(84,150,48,.45)', 'rgba(120,184,70,.35)']
+        : ['rgba(70,150,36,.50)', 'rgba(116,196,58,.50)', 'rgba(154,220,84,.42)', 'rgba(52,128,32,.45)', 'rgba(206,232,128,.30)'];
+      for (let i = 0; i < 520; i++)
+        stroke(H(i, 11) * S, H(i, 12) * S, 12 + H(i, 13) * 26, -0.5 + H(i, 14) * 0.7, 2.4 + H(i, 15) * 2.6, strokes[i % strokes.length]);
+      if (dark) {
+        /* canopy clusters: shadow, body, highlight */
+        for (let i = 0; i < 130; i++) {
+          const x = H(i, 21) * S, y = H(i, 22) * S, r = 9 + H(i, 23) * 15;
+          blob(x, y + r * 0.28, r, r * 0.72, 0, 'rgba(20,58,18,.55)');
+          blob(x, y, r, r * 0.78, H(i, 24) * 3, i % 3 ? 'rgba(46,110,32,.75)' : 'rgba(62,134,40,.75)');
+          blob(x - r * 0.3, y - r * 0.32, r * 0.55, r * 0.4, -0.5, 'rgba(126,190,76,.55)');
+          blob(x - r * 0.42, y - r * 0.45, r * 0.26, r * 0.18, -0.5, 'rgba(178,226,120,.50)');
+        }
+        for (let i = 0; i < 70; i++) dot(H(i, 31) * S, H(i, 32) * S, 1.6, 'rgba(214,240,170,.5)');
+      } else {
+        /* grass tufts: little three-blade fans */
+        for (let i = 0; i < 150; i++) {
+          const x = H(i, 21) * S, y = H(i, 22) * S, col = i % 3 ? 'rgba(52,130,34,.55)' : 'rgba(140,212,78,.6)';
+          for (const a of [-0.55, -0.15, 0.3]) stroke(x, y, 7 + H(i, 23) * 5, -Math.PI / 2 + a, 1.7, col);
+        }
+        /* tiny wildflowers */
+        const fl = ['#ffffff', '#ffe066', '#ff9ec4', '#c8b6ff', '#ffd3a0'];
+        for (let i = 0; i < 90; i++) {
+          const x = H(i, 31) * S, y = H(i, 32) * S;
+          dot(x, y, 2.1, fl[i % fl.length]); dot(x, y, 0.9, '#f2a93b');
+        }
+      }
+    } else if (cls === PATH) {
+      /* grout base, then individual cobble stones with light/shade */
+      g.fillStyle = '#b3925e'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 60; i++)
+        blob(H(i, 1) * S, H(i, 2) * S, 26 + H(i, 3) * 40, 14 + H(i, 4) * 20, H(i, 5) * 3, i % 2 ? 'rgba(196,164,110,.35)' : 'rgba(232,210,160,.30)');
+      const cw = 23, chh = 17;
+      for (let row = -1; row < S / chh + 1; row++) for (let col = -1; col < S / cw + 1; col++) {
+        const jx = (hash(col, row, 71) - 0.5) * 5, jy = (hash(col, row, 72) - 0.5) * 4;
+        const x = col * cw + (row & 1 ? cw / 2 : 0) + jx, y = row * chh + jy;
+        const tones = ['#e2c892', '#d9bc82', '#ecd3a0', '#d2b078', '#e8cc96'];
+        const tone = tones[Math.abs(col * 7 + row * 13) % tones.length];
+        wrap(x + cw / 2, y + chh / 2, cw, (X, Y) => {
+          g.fillStyle = 'rgba(140,112,68,.55)';
+          g.beginPath(); g.roundRect(X - cw / 2 + 1.5, Y - chh / 2 + 2.5, cw - 3, chh - 3, 9); g.fill();
+          g.fillStyle = tone;
+          g.beginPath(); g.roundRect(X - cw / 2 + 1.5, Y - chh / 2 + 0.5, cw - 3, chh - 4, 9); g.fill();
+          g.fillStyle = 'rgba(255,248,220,.34)';
+          g.beginPath(); g.ellipse(X - cw * 0.16, Y - chh * 0.2, cw * 0.24, chh * 0.16, -0.4, 0, 6.29); g.fill();
+          g.fillStyle = 'rgba(150,118,70,.35)';
+          g.beginPath(); g.ellipse(X + cw * 0.14, Y + chh * 0.24, cw * 0.26, chh * 0.14, -0.3, 0, 6.29); g.fill();
+        });
+      }
+      for (let i = 0; i < 160; i++) dot(H(i, 41) * S, H(i, 42) * S, 1.3, i % 2 ? 'rgba(255,248,220,.5)' : 'rgba(140,110,64,.45)');
+    } else if (cls === SAND) {
+      for (let i = 0; i < 70; i++)
+        blob(H(i, 1) * S, H(i, 2) * S, 24 + H(i, 3) * 44, 10 + H(i, 4) * 18, H(i, 5) * 0.8 - 0.4,
+          i % 3 ? 'rgba(240,220,168,.45)' : 'rgba(222,198,140,.40)');
+      /* wind ripples */
+      for (let i = 0; i < 150; i++)
+        stroke(H(i, 11) * S, H(i, 12) * S, 20 + H(i, 13) * 34, (H(i, 14) - 0.5) * 0.35, 2,
+          i % 2 ? 'rgba(214,186,124,.55)' : 'rgba(252,240,200,.60)');
+      for (let i = 0; i < 420; i++) dot(H(i, 21) * S, H(i, 22) * S, 1.2, i % 3 ? 'rgba(255,250,230,.65)' : 'rgba(198,168,108,.55)');
+      for (let i = 0; i < 26; i++) { /* shells */
+        const x = H(i, 31) * S, y = H(i, 32) * S;
+        dot(x, y, 2.6, i % 2 ? '#ffd3dc' : '#fff4e0'); dot(x, y, 1.1, '#f79ab0');
+      }
+    } else if (cls === SNOW) {
+      for (let i = 0; i < 80; i++)
+        blob(H(i, 1) * S, H(i, 2) * S, 26 + H(i, 3) * 48, 12 + H(i, 4) * 20, (H(i, 5) - 0.5) * 0.7,
+          i % 3 ? 'rgba(255,255,255,.65)' : 'rgba(204,220,244,.55)');
+      /* blue-shadow drift curves */
+      for (let i = 0; i < 130; i++)
+        stroke(H(i, 11) * S, H(i, 12) * S, 26 + H(i, 13) * 44, (H(i, 14) - 0.5) * 0.5, 3.2,
+          i % 2 ? 'rgba(168,192,230,.45)' : 'rgba(226,238,252,.70)');
+      for (let i = 0; i < 200; i++) { /* sparkle */
+        const x = H(i, 21) * S, y = H(i, 22) * S;
+        dot(x, y, 1.4, 'rgba(255,255,255,.95)');
+        if (i % 5 === 0) { stroke(x, y, 7, 0, 1.1, 'rgba(255,255,255,.8)'); stroke(x, y, 7, Math.PI / 2, 1.1, 'rgba(255,255,255,.8)'); }
+      }
+    } else if (cls === ROCK) {
+      for (let i = 0; i < 90; i++)
+        blob(H(i, 1) * S, H(i, 2) * S, 20 + H(i, 3) * 38, 12 + H(i, 4) * 22, H(i, 5) * 3,
+          ['rgba(116,112,108,.45)', 'rgba(156,152,146,.42)', 'rgba(92,88,84,.42)', 'rgba(178,174,168,.35)'][i % 4]);
+      /* faceted shards: light top, dark bottom */
+      for (let i = 0; i < 110; i++) {
+        const x = H(i, 11) * S, y = H(i, 12) * S, r = 8 + H(i, 13) * 16, a = H(i, 14) * 6.28;
+        wrap(x, y, r + 4, (X, Y) => {
+          g.fillStyle = i % 2 ? 'rgba(170,166,160,.75)' : 'rgba(150,146,142,.75)';
+          g.beginPath();
+          for (let k = 0; k < 5; k++) { const t = a + k * 1.257; const px = X + Math.cos(t) * r, py = Y + Math.sin(t) * r * 0.72; k ? g.lineTo(px, py) : g.moveTo(px, py); }
+          g.closePath(); g.fill();
+          g.fillStyle = 'rgba(214,210,204,.65)';
+          g.beginPath(); g.ellipse(X - r * 0.25, Y - r * 0.3, r * 0.45, r * 0.22, -0.5, 0, 6.29); g.fill();
+          g.fillStyle = 'rgba(84,80,78,.50)';
+          g.beginPath(); g.ellipse(X + r * 0.2, Y + r * 0.34, r * 0.5, r * 0.2, -0.4, 0, 6.29); g.fill();
+        });
+      }
+      for (let i = 0; i < 70; i++) /* cracks */
+        stroke(H(i, 21) * S, H(i, 22) * S, 12 + H(i, 23) * 22, H(i, 24) * 3.14, 1.4, 'rgba(70,66,66,.55)');
+      for (let i = 0; i < 90; i++) dot(H(i, 31) * S, H(i, 32) * S, 1.5, 'rgba(226,222,216,.55)');
+    } else { /* water: OCEAN / SHALLOW / LAKE */
+      const deep = cls === OCEAN, lake = cls === LAKE;
+      const patches = deep
+        ? ['rgba(58,128,210,.42)', 'rgba(28,80,158,.45)', 'rgba(86,156,226,.30)', 'rgba(20,64,138,.40)']
+        : lake
+          ? ['rgba(110,196,246,.42)', 'rgba(58,150,220,.40)', 'rgba(154,222,252,.32)', 'rgba(40,128,204,.34)']
+          : ['rgba(96,182,240,.42)', 'rgba(58,148,216,.40)', 'rgba(140,210,250,.34)', 'rgba(44,130,206,.34)'];
+      for (let i = 0; i < 90; i++)
+        blob(H(i, 1) * S, H(i, 2) * S, 26 + H(i, 3) * 50, 10 + H(i, 4) * 18, (H(i, 5) - 0.5) * 0.6, patches[i % patches.length]);
+      /* wave strokes, shifted per frame so the surface moves */
+      const off = fr ? 26 : 0;
+      for (let i = 0; i < 240; i++) {
+        const x = (H(i, 11) * S + off * (0.5 + H(i, 15))) % S, y = H(i, 12) * S;
+        stroke(x, y, 14 + H(i, 13) * 30, (H(i, 14) - 0.5) * 0.3, 2.2,
+          i % 4 === 0 ? 'rgba(235,250,255,.75)' : i % 2 ? 'rgba(170,220,250,.50)' : 'rgba(120,196,244,.45)');
+      }
+      for (let i = 0; i < 130; i++) dot((H(i, 21) * S + off) % S, H(i, 22) * S, 1.5, 'rgba(240,252,255,.7)');
     }
     return c;
   }
   function initEuroTex() {
     if (euroStarted) return;
     euroStarted = true;
-    const land = {
-      [GRASS]: ['#74be3e', ['rgba(134,206,68,.42)', 'rgba(92,162,44,.38)', 'rgba(156,220,86,.30)', 'rgba(78,144,38,.28)'], ['rgba(255,244,168,.55)', 'rgba(255,255,240,.45)', 'rgba(245,176,204,.42)']],
-      [FOREST]: ['#4c8f32', ['rgba(60,124,38,.48)', 'rgba(92,158,52,.36)', 'rgba(38,94,26,.40)'], ['rgba(148,202,84,.35)']],
-      [ROCK]: ['#8a8784', ['rgba(116,112,108,.45)', 'rgba(156,152,146,.42)', 'rgba(92,88,84,.40)'], ['rgba(200,196,188,.35)']],
-      [PATH]: ['#d9c08e', ['rgba(196,164,110,.45)', 'rgba(232,210,160,.42)', 'rgba(176,144,96,.38)'], ['rgba(255,248,220,.5)', 'rgba(150,120,80,.4)']],
-      [SAND]: ['#eed9a4', ['rgba(240,220,168,.5)', 'rgba(222,198,140,.42)', 'rgba(250,238,196,.45)'], ['rgba(255,255,244,.55)', 'rgba(200,170,110,.4)']],
-      [SNOW]: ['#f2f6fc', ['rgba(220,232,248,.55)', 'rgba(255,255,255,.6)', 'rgba(198,216,240,.45)'], ['rgba(255,255,255,.8)']]
-    };
-    for (const k in land) euroCanv[0][k] = euroCanv[1][k] = makePainterlyTile(land[k][0], land[k][1], land[k][2], 0);
-    const water = {
-      [OCEAN]: ['#2b6cc4', ['rgba(58,128,210,.45)', 'rgba(34,92,172,.42)', 'rgba(86,156,226,.32)'], ['rgba(190,228,255,.55)', 'rgba(255,255,255,.4)']],
-      [SHALLOW]: ['#46a0e4', ['rgba(96,182,240,.45)', 'rgba(58,148,216,.42)', 'rgba(140,210,250,.35)'], ['rgba(230,248,255,.6)', 'rgba(255,255,255,.45)']],
-      [LAKE]: ['#4fb2ec', ['rgba(110,196,246,.45)', 'rgba(66,162,226,.42)', 'rgba(154,222,252,.35)'], ['rgba(235,250,255,.6)', 'rgba(255,255,255,.45)']]
-    };
-    for (let fr = 0; fr < 2; fr++)
-      for (const k in water) euroCanv[fr][k] = makePainterlyTile(water[k][0], water[k][1], water[k][2], fr * 37);
+    for (let cls = 0; cls <= 8; cls++) {
+      euroCanv[0][cls] = euroTexture(cls, 0);
+      euroCanv[1][cls] = isWater(cls) ? euroTexture(cls, 1) : euroCanv[0][cls];
+    }
     euroReady = true;
   }
-  function euroPat(g, t, fr) { const c = euroCanv[fr || 0][t]; return c ? g.createPattern(c, 'repeat') : null; }
+  function euroPat(g, t, fr) {
+    const c = euroCanv[fr || 0][t]; if (!c) return null;
+    const p = g.createPattern(c, 'repeat');
+    if (p && p.setTransform && typeof DOMMatrix === 'function') {
+      try { p.setTransform(new DOMMatrix().scale(0.5)); } catch (e) {}
+    }
+    return p;
+  }
+  /* per-tile painted detail over the pattern fill, hash-varied per tile so
+     repetition never reads as a grid */
+  function euroTileDetail(g, tx, ty, cls, fr) {
+    const px = tx * T, py = ty * T, R = i => hash(tx, ty, 500 + i);
+    g.lineCap = 'round';
+    if (cls === GRASS) {
+      for (let i = 0; i < 2; i++) {
+        const x = px + 2 + R(i) * 12, y = py + 3 + R(i + 9) * 11;
+        g.strokeStyle = i % 2 ? 'rgba(50,128,32,.55)' : 'rgba(146,218,82,.6)'; g.lineWidth = 0.9;
+        for (const a of [-0.5, 0, 0.45]) { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + a * 2, y - 2.2, x + a * 3.4, y - 3.6 - R(i + 20) * 1.6); g.stroke(); }
+      }
+      if (R(30) < 0.16) { const x = px + 3 + R(31) * 10, y = py + 3 + R(32) * 10;
+        g.fillStyle = ['#ffffff', '#ffe066', '#ff9ec4'][((R(33) * 3) | 0)];
+        g.beginPath(); g.arc(x, y, 1.15, 0, 6.29); g.fill();
+        g.fillStyle = '#f2a93b'; g.beginPath(); g.arc(x, y, 0.5, 0, 6.29); g.fill(); }
+    } else if (cls === FOREST) {
+      for (let i = 0; i < 3; i++) {
+        const x = px + 3 + R(i) * 10, y = py + 4 + R(i + 9) * 9, r = 3.4 + R(i + 18) * 3.4;
+        g.fillStyle = 'rgba(22,62,20,.55)'; g.beginPath(); g.ellipse(x, y + r * 0.3, r, r * 0.7, 0, 0, 6.29); g.fill();
+        g.fillStyle = i % 2 ? 'rgba(52,122,36,.8)' : 'rgba(68,142,44,.8)';
+        g.beginPath(); g.ellipse(x, y, r, r * 0.76, R(i + 27) * 3, 0, 6.29); g.fill();
+        g.fillStyle = 'rgba(140,202,84,.6)';
+        g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.34, r * 0.5, r * 0.34, -0.5, 0, 6.29); g.fill();
+      }
+    } else if (cls === PATH) {
+      if (R(1) < 0.5) { const x = px + 3 + R(2) * 10, y = py + 3 + R(3) * 10;
+        g.fillStyle = 'rgba(255,248,220,.5)'; g.beginPath(); g.ellipse(x, y, 2.6, 1.5, -0.4, 0, 6.29); g.fill(); }
+      if (R(4) < 0.3) { const x = px + 3 + R(5) * 10, y = py + 3 + R(6) * 10;
+        g.fillStyle = 'rgba(146,114,66,.45)'; g.beginPath(); g.ellipse(x, y, 2.2, 1.3, 0.3, 0, 6.29); g.fill(); }
+    } else if (cls === SAND) {
+      g.strokeStyle = 'rgba(216,190,128,.6)'; g.lineWidth = 0.9;
+      const y = py + 3 + R(1) * 10;
+      g.beginPath(); g.moveTo(px + 1, y); g.quadraticCurveTo(px + 8, y - 1.8, px + 15, y); g.stroke();
+      if (R(2) < 0.14) { g.fillStyle = '#ffd3dc'; g.beginPath(); g.arc(px + 4 + R(3) * 8, py + 4 + R(4) * 8, 1.3, 0, 6.29); g.fill(); }
+    } else if (cls === SNOW) {
+      g.strokeStyle = 'rgba(170,196,232,.55)'; g.lineWidth = 1.1;
+      const y = py + 4 + R(1) * 9;
+      g.beginPath(); g.moveTo(px + 1, y); g.quadraticCurveTo(px + 8, y - 2.4, px + 15, y - 0.6); g.stroke();
+      if (R(2) < 0.4) { g.fillStyle = 'rgba(255,255,255,.95)';
+        g.beginPath(); g.arc(px + 3 + R(3) * 10, py + 3 + R(4) * 10, 0.8, 0, 6.29); g.fill(); }
+    } else if (cls === ROCK) {
+      const x = px + 4 + R(1) * 8, y = py + 5 + R(2) * 7, r = 3 + R(3) * 3;
+      g.fillStyle = 'rgba(176,172,166,.8)';
+      g.beginPath(); g.ellipse(x, y, r, r * 0.7, R(4) * 3, 0, 6.29); g.fill();
+      g.fillStyle = 'rgba(220,216,210,.7)';
+      g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.32, r * 0.45, r * 0.24, -0.5, 0, 6.29); g.fill();
+      g.strokeStyle = 'rgba(72,68,68,.6)'; g.lineWidth = 0.8;
+      g.beginPath(); g.moveTo(px + 2 + R(5) * 6, py + 12); g.lineTo(px + 8 + R(6) * 6, py + 4 + R(7) * 5); g.stroke();
+    } else if (isWater(cls)) {
+      const off = fr ? 4 : 0;
+      for (let i = 0; i < 2; i++) {
+        const x = px + ((R(i) * 9 + off) % 12), y = py + 3 + R(i + 9) * 10;
+        g.strokeStyle = i ? 'rgba(190,230,252,.65)' : 'rgba(240,252,255,.8)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 3, y - 1.4, x + 6.5, y); g.stroke();
+      }
+    }
+  }
   function drawEuroChunk(cx, cy, fr) {
     initEuroTex();
-    const S = 2, [c, g] = mk(CH * T * S, CH * T * S);
+    const S = 4, [c, g] = mk(CH * T * S, CH * T * S);
+    g.imageSmoothingEnabled = true;
     g.scale(S, S);
     g.translate(-cx * CH * T, -cy * CH * T);
     const pats = {};
@@ -285,15 +472,42 @@ window.E2Art = (() => {
     g.fillStyle = pats[OCEAN];
     g.fillRect(cx * CH * T, cy * CH * T, CH * T, CH * T);
     const order = [SHALLOW, LAKE, SAND, GRASS, FOREST, ROCK, SNOW, PATH];
-    for (const t of order) {
-      g.fillStyle = pats[t];
-      const pad = t === PATH ? 2 : 3, rad = t === PATH ? 4 : 5;
-      for (let y = -1; y <= CH; y++) for (let x = -1; x <= CH; x++) {
-        const tx = cx * CH + x, ty = cy * CH + y;
-        if (tileAt(tx, ty) !== t) continue;
-        const px = tx * T, py = ty * T;
-        g.beginPath(); g.roundRect(px - pad, py - pad, T + pad * 2, T + pad * 2, rad); g.fill();
+    /* two passes per biome: a wide translucent skirt blends the edge into
+       the biome below, the solid pass keeps the true tile shape */
+    for (const pass of [0, 1]) {
+      for (const t of order) {
+        g.fillStyle = pats[t];
+        g.globalAlpha = pass ? 1 : 0.42;
+        const pad = (t === PATH ? 2 : 3) + (pass ? 0 : 2.2), rad = (t === PATH ? 4 : 5) + (pass ? 0 : 2);
+        for (let y = -1; y <= CH; y++) for (let x = -1; x <= CH; x++) {
+          const tx = cx * CH + x, ty = cy * CH + y;
+          if (tileAt(tx, ty) !== t) continue;
+          const px = tx * T, py = ty * T;
+          g.beginPath(); g.roundRect(px - pad, py - pad, T + pad * 2, T + pad * 2, rad); g.fill();
+        }
       }
+    }
+    g.globalAlpha = 1;
+    /* shore depth: water lightens toward land, land gets a wet/dark rim */
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
+      const tx = cx * CH + x, ty = cy * CH + y, cls = tileAt(tx, ty);
+      const px = tx * T, py = ty * T;
+      const nL = !isWater(tileAt(tx, ty - 1)), sL = !isWater(tileAt(tx, ty + 1));
+      const wL = !isWater(tileAt(tx - 1, ty)), eL = !isWater(tileAt(tx + 1, ty));
+      if (isWater(cls)) {
+        /* shore lightening is handled by foam + shallow class, no per-tile box */
+      } else if (cls === SAND || cls === GRASS) {
+        g.fillStyle = cls === SAND ? 'rgba(196,164,104,.5)' : 'rgba(40,104,30,.45)';
+        if (!nL) g.fillRect(px, py, T, 2.2);
+        if (!sL) g.fillRect(px, py + T - 2.2, T, 2.2);
+        if (!wL) g.fillRect(px, py, 2.2, T);
+        if (!eL) g.fillRect(px + T - 2.2, py, 2.2, T);
+      }
+    }
+    /* per-tile painted detail */
+    for (let y = -1; y <= CH; y++) for (let x = -1; x <= CH; x++) {
+      const tx = cx * CH + x, ty = cy * CH + y;
+      euroTileDetail(g, tx, ty, tileAt(tx, ty), fr);
     }
     /* foam where Euroville water meets land, animated with the water frame:
        thin, translucent, ends trimmed at corners so shores don't look boxy */
