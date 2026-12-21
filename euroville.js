@@ -40,12 +40,12 @@ window.E2Euro = (() => {
      (Berlin/Venice/Pisa via the north shore, Barcelona/Provence via the pass). */
   const LOOP_POINTS = [
     [...NODE.station, 'station'], [...NODE.dutch, 'dutch'],
-    [...NODE.alpine_village, 'alpine_village'], [...NODE.tunnel, 'tunnel'],
+    [...NODE.alpine_village, 'alpine_village'], [9620, 1340], [...NODE.tunnel, 'tunnel'],
     [...NODE.observatory, 'observatory'], [...NODE.berlin, 'berlin'],
-    [12850, 1750], [...NODE.venice, 'venice'], [12850, 1750],
+    [12400, 1780], [12850, 1750], [...NODE.venice, 'venice'], [12850, 1750],
     [...NODE.pisa, 'pisa'], [...NODE.tuscany, 'tuscany'], [...NODE.rome, 'rome'],
-    [...NODE.barcelona, 'barcelona'], [8120, 2900], [...NODE.provence, 'provence'],
-    [...NODE.paris, 'paris'], [...NODE.london, 'london']
+    [...NODE.barcelona, 'barcelona'], [8120, 2900], [...NODE.provence, 'provence'], [8920, 2860],
+    [...NODE.paris, 'paris'], [8720, 2190], [...NODE.london, 'london']
   ];
   const LOOP_STOPS = LOOP.slice();
 
@@ -134,11 +134,18 @@ window.E2Euro = (() => {
        native-size sprites shown at 0.85x, so scale = 1/0.85). */
     const solFrac = (w, h, x0, x1, y0, y1) =>
       [[Math.round(w * x0), Math.round(h * y0), Math.round(w * (x1 - x0)), Math.round(h * y1) - 2 - Math.round(h * y0)]];
+    /* Stepped facade solids (like E2's Broadway): a narrower roof strip over
+       a wide main rect, so approaching from north/east/west you hit the wall
+       instead of walking over the visible facade, while the corners above
+       the main rect stay open for back lanes. Bottom ends 2px above foot. */
+    const facadeSol = (w, h, mainTop, roofTop, mainHalf, roofHalf) => [
+      ...solFrac(w, h, 0.5 - roofHalf, 0.5 + roofHalf, roofTop, mainTop + 0.04),
+      ...solFrac(w, h, 0.5 - mainHalf, 0.5 + mainHalf, mainTop, 0.99)];
     const bld = (id, file, footX, footY, iw, ih, sol, scale) => {
       const sc = scale || S;
       const w = Math.round(iw / sc), h = Math.round(ih / sc);
       const x = Math.round(footX - w / 2), y = Math.round(footY - h);
-      const solids = sol || solFrac(w, h, 0.08, 0.92, 0.55, 0.98);
+      const solids = sol || facadeSol(w, h, 0.32, 0.14, 0.44, 0.30);
       W.BUILDINGS.push({ id, x, y, w, h, img: file.indexOf('?') >= 0 ? file : file + '?v=1', door: null, solids });
       return { x, y, w, h, footX, footY };
     };
@@ -148,12 +155,15 @@ window.E2Euro = (() => {
     const baseSol = (iw, ih, frac, topFrac) => {
       const w = Math.round(iw / S), h = Math.round(ih / S);
       const f = frac || 0.84, t = topFrac === undefined ? 0.55 : topFrac;
+      /* wide landmarks (t .55): cover the facade like a shop; towers
+         (t .70): base only, legs/base covered, upper tower open */
+      if (t <= 0.55) return facadeSol(w, h, 0.34, 0.16, Math.min(0.47, f / 2 + 0.05), 0.30);
       return solFrac(w, h, (1 - f) / 2, (1 + f) / 2, t, 0.98);
     };
     /* residential house: no interior, solid lower half, grouped in rows */
     const house = (id, file, footX, footY, iw, ih) => {
       const w = Math.round(iw * 0.85), h = Math.round(ih * 0.85);
-      return bld(id, file, footX, footY, iw, ih, solFrac(w, h, 0.04, 0.96, 0.55, 0.99), 1 / 0.85);
+      return bld(id, file, footX, footY, iw, ih, facadeSol(w, h, 0.20, 0.04, 0.47, 0.26), 1 / 0.85);
     };
 
     /* ---- fields and town plazas (town-sized, centred on the NODEs) ---- */
@@ -244,7 +254,7 @@ window.E2Euro = (() => {
     const [lx, ly] = Z.london;
     bld('euro-bigben', 'euro-bigben.webp', 8602, 2192, 242, 520, baseSol(242, 520, 0.55, 0.70));
     bld('euro-bridge', 'euro-towerbridge.webp', 9190, 2252, 520, 262, [
-      [7, 64, 46, 50], [178, 64, 46, 50] /* two piers, passable gap between */
+      [7, 28, 46, 86], [178, 28, 46, 86] /* two piers, passable gap between */
     ]);
 
     const [cw, cwy] = Z.castle_w;
@@ -264,7 +274,7 @@ window.E2Euro = (() => {
 
     const [tn, tny] = Z.tunnel;
     bld('euro-tunnel-1', 'euro-tunnel.webp', tn, tny, 520, 327, [
-      [9, 80, 60, 63], [162, 80, 60, 63] /* arch pillars: the Express passes through */
+      [9, 42, 60, 101], [162, 42, 60, 101] /* arch pillars: the Express passes through */
     ]);
     /* euro-tunnel-2 removed (Dave, Nov 29 2026): the second tunnel facade sat
        right on top of the Observatory. The Alpine Tunnel (euro-tunnel-1) stays. */
@@ -289,7 +299,7 @@ window.E2Euro = (() => {
 
     const [bl, bly] = Z.berlin;
     bld('euro-brandenburg', 'euro-brandenburg.webp', bl, bly, 520, 411, [
-      [9, 101, 60, 79], [162, 101, 60, 79] /* gate pillars, walk through the middle */
+      [9, 52, 60, 128], [162, 52, 60, 128] /* gate pillars, walk through the middle */
     ]);
 
     const [ob, oby] = Z.observatory;
@@ -308,7 +318,7 @@ window.E2Euro = (() => {
     bld('euro-lighthouse', 'euro-lighthouse.webp', lh, lhy, 211, 520, baseSol(211, 520, 0.50, 0.70));
 
     const [bh, bhy] = Z.beaches;
-    bld('euro-pier-beach', 'euro-pier.webp', bh - 40, bhy - 50, 520, 227, [[10, 55, 211, 43]]); /* moved north 90: doorstep lands on the beach path, not the sea */
+    bld('euro-pier-beach', 'euro-pier.webp', bh - 40, bhy - 50, 520, 227, [[10, 34, 211, 64]]); /* moved north 90: doorstep lands on the beach path, not the sea */
 
     /* viaducts are drawn under the rail track in drawRail() on near-horizontal LOOP segments */
 
@@ -316,7 +326,7 @@ window.E2Euro = (() => {
     const euroSails = [
       ['Sailboat Geneva 1', 10500, 2150], ['Sailboat Geneva 2', 10200, 2100], ['Sailboat Geneva 3', 10100, 2000],
       ['Sailboat Med 1', 10208, 3878], ['Sailboat Med 2', 10008, 3878], ['Sailboat Med 3', 10408, 3878], ['Sailboat Med 4', 9808, 3778],
-      ['Sailboat West 1', 6940, 2500], ['Sailboat West 2', 6880, 2720],
+      ['Sailboat Seine 1', 6940, 2500], ['Sailboat Seine 2', 6904, 2720],
       ['Sailboat Harbour', 7010, 1660],
       ['Sailboat Barcelona', 7100, 3520],
       ['Sailboat Aegean 1', 13850, 3780], ['Sailboat Aegean 2', 14200, 3760]
@@ -342,13 +352,13 @@ window.E2Euro = (() => {
     prop('umbrella', bh + 100, bhy + 88, 4, 3);
     prop('umbrella', bh - 140, bhy + 98, 4, 3, 1);
     prop('bench', bh - 200, bhy + 10, 26, 6);
-    prop('flowers', dx - 20, dy + 70);
-    prop('flowers', bx + 90, by - 24); prop('flowers', prv - 60, prvy + 20);
+    prop('flowers', dx - 20, dy + 70, 14, 6);
+    prop('flowers', bx + 90, by - 24, 14, 6); prop('flowers', prv - 60, prvy + 20, 14, 6);
     prop('euroWaySign', GATE[0] - 20, GATE[1] - 32, 20, 8);
     prop('pineTree', Z.pine_forest[0] - 40, Z.pine_forest[1], 16, 10);
     prop('pineTree', Z.pine_forest[0] + 30, Z.pine_forest[1] + 20, 16, 10);
     prop('pineTree', Z.pine_forest[0] + 80, Z.pine_forest[1] - 10, 16, 10);
-    prop('pineTree', Z.alps[0] - 80, Z.alps[1] + 80, 16, 10);
+    prop('pineTree', Z.alps[0] - 200, Z.alps[1] + 80, 16, 10);
     prop('pineTree', Z.alps[0] + 40, Z.alps[1] + 100, 16, 10);
     prop('alpineChalet', Z.alps[0] - 18, Z.alps[1] - 8, 28, 10);
     prop('euroStationSign', Z.alps[0] + 28, Z.alps[1] + 6, 20, 8);
@@ -356,8 +366,8 @@ window.E2Euro = (() => {
 
     const extras = [
       ['tree', 7964, 1524], ['tree', 8664, 2224], ['tree', 9464, 2324],
-      ['tree', 11064, 2260], ['tree', 12264, 1724],
-      ['bush', 7784, 2384], ['bush', 10164, 2920], ['bush', 12664, 2244]
+      ['tree', 11064, 2260], ['tree', 12172, 1740],
+      ['bush', 7720, 2496], ['bush', 10164, 2920], ['bush', 12664, 2244]
     ];
     for (const [n, x, y] of extras) prop(n, x, y);
 
@@ -366,8 +376,7 @@ window.E2Euro = (() => {
     const shop = (id, file, x, y, iw, ih, look, lines) => {
       const sc = id.indexOf('phonebox') >= 0 ? 3.2 : 3.0;
       const w = Math.round(iw / sc), h = Math.round(ih / sc);
-      const sol = id.indexOf('phonebox') >= 0 ? solFrac(w, h, 0.15, 0.85, 0.60, 0.98)
-                                              : solFrac(w, h, 0.06, 0.94, 0.48, 0.98);
+      const sol = id.indexOf('phonebox') >= 0 ? facadeSol(w, h, 0.16, 0.04, 0.42, 0.30) : facadeSol(w, h, 0.30, 0.12, 0.46, 0.30);
       bld(id, file, x, y, iw, ih, sol, sc);
       if (look) spot(x, y + 8, 40, 'Look at', look, lines || ['A busy little shop.']);
     };
@@ -379,7 +388,7 @@ window.E2Euro = (() => {
     shop('euro-shop-boutique', 'euro-shop-boutique.webp', 8344, 2639, 456, 500, 'the boutique', ['Atelier in the window. The mannequins have better coats than you.']);
     shop('euro-shop-crepe', 'euro-shop-crepe.webp', 7950, 2880, 479, 387, 'the crêpe stand', ['Butter, sugar, maybe Nutella. The line is the point.']);
     prop('lamp', 7664, 2684, 6, 4); prop('lamp', 7964, 2694, 6, 4); prop('lamp', 8224, 2674, 6, 4);
-    prop('bench', 7704, 2702, 26, 6); prop('bench', 8004, 2714, 26, 6); prop('flowers', 7904, 2694);
+    prop('bench', 7704, 2702, 26, 6); prop('bench', 8004, 2714, 26, 6); prop('flowers', 7904, 2694, 14, 6);
 
     /* London, street east of Big Ben & Tower Bridge, phone box on the corner */
     shop('euro-prop-phonebox', 'euro-prop-phonebox.webp', 8740, 2030, 107, 220, 'the red phone box', ['It still works. Maybe. The paint definitely works.']);
@@ -401,13 +410,13 @@ window.E2Euro = (() => {
     shop('euro-shop-flowers', 'euro-shop-flowers.webp', 8240, 1340, 481, 500, 'the flower shop', ['Tulips by the bucketload, fresh from the fields.']);
     shop('euro-shop-cheese', 'euro-shop-cheese.webp', 8510, 1340, 363, 500, 'the cheese shop', ['Kaas. Wheels in the window, a smell you can follow.']);
     shop('euro-shop-bikes', 'euro-shop-bikes.webp', 8790, 1340, 596, 500, 'the bike shop', ['Fiets. A workshop that smells like oil and spring.']);
-    prop('lamp', 8380, 1352, 6, 4); prop('bench', 8650, 1356, 26, 6); prop('flowers', 8360, 1344);
+    prop('lamp', 8380, 1352, 6, 4); prop('bench', 8650, 1356, 26, 6); prop('flowers', 8360, 1344, 14, 6);
 
     /* Rome, a slightly curved street south of the Colosseum */
     shop('euro-shop-pizzeria', 'euro-shop-pizzeria.webp', 10004, 3104, 522, 499, 'Pizzeria Roma', ['The oven is older than the waiter, and twice as proud.']);
     shop('euro-shop-gelateria', 'euro-shop-gelateria.webp', 10284, 3134, 573, 500, 'the gelateria', ['A row of colours. The pistachio is not messing around.']);
     shop('euro-shop-trattoria', 'euro-shop-trattoria.webp', 10564, 3094, 552, 500, 'Trattoria Nonna', ['Vines on the wall, sauce in the air, a table if you ask nicely.']);
-    prop('lamp', 10124, 3124, 6, 4); prop('lamp', 10424, 3142, 6, 4); prop('bench', 10130, 3154, 26, 6); prop('fountain', 10384, 3152, 40, 16);
+    prop('lamp', 10064, 3316, 6, 4); prop('lamp', 10424, 3142, 6, 4); prop('bench', 10220, 3320, 26, 6); prop('fountain', 10384, 3152, 40, 16);
 
     /* Tuscany, enoteca below the villa */
     shop('euro-shop-winery', 'euro-shop-winery.webp', 11604, 2664, 551, 499, 'the enoteca', ['Barrels, a chalk menu, and a very patient cat.']);
@@ -442,7 +451,7 @@ window.E2Euro = (() => {
 
     /* Provence, a lavender shop by the villa */
     shop('euro-shop-lavender', 'euro-shop-lavender.webp', 8644, 2784, 600, 463, 'the lavender shop', ['Lavande soap, bundles, and a field that goes on forever.']);
-    prop('flowers', 8784, 2794); prop('bench', 8804, 2804, 26, 6);
+    prop('flowers', 8784, 2794, 14, 6); prop('bench', 8840, 2976, 26, 6);
 
     /* Lake Geneva, a lakeside café on the south shore */
     shop('euro-shop-lakeside', 'euro-shop-lakeside.webp', 10800, 2430, 526, 500, 'Café Lac', ['A pavilion by the water. The swans are regulars.']);
@@ -450,17 +459,17 @@ window.E2Euro = (() => {
 
     /* lamps, fences, palms, more beach kit and street furniture */
     const lamps = [
-      [px - 90, py + 20], [px + 90, py + 20], [px + 160, py + 24],
+      [px - 190, py + 64], [px + 300, py + 64],
       [lx - 50, ly + 16], [lx + 70, ly + 16],
       [rx - 80, ry + 24], [rx + 140, ry + 24],
-      [vx - 120, vy + 20], [vx + 160, vy + 40],
+      [vx - 120, vy + 20], [vx + 160, vy + 224],
       [bl - 80, bly + 16], [bl + 80, bly + 16],
       [bx - 80, by - 24], [sx - 40, sy + 8], [sx + 40, sy + 8],
       [av - 60, avy + 16], [prv + 40, prvy + 16]
     ];
     lamps.forEach(p => prop('lamp', p[0], p[1], 6, 4));
-    [[px + 40, py + 40], [lx - 20, ly + 40], [rx + 40, ry + 50], [bl + 20, bly + 40]].forEach(p => prop('bench', p[0], p[1], 26, 6));
-    [[px + 200, py + 40], [lx - 160, ly + 40], [cw + 80, cwy + 20], [ce + 80, cey + 20], [prv - 40, prvy + 40]].forEach(p => { prop('fence', p[0], p[1]); prop('fence', p[0] + 30, p[1]); });
+    [[px - 170, py + 84], [lx - 20, ly + 40], [rx + 40, ry + 50], [bl + 20, bly + 40]].forEach(p => prop('bench', p[0], p[1], 26, 6));
+    [[lx - 160, ly + 40], [cw + 80, cwy + 20], [ce + 80, cey + 20], [prv - 40, prvy + 40]].forEach(p => { prop('fence', p[0], p[1], 30, 6); prop('fence', p[0] + 30, p[1], 30, 6); });
     /* palms and umbrellas along the golden beaches */
     [[bh - 120, bhy + 74], [bh - 40, bhy + 82], [bh + 40, bhy + 70], [bh + 120, bhy + 80],
      [bh + 200, bhy + 72], [bh - 200, bhy + 78], [lh - 110, lhy + 72], [lh + 54, lhy + 84]].forEach(p => prop('palm', p[0], p[1]));
@@ -469,14 +478,14 @@ window.E2Euro = (() => {
     });
     /* extra pines on the alpine slopes */
     for (const p of [[Z.alps[0] - 140, Z.alps[1] + 140], [Z.alps[0] + 80, Z.alps[1] + 160],
-                     [Z.alps[0] - 40, Z.alps[1] + 200], [Z.pine_forest[0] - 80, Z.pine_forest[1] + 40],
+                     [Z.alps[0] - 40, Z.alps[1] + 200], [Z.pine_forest[0] - 190, Z.pine_forest[1] + 40],
                      [Z.pine_forest[0] + 120, Z.pine_forest[1] + 30], [bf - 80, bfy + 80], [bf + 100, bfy + 60]]) {
       prop('pineTree', p[0], p[1], 16, 10);
     }
     prop('fountain', rx + 40, ry + 30, 40, 16);
     prop('fountain', bl + 20, bly + 16, 40, 16);
-    prop('flowers', lx - 40, ly + 24); prop('flowers', vx + 20, vy + 20);
-    prop('flowers', gk - 40, gky + 20); prop('flowers', av + 40, avy + 20);
+    prop('flowers', lx - 40, ly + 24, 14, 6); prop('flowers', vx + 20, vy + 20, 14, 6);
+    prop('flowers', gk - 40, gky + 20, 14, 6); prop('flowers', av + 40, avy + 20, 14, 6);
 
     /* ---- residential houses: grouped rows behind the shop streets,
        farmsteads and canal frontage. No interiors; solid lower half. ---- */
@@ -518,12 +527,12 @@ window.E2Euro = (() => {
     house('euro-house-rome-4', 'euro-house-med.webp', 10498, 3300, 168, 179);
     house('euro-house-rome-5', 'euro-house-med.webp', 10667, 3300, 168, 179);
     /* venice */
-    house('euro-house-venice-1', 'euro-house-venice.webp', 13124, 2380, 105, 197);
-    house('euro-house-venice-2', 'euro-house-venice2.webp', 13239, 2380, 105, 197);
-    house('euro-house-venice-3', 'euro-house-venice3.webp', 13354, 2380, 105, 197);
-    house('euro-house-venice-4', 'euro-house-venice2.webp', 13529, 2380, 105, 197);
-    house('euro-house-venice-5', 'euro-house-venice3.webp', 13644, 2380, 105, 197);
-    house('euro-house-venice-6', 'euro-house-venice.webp', 13759, 2380, 105, 197);
+    house('euro-house-venice-1', 'euro-house-venice.webp', 13124, 2412, 105, 197);
+    house('euro-house-venice-2', 'euro-house-venice2.webp', 13239, 2412, 105, 197);
+    house('euro-house-venice-3', 'euro-house-venice3.webp', 13354, 2412, 105, 197);
+    house('euro-house-venice-4', 'euro-house-venice2.webp', 13529, 2412, 105, 197);
+    house('euro-house-venice-5', 'euro-house-venice3.webp', 13644, 2412, 105, 197);
+    house('euro-house-venice-6', 'euro-house-venice.webp', 13759, 2412, 105, 197);
     /* barcelona */
     house('euro-house-barcelona-1', 'euro-house-spain.webp', 8451, 3420, 167, 167);
     house('euro-house-barcelona-2', 'euro-house-med.webp', 8619, 3420, 168, 179);
@@ -577,31 +586,31 @@ window.E2Euro = (() => {
 
     /* ---- map labels ---- */
     place('euroville', 'Euroville', sx, sy, 220);
-    place('euro-station', 'Euroville Express Station', sx, sy, 90);
-    place('euro-airfield', 'Airfield', AIRFIELD.x + AIRFIELD.w / 2, AIRFIELD.y + AIRFIELD.h / 2, 150);
-    place('euro-paris', 'Paris · Eiffel Tower', px, py, 340);
-    place('euro-london', 'London · Big Ben', lx, ly, 460);
-    place('euro-rome', 'Rome · Colosseum', rx, ry, 300);
-    place('euro-venice', 'Venice · Canals', vx, vy, 320);
-    place('euro-alps', 'Swiss Alps', Z.alps[0], Z.alps[1], 220);
-    place('euro-dutch', 'Dutch Tulip Fields', dx, dy, 480);
-    place('euro-barcelona', 'Barcelona · Sagrada Familia', bx, by, 460);
-    place('euro-tuscany', 'Tuscany', tx, ty, 140);
-    place('euro-pisa', 'Pisa', ps, psy, 140);
-    place('euro-tuscany-town', 'Tuscany', tx, ty, 280);
-    place('euro-berlin', 'Berlin · Brandenburg Gate', bl, bly, 280);
-    place('euro-observatory', 'Northern Lights Observatory', ob, oby, 90);
-    place('euro-geneva', 'Lake Geneva', Z.geneva[0], Z.geneva[1], 340);
-    place('euro-beaches', 'Golden Beaches', bh, bhy, 180);
-    place('euro-lighthouse', 'Island Lighthouse', lh, lhy, 80);
-    place('euro-greek', 'Temple of the Cape', gk, gky, 520);
-    place('euro-provence', 'Provence Vineyards', prv, prvy, 280);
-    place('euro-village', 'Alpine Village', av, avy, 360);
-    place('euro-pine', 'Pine Forest', Z.pine_forest[0], Z.pine_forest[1], 80);
-    place('euro-tunnel', 'Alpine Tunnel', tn, tny, 80);
-    place('euro-blackforest', 'Black Forest Castle', bf, bfy, 90);
-    place('euro-castle-w', 'Countryside Castle', cw, cwy, 80);
-    place('euro-castle-e', 'Eastern Castle', ce, cey, 80);
+    place('euro-station', 'Euroville Express Station', NODE.station[0], NODE.station[1] + 36, 110);
+    place('euro-airfield', 'Airfield', AIRFIELD.x + AIRFIELD.w / 2, AIRFIELD.y + AIRFIELD.h + 44, 150);
+    place('euro-paris', 'Paris · Eiffel Tower', NODE.paris[0], NODE.paris[1], 340);
+    place('euro-london', 'London · Big Ben', NODE.london[0], NODE.london[1], 340);
+    place('euro-rome', 'Rome · Colosseum', NODE.rome[0], NODE.rome[1], 300);
+    place('euro-venice', 'Venice · Canals', NODE.venice[0], NODE.venice[1], 320);
+    place('euro-alps', 'Swiss Alps', NODE.alps[0], NODE.alps[1], 220);
+    place('euro-dutch', 'Dutch Tulip Fields', NODE.dutch[0], NODE.dutch[1], 260);
+    place('euro-barcelona', 'Barcelona · Sagrada Familia', NODE.barcelona[0], NODE.barcelona[1], 340);
+    place('euro-tuscany', 'Tuscany', NODE.tuscany[0], NODE.tuscany[1], 140);
+    place('euro-pisa', 'Pisa', NODE.pisa[0], NODE.pisa[1], 170);
+    place('euro-tuscany-town', 'Tuscany', NODE.tuscany[0], NODE.tuscany[1], 280);
+    place('euro-berlin', 'Berlin · Brandenburg Gate', NODE.berlin[0], NODE.berlin[1], 280);
+    place('euro-observatory', 'Northern Lights Observatory', NODE.observatory[0], NODE.observatory[1], 120);
+    place('euro-geneva', 'Lake Geneva', NODE.geneva[0], NODE.geneva[1], 340);
+    place('euro-beaches', 'Golden Beaches', NODE.beaches[0], NODE.beaches[1], 220);
+    place('euro-lighthouse', 'Island Lighthouse', NODE.lighthouse[0], NODE.lighthouse[1], 120);
+    place('euro-greek', 'Temple of the Cape', NODE.greek[0], NODE.greek[1], 300);
+    place('euro-provence', 'Provence Vineyards', NODE.provence[0], NODE.provence[1], 280);
+    place('euro-village', 'Alpine Village', NODE.alpine_village[0], NODE.alpine_village[1], 300);
+    place('euro-pine', 'Pine Forest', NODE.pine_forest[0], NODE.pine_forest[1], 110);
+    place('euro-tunnel', 'Alpine Tunnel', NODE.tunnel[0], NODE.tunnel[1], 110);
+    place('euro-blackforest', 'Black Forest Castle', NODE.black_forest[0], NODE.black_forest[1], 130);
+    place('euro-castle-w', 'Countryside Castle', NODE.castle_w[0], NODE.castle_w[1], 120);
+    place('euro-castle-e', 'Eastern Castle', NODE.castle_e[0], NODE.castle_e[1], 120);
     place('euro-pantheon', 'The Pantheon', rx + 180, ry, 80);
     place('ferry-e2', 'E2 Ferry Dock', FERRY_E2.stand[0], FERRY_E2.stand[1], 90);
     place('ferry-euro', 'Euroville Ferry', FERRY_EURO.stand[0], FERRY_EURO.stand[1], 90);
@@ -669,7 +678,7 @@ window.E2Euro = (() => {
     V.push(['Euroville Plane 4', 'plane', '#8a5ad8', '#ffffff', 13430, 2678]);
     V.push(['Euroville Plane 5', 'plane', '#e0604f', '#ffffff', 13550, 2678]);
     V.push(['Euroville Plane 6', 'plane', '#d8232a', '#ffffff', 13670, 2678]);
-    V.push(['Paris Hatch', 'hatch', '#e0604f', '#f8e4b1', px + 90, py + 40]);
+    V.push(['Paris Hatch', 'hatch', '#e0604f', '#f8e4b1', px + 560, py + 96]); /* parked east on the Paris street, clear of the Eiffel apron */
     V.push(['Rome Scooter', 'buggy', '#2f9a7a', '#121c3c', rx - 100, ry + 40]);
     V.push(['Venice Boat', 'boat', '#d8232a', '#ffffff', 14100, 2380]);
     V.push(['Pirate Ship', 'pirate', '#2b2b33', '#d8cfc0', 10764, 3804]);
@@ -683,9 +692,9 @@ window.E2Euro = (() => {
     V.push(['Monster Truck', 'monster', '#7a4fc2', '#d8dee9', 2900, 2050]);
     V.push(['Monster Truck', 'monster', '#e07b28', '#2b2b33', 4150, 1330]);
     V.push(['London Scooter', 'scooter', '#7fd1b9', '#2b2b33', 8840, 2088]); /* on the London street, clear of the bridge and shops */
-    V.push(['Paris Scooter', 'scooter', '#f2e3c1', '#c23b2e', 7450, 2735]);
+    V.push(['Paris Scooter', 'scooter', '#f2e3c1', '#c23b2e', 7760, 2812]); /* south street, clear of the Eiffel apron */
     V.push(['Dutch Scooter', 'scooter', '#d94f3d', '#f6f6f2', 7756, 1058]);
-    V.push(['Rome Scooter', 'scooter', '#7fb6d9', '#2b2b33', 10180, 2900]); /* nudged west: the first plaza point hid behind the Pantheon sprite */ /* Dec 2 2026: moved off the gelato shop roof onto the plaza */
+    V.push(['Rome Scooter', 'scooter', '#7fb6d9', '#2b2b33', 10320, 2890]); /* nudged west: the first plaza point hid behind the Pantheon sprite */ /* Dec 2 2026: moved off the gelato shop roof onto the plaza */
     V.push(['Barcelona Scooter', 'scooter', '#f28c6b', '#f6f6f2', 8000, 3300]); /* Dec 2 2026: moved off the beach sand onto the promenade */
     V.push(['Venice Scooter', 'scooter', '#f2c230', '#2b2b33', 13880, 2240]); /* clear of Venice canal */
     V.push(['Euro Express', 'train', '#c8384a', '#2f6fe0', Z.station[0], Z.station[1] + 24]); /* Dec 2 2026: the loop train, scripted by bindTrain below; it runs the LOOP on its own */
@@ -1178,8 +1187,12 @@ window.E2Euro = (() => {
       };
       const planted = new Set();
       const clearOf = (x, y) => {
-        for (const b of euroB) if (x > b.x - 20 && x < b.x + b.w + 20 && y > b.y + b.h - 70 && y < b.y + b.h + 44) return false;
+        for (const b of euroB) if (x > b.x - 20 && x < b.x + b.w + 20 && y > b.y - 10 && y < b.y + b.h + 44) return false;
         for (const k in NODE) if (Math.hypot(x - NODE[k][0], y - NODE[k][1]) < 95) return false;
+        /* generous walkable aprons around the big landmarks: no planted
+           trees in the circulation ring (Eiffel surroundings were blocking) */
+        for (const [ax, ay, ar] of [[7228, 2640, 210], [8602, 2140, 150], [12160, 1930, 150], [11928, 1460, 170], [7844, 1240, 170]])
+          if (Math.hypot(x - ax, y - ay) < ar) return false;
         if (x > AIRFIELD.x - 40 && x < AIRFIELD.x + AIRFIELD.w + 40 && y > AIRFIELD.y - 60 && y < AIRFIELD.y + AIRFIELD.h + 40) return false;
         for (let i = 0; i < LOOP_POINTS.length; i++) {
           const a = LOOP_POINTS[i], b = LOOP_POINTS[(i + 1) % LOOP_POINTS.length];
@@ -1200,8 +1213,34 @@ window.E2Euro = (() => {
           prop('palm', x - 14, y - 46, 10, 8);
         }
       }
+      /* unnecessary body blocks: shift solid street furniture whose base
+         sits on the railway line sideways off the track (signs exempt) */
+      {
+        const BASE = { lamp: [6, 32], bench: [15, 18], fountain: [25, 44], flowers: [9, 12],
+          fence: [17, 14], bush: [9, 14], umbrella: [15, 30], euroWaySign: [33, 32] };
+        for (const p of W.PROPS) {
+          if (p[1] < X0 || !p[3] || !BASE[p[0]]) continue;
+          const bx = p[1] + BASE[p[0]][0], by = p[2] + BASE[p[0]][1];
+          let best = null;
+          for (let i = 0; i < LOOP_POINTS.length; i++) {
+            const a = LOOP_POINTS[i], b = LOOP_POINTS[(i + 1) % LOOP_POINTS.length];
+            const d = segDist(bx, by, a, b);
+            if (!best || d < best.d) best = { d, a, b };
+          }
+          if (best && best.d < 20) {
+            const dx = best.b[0] - best.a[0], dy = best.b[1] - best.a[1], L = Math.hypot(dx, dy) || 1;
+            let nx = -dy / L, ny = dx / L;
+            if ((bx - best.a[0]) * nx + (by - best.a[1]) * ny < 0) { nx = -nx; ny = -ny; }
+            const clearAt = (ox, oy) => terrainAt(bx + ox, by + oy) >= 3 &&
+              !W.BUILDINGS.some(bb => bb.x + bb.w > X0 && (bb.solids || []).some(([sx, sy, sw, sh]) =>
+                bx + ox >= bb.x + sx && bx + ox < bb.x + sx + sw && by + oy >= bb.y + sy && by + oy < bb.y + sy + sh));
+            if (clearAt(nx * 38, ny * 38)) { p[1] = Math.round(p[1] + nx * 38); p[2] = Math.round(p[2] + ny * 38); }
+            else if (clearAt(-nx * 38, -ny * 38)) { p[1] = Math.round(p[1] - nx * 38); p[2] = Math.round(p[2] - ny * 38); }
+          }
+        }
+      }
       /* station signs at every Euro Express stop */
-      for (const k of LOOP) prop('euroStationSign', NODE[k][0] + 28, NODE[k][1] - 34, 20, 8);
+      for (const k of LOOP) prop('euroStationSign', NODE[k][0] + 44, NODE[k][1] + (k === 'venice' ? -64 : 26), 8, 6);
     }
 
   }
@@ -1435,7 +1474,7 @@ window.E2Euro = (() => {
   function trainBoardAt(x, y) {
     if (!xtrain || xt.dwell <= 0 || xt.riding) return null;
     const s = NODE[LOOP[xt.stop]];
-    if (Math.hypot(x - s[0], y - s[1]) < 78) return { snd: 'eurotrain', label: 'Board the', what: 'Euro Express', lines: ['The Euro Express loops all of Euroville. All aboard.'], li: 0, room: null, name: 'me' };
+    if (Math.hypot(x - s[0], y - s[1]) < 118) return { snd: 'eurotrain', label: 'Board the', what: 'Euro Express at ' + STOP_NAMES[LOOP[xt.stop]], lines: ['The Euro Express loops all of Euroville. All aboard.'], li: 0, room: null, name: 'me' };
     return null;
   }
   function boardTrain() {
@@ -1469,9 +1508,10 @@ window.E2Euro = (() => {
     const pts = LOOP_POINTS.map(p => [p[0], p[1]]);
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length];
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(2, Math.round(L / 8));
-      for (let k = 0; k <= steps; k++) {
-        const x = a[0] + (b[0] - a[0]) * k / steps, y = a[1] + (b[1] - a[1]) * k / steps;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const st = Math.max(1, Math.floor(L / 16));
+      for (let k = 0; k <= st; k++) {
+        const t = k / st, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
         const wet = terrainAt(x, y) <= 2;
         if (wet && !run) run = { x0: x, y0: y, x1: x, y1: y, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) };
         else if (wet) { run.x1 = x; run.y1 = y; }
@@ -1499,31 +1539,54 @@ window.E2Euro = (() => {
       }
       g.imageSmoothingEnabled = false;
     }
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      if (Math.max(a[0], b[0]) < x0 - 16 || Math.min(a[0], b[0]) > x1 + 16 || Math.max(a[1], b[1]) < y0 - 16 || Math.min(a[1], b[1]) > y1 + 16) continue;
+    /* proper railway: gravel ballast band, timber sleepers across the
+       line, twin steel rails; bridge deck where the line crosses water.
+       Drawn over ground, under the train; walking over it stays free. */
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    /* station platforms: pale slab beside the line at every stop */
+    for (const k of LOOP) {
+      const [nx2, ny2] = NODE[k];
+      if (nx2 < x0 - 90 || nx2 > x1 + 90 || ny2 < y0 - 70 || ny2 > y1 + 70) continue;
+      g.fillStyle = 'rgba(216,196,160,.55)';
+      g.beginPath(); g.roundRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 20, 7); g.fill();
+      g.strokeStyle = 'rgba(150,128,96,.9)'; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 20, 7); g.stroke();
+      g.fillStyle = '#c8384a'; g.fillRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 3);
+    }
+    const seg = (a, b, off) => {
       const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
       const nx = -dy / L, ny = dx / L;
-      const st = Math.max(1, Math.round(L / 6));
-      g.fillStyle = '#8f7a5e';
-      for (let k = 0; k <= st; k++) {
-        const t = k / st, x = a[0] + dx * t - x0, y = a[1] + dy * t - y0;
-        if (x < -12 || x > vw + 12 || y < -12 || y > vh + 12) continue;
-        g.fillRect(Math.round(x - 4), Math.round(y - 4), 9, 9);
-      }
-      g.fillStyle = '#6a4a2e';
-      for (let k = 0; k <= st; k++) {
-        const t = k / st, x = a[0] + dx * t - x0, y = a[1] + dy * t - y0;
-        if (x < -12 || x > vw + 12 || y < -12 || y > vh + 12) continue;
-        for (let q = -4; q <= 4; q++) g.fillRect(Math.round(x + nx * q), Math.round(y + ny * q), 1, 1);
-      }
-      g.strokeStyle = '#50505c'; g.lineWidth = 1.2;
       g.beginPath();
-      g.moveTo(a[0] + nx * 3 - x0, a[1] + ny * 3 - y0);
-      g.lineTo(b[0] + nx * 3 - x0, b[1] + ny * 3 - y0);
-      g.moveTo(a[0] - nx * 3 - x0, a[1] - ny * 3 - y0);
-      g.lineTo(b[0] - nx * 3 - x0, b[1] - ny * 3 - y0);
+      g.moveTo(a[0] + nx * off - x0, a[1] + ny * off - y0);
+      g.lineTo(b[0] + nx * off - x0, b[1] + ny * off - y0);
       g.stroke();
+      return [dx, dy, L, nx, ny];
+    };
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if (Math.max(a[0], b[0]) < x0 - 20 || Math.min(a[0], b[0]) > x1 + 20 || Math.max(a[1], b[1]) < y0 - 20 || Math.min(a[1], b[1]) > y1 + 20) continue;
+      g.strokeStyle = 'rgba(146,128,104,.92)'; g.lineWidth = 15; seg(a, b, 0);
+      g.strokeStyle = 'rgba(170,152,124,.85)'; g.lineWidth = 11; seg(a, b, 0);
+    }
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if (Math.max(a[0], b[0]) < x0 - 20 || Math.min(a[0], b[0]) > x1 + 20 || Math.max(a[1], b[1]) < y0 - 20 || Math.min(a[1], b[1]) > y1 + 20) continue;
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L, ny = dx / L, ang = Math.atan2(dy, dx);
+      const st = Math.max(1, Math.floor(L / 11));
+      for (let k = 0; k <= st; k++) {
+        const t = k / st, wx = a[0] + dx * t, wy = a[1] + dy * t;
+        const x = wx - x0, y = wy - y0;
+        if (x < -14 || x > vw + 14 || y < -14 || y > vh + 14) continue;
+        const wet = terrainAt(wx, wy) <= 2;
+        g.save(); g.translate(x, y); g.rotate(ang);
+        g.fillStyle = wet ? '#7a5a38' : '#6a4a2e';
+        g.fillRect(-2.2, wet ? -9 : -7.5, 4.4, wet ? 18 : 15);
+        g.fillStyle = 'rgba(255,235,200,.28)'; g.fillRect(-2.2, wet ? -9 : -7.5, 4.4, 1.6);
+        g.restore();
+      }
+      g.strokeStyle = '#3f434e'; g.lineWidth = 2.1; seg(a, b, 4.2); seg(a, b, -4.2);
+      g.strokeStyle = '#c8ccd4'; g.lineWidth = 0.9; seg(a, b, 3.6); seg(a, b, -4.8);
     }
     g.restore();
   }

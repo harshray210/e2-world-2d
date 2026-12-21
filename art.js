@@ -258,7 +258,7 @@ window.E2Art = (() => {
       g.quadraticCurveTo(X, Y - len * 0.12, X + Math.cos(ang) * len / 2, Y + Math.sin(ang) * len / 2); g.stroke();
     });
     const dot = (x, y, r, col) => blob(x, y, r, r, 0, col);
-    const base = ['#2563b8', '#3f9be0', '#45a9e8', '#eed9a4', '#6fbc3e', '#478c31', '#d9c08e', '#8a8784', '#eef3fb'][cls];
+    const base = ['#2b74c6', '#3a8fd8', '#4198dc', '#eed9a4', '#6fbc3e', '#478c31', '#d9c08e', '#8a8784', '#eef3fb'][cls];
     g.fillStyle = base; g.fillRect(0, 0, S, S);
     if (cls === GRASS || cls === FOREST) {
       const dark = cls === FOREST;
@@ -483,6 +483,20 @@ window.E2Art = (() => {
           const tx = cx * CH + x, ty = cy * CH + y;
           if (tileAt(tx, ty) !== t) continue;
           const px = tx * T, py = ty * T;
+          /* Interior tiles: exact rects, no rounded pad — padded roundRects
+             on every tile double-drawn alpha and read as a tile grid.
+             Only biome-boundary tiles get the soft rounded skirt/edge. */
+          const edge = tileAt(tx - 1, ty) !== t || tileAt(tx + 1, ty) !== t ||
+                       tileAt(tx, ty - 1) !== t || tileAt(tx, ty + 1) !== t;
+          if (!edge) { if (pass) g.fillRect(px, py, T, T); continue; }
+          if (pass && t !== PATH && isWater(t) === isWater(tileAt(tx, ty - 1)) &&
+              isWater(t) === isWater(tileAt(tx, ty + 1)) &&
+              isWater(t) === isWater(tileAt(tx - 1, ty)) &&
+              isWater(t) === isWater(tileAt(tx + 1, ty))) {
+            /* water-to-water / land-to-land class edge: straight rect so
+               ocean/shallow don't show a scalloped two-tone boundary */
+            g.fillRect(px - 1, py - 1, T + 2, T + 2); continue;
+          }
           g.beginPath(); g.roundRect(px - pad, py - pad, T + pad * 2, T + pad * 2, rad); g.fill();
         }
       }
@@ -511,7 +525,7 @@ window.E2Art = (() => {
     }
     /* foam where Euroville water meets land, animated with the water frame:
        thin, translucent, ends trimmed at corners so shores don't look boxy */
-    g.fillStyle = fr ? 'rgba(233,247,255,.55)' : 'rgba(233,247,255,.38)';
+    g.fillStyle = fr ? 'rgba(233,247,255,.34)' : 'rgba(233,247,255,.24)';
     for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
       const tx = cx * CH + x, ty = cy * CH + y;
       if (!isWater(tileAt(tx, ty))) continue;

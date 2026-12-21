@@ -377,7 +377,7 @@
     const folks = teleportFolks();
     const clearOf = (px, py) => folks.every(([fx, fy]) => Math.hypot(fx - px, fy - py) >= 24);
     if (!clearOf(p[0], p[1])) { outer: for (const r of [24, 36, 50, 68, 88]) for (let a = 0; a < 16; a++) { const cand = freeSpot(Math.round(x + Math.cos(a * Math.PI / 8) * r), Math.round(y + Math.sin(a * Math.PI / 8) * r), 5, 3, 0, null, 60); if (cand && clearOf(cand[0], cand[1])) { p = cand; break outer; } } }
-    P.x = p[0]; P.y = p[1]; P.dir = 0; $('#map').hidden = true; sfx.door(); fade(); lastPlace = '';
+    P.x = p[0]; P.y = p[1]; P.dir = 0; $('#map').hidden = true; sfx.door(); fade(); lastPlace = ''; { const bn = $('#banner'); if (bn) bn.classList.remove('on'); clearTimeout(banT); for (const n of npcs) { n.bub = null; n.bubT = 0; n.wasNear = false; } dlg = null; }
     if (flyWith) { flyWith.x = P.x; flyWith.y = P.y; flyWith.v = 0; }
     settleAt = [clock + 0.3, clock + 1.5];   // recheck twice only, not every frame for 2.5s (review item 13)
   }
@@ -1418,13 +1418,13 @@
     // Supersample the world buffer on big screens (Dave, Nov 23 2026: the room
     // paintings looked low res, crushed to unit size then blown back up). Sprites
     // stay nearest-neighbor crisp; the paintings get real resolution to sample.
-    const SS = Math.min(3, Math.max(1, Math.round(ZE / 3)));
+    const SS = Math.min(3, Math.max(!room && cam.x > 6000 ? 2 : 1, Math.round(ZE / 3))); /* Euroville painterly chunks: supersample 2x or they read blurry/pixelated zoomed */
     const fvx = Math.ceil(cv.width / ZE) * SS, fvy = Math.ceil(cv.height / ZE) * SS;
     if (wcv.width !== fvx || wcv.height !== fvy) { wcv.width = fvx; wcv.height = fvy; }
     g = wg; g.setTransform(SS, 0, 0, SS, 0, 0); g.imageSmoothingEnabled = false;
     if (!room) {
       const fr = wf, c0 = Math.floor(cam.x / 256), c1 = Math.floor((cam.x + VW) / 256), r0 = Math.floor(cam.y / 256), r1 = Math.floor((cam.y + VH) / 256);
-      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } const ch = A.chunk(cx, cy, fr); if (ch.width > 256) { g.imageSmoothingEnabled = true; g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); g.imageSmoothingEnabled = false; } else g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y); }
+      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } const ch = A.chunk(cx, cy, fr); if (ch.width > 256) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); g.imageSmoothingEnabled = false; } else g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y); }
       for (const s of grounds) if (ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) { g.imageSmoothingEnabled = true; g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h); g.imageSmoothingEnabled = false; }
       if (window.E2Euro) { E2Euro.drawAirfield(g, cam, VW, VH); E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
       if (mowDoneAt && performance.now() - mowDoneAt > 180000) { mowed.clear(); mowDoneAt = 0; mowRound++; mowShared.clear(); mowSharedRound = mowRound; } if (mowed.size || mowShared.size) { g.fillStyle = '#c9b96a'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 - cam.y, 10, 10); } g.fillStyle = 'rgba(90,70,30,.35)'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 + 7 - cam.y, 10, 1); } }
@@ -1622,7 +1622,7 @@
   let euroMapImg = null, euroMapReady = false;
   function drawMapRail() {
     const c = $('#mapRail'); if (!c) return;
-    const q = c.getContext('2d'), k = c.width / WW, r = M.rail;
+    const q = c.getContext('2d'), kx = c.width / WW, ky = c.height / WH, k = kx, r = M.rail; /* kx!=ky: one scale for both axes vertically compressed painting/rail vs pins */
     q.clearRect(0, 0, c.width, c.height);
     if (window.E2Euro && E2Euro.terrainGrid) {
       const tg = E2Euro.terrainGrid();
@@ -1640,16 +1640,55 @@
       if (euroMapReady && euroMapImg) {
         /* south strip first (under the painting's bottom edge blend) */
         const j0 = Math.round((3616 - tg.y0) / 16), rows = tg.h - j0;
-        if (rows > 0) q.drawImage(tileCanvas(j0, rows), tg.x0 * k, 3616 * k, tg.w * 16 * k, rows * 16 * k);
-        q.drawImage(euroMapImg, 6880 * k, 224 * k, 7536 * k, 3392 * k);
+        if (rows > 0) {
+          /* feathered south-extension fill: no scattered hard rectangles
+             in the ocean south of the painting */
+          const sw2 = Math.round(tg.w * 16 * kx), sh2 = Math.round(rows * 16 * ky);
+          const sc2 = document.createElement('canvas'); sc2.width = sw2; sc2.height = sh2;
+          const sg2 = sc2.getContext('2d'); sg2.imageSmoothingEnabled = true;
+          sg2.drawImage(tileCanvas(j0, rows), 0, 0, sw2, sh2);
+          const mc2 = document.createElement('canvas'); mc2.width = sw2; mc2.height = sh2;
+          const mg2 = mc2.getContext('2d');
+          const gr3 = mg2.createLinearGradient(0, 0, 0, sh2);
+          gr3.addColorStop(0, 'rgba(0,0,0,1)'); gr3.addColorStop(0.75, 'rgba(0,0,0,1)'); gr3.addColorStop(1, 'rgba(0,0,0,0)');
+          mg2.fillStyle = gr3; mg2.fillRect(0, 0, sw2, sh2);
+          const gr4 = mg2.createLinearGradient(0, 0, sw2, 0);
+          gr4.addColorStop(0, 'rgba(0,0,0,0)'); gr4.addColorStop(0.06, 'rgba(0,0,0,1)');
+          gr4.addColorStop(0.94, 'rgba(0,0,0,1)'); gr4.addColorStop(1, 'rgba(0,0,0,0)');
+          mg2.globalCompositeOperation = 'destination-in'; mg2.fillStyle = gr4; mg2.fillRect(0, 0, sw2, sh2);
+          sg2.globalCompositeOperation = 'destination-in'; sg2.drawImage(mc2, 0, 0);
+          q.drawImage(sc2, tg.x0 * kx, 3616 * ky);
+        }
+        /* feather the painting edges so it isn't a hard-edged rectangle
+           of different blue sitting on map.webp */
+        const pw = Math.round(7536 * kx), ph = Math.round(3392 * ky);
+        const pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
+        const pg = pc.getContext('2d');
+        pg.drawImage(euroMapImg, 0, 0, pw, ph);
+        /* one mask pass: sequential destination-in fades would intersect
+           and erase the painting */
+        const F = 46;
+        const mc = document.createElement('canvas'); mc.width = pw; mc.height = ph;
+        const mg = mc.getContext('2d');
+        const fade = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+          const gr2 = mg.createLinearGradient(x0, y0, x1, y1);
+          gr2.addColorStop(0, 'rgba(0,0,0,0)'); gr2.addColorStop(1, 'rgba(0,0,0,1)');
+          mg.fillStyle = gr2; mg.fillRect(rx, ry, rw, rh);
+        };
+        mg.fillStyle = '#000'; mg.fillRect(F, F, pw - 2 * F, ph - 2 * F);
+        fade(0, 0, F, 0, 0, 0, F, ph); fade(pw, 0, pw - F, 0, pw - F, 0, F, ph);
+        fade(0, 0, 0, F, 0, 0, pw, F); fade(0, ph, 0, ph - F, 0, ph - F, pw, F);
+        pg.globalCompositeOperation = 'destination-in';
+        pg.drawImage(mc, 0, 0);
+        q.drawImage(pc, 6880 * kx, 224 * ky);
         /* soft blend where painting meets the south strip */
-        const gr = q.createLinearGradient(0, 3580 * k, 0, 3660 * k);
+        const gr = q.createLinearGradient(0, 3560 * ky, 0, 3680 * ky);
         gr.addColorStop(0, 'rgba(63,155,224,0)'); gr.addColorStop(1, 'rgba(63,155,224,.35)');
-        q.fillStyle = gr; q.fillRect(6880 * k, 3580 * k, 7536 * k, 80 * k);
+        q.fillStyle = gr; q.fillRect(6880 * kx, 3560 * ky, 7536 * kx, 120 * ky);
       } else {
         /* painting not loaded yet (or missing): painterly tile colours,
            smoothed, until the image arrives and redraws this canvas */
-        q.drawImage(tileCanvas(0, tg.h), tg.x0 * k, tg.y0 * k, tg.w * 16 * k, tg.h * 16 * k);
+        q.drawImage(tileCanvas(0, tg.h), tg.x0 * kx, tg.y0 * ky, tg.w * 16 * kx, tg.h * 16 * ky);
         if (!euroMapImg) {
           euroMapImg = new Image();
           euroMapImg.onload = () => { euroMapReady = true; if (railDrawn) drawMapRail(); };
@@ -1658,7 +1697,16 @@
         }
       }
     }
-    const solid = new Path2D(), dash = new Path2D(); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], p = i >= TUN_A && i < TUN_B ? dash : solid; p.moveTo(a[0] * k, a[1] * k); p.lineTo(b[0] * k, b[1] * k); } q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(solid); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(solid); q.strokeStyle = '#2e2620'; q.lineWidth = 1.4; q.setLineDash([1.5, 4.5]); q.stroke(dash); q.setLineDash([]); for (const st of TR.stops) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(st.x * k, st.y * k, 2.6, 0, 7); q.fill(); q.stroke(); } if (window.E2Euro && E2Euro.LOOP_POINTS) { const ep = new Path2D(); E2Euro.LOOP_POINTS.forEach((p, i) => i ? ep.lineTo(p[0] * k, p[1] * k) : ep.moveTo(p[0] * k, p[1] * k)); ep.closePath(); q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(ep); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(ep); for (const p of E2Euro.LOOP_POINTS) if (p[2]) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(p[0] * k, p[1] * k, 2.6, 0, 7); q.fill(); q.stroke(); } }
+    const solid = new Path2D(), dash = new Path2D(); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], p = i >= TUN_A && i < TUN_B ? dash : solid; p.moveTo(a[0] * kx, a[1] * ky); p.lineTo(b[0] * kx, b[1] * ky); } q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(solid); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(solid); q.strokeStyle = '#2e2620'; q.lineWidth = 1.4; q.setLineDash([1.5, 4.5]); q.stroke(dash); q.setLineDash([]); for (const st of TR.stops) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(st.x * kx, st.y * ky, 2.6, 0, 7); q.fill(); q.stroke(); } if (window.E2Euro && E2Euro.LOOP_POINTS) { const ep = new Path2D(); const LP = E2Euro.LOOP_POINTS;
+      /* smooth curve through segment midpoints: straight chords cut across
+         buildings on the painting */
+      for (let i = 0; i < LP.length; i++) {
+        const a = LP[i], b = LP[(i + 1) % LP.length];
+        const mx = (a[0] + b[0]) / 2 * kx, my = (a[1] + b[1]) / 2 * ky;
+        if (!i) ep.moveTo(mx, my); else ep.quadraticCurveTo(a[0] * kx, a[1] * ky, mx, my);
+      }
+      { const a = LP[0], b = LP[LP.length - 1]; ep.quadraticCurveTo(a[0] * kx, a[1] * ky, (a[0] + b[0]) / 2 * kx, (a[1] + b[1]) / 2 * ky); }
+      ep.closePath(); q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(ep); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(ep); for (const p of E2Euro.LOOP_POINTS) if (p[2]) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(p[0] * kx, p[1] * ky, 2.6, 0, 7); q.fill(); q.stroke(); } }
   }
   function toggleMap() {
     const m = $('#map'); m.hidden = !m.hidden; if (m.hidden) return;
@@ -1715,17 +1763,17 @@
     };
     const applyZ = () => {
       zw.style.transform = 'translate(' + mtx + 'px,' + mty + 'px) scale(' + mz + ')';
-      zw.style.setProperty('--mzi', (1 / mz).toFixed(3));
+      zw.style.setProperty('--mzi', Math.min(1 / mz, 1.7).toFixed(3));
       const pn = $('#mapPins');
-      if (pn) pn.className = mz < 0.55 ? 'zv0' : mz < 1.7 ? 'zv1' : mz < 2.5 ? 'zv2' : 'zv3';
+      if (pn) pn.className = mz < 0.42 ? 'zv0' : mz < 1.15 ? 'zv1' : mz < 2.2 ? 'zv2' : 'zv3';
     };
     const clampZ = () => {
       // Breathe margin (Dave, Nov 30 2026): the map may pan 70px past each
       // edge so a coast never jams hard against the frame.
       const M = 70;
       const w = zb.clientWidth, h = zb.clientHeight, zwW = zw.offsetWidth * mz, zwH = zw.offsetHeight * mz;
-      mtx = Math.min(M, Math.max(w - zwW - M, mtx));
-      mty = Math.min(M, Math.max(h - zwH - M, mty));
+      mtx = zwW <= w ? (w - zwW) / 2 : Math.min(M, Math.max(w - zwW - M, mtx));
+      mty = zwH <= h ? (h - zwH) / 2 : Math.min(M, Math.max(h - zwH - M, mty));
     };
     const setZ = (nz, cx, cy) => {
       nz = Math.min(3, Math.max(mzMin(), nz));
