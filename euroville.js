@@ -632,7 +632,7 @@ window.E2Euro = (() => {
     bld('euro-lighthouse', 'euro-lighthouse.webp', lh, lhy, 211, 520, baseSol(211, 520, 0.50, 0.70));
 
     const [bh, bhy] = Z.beaches;
-    bld('euro-pier-beach', 'euro-pier.webp', bh - 40, bhy - 50, 520, 227, [[10, 34, 211, 64]]); /* moved north 90: doorstep lands on the beach path, not the sea */
+    bld('euro-pier-beach', 'euro-pier.webp', bh - 40, bhy - 100, 520, 227, [[10, 34, 211, 64]]); /* moved north 90: doorstep lands on the beach path, not the sea */
 
     /* viaducts are drawn under the rail track in drawRail() on near-horizontal LOOP segments */
 
@@ -654,12 +654,12 @@ window.E2Euro = (() => {
     prop('gondola', 13680, 1950, 0, 0, 2);
     prop('gondola', 14150, 2360, 0, 0, 0);
     /* beach kit sits on the sand strip south of the plaza (bases ~y3700) */
-    prop('umbrella', bh - 80, bhy - 6, 4, 3);
-    prop('towel', bh - 50, bhy + 2, 0, 0, 0);
-    prop('umbrella', bh + 20, bhy - 2, 4, 3, 1);
-    prop('towel', bh + 50, bhy + 4, 0, 0, 1);
-    prop('umbrella', bh + 100, bhy - 10, 4, 3);
-    prop('umbrella', bh - 140, bhy + 0, 4, 3, 1);
+    prop('umbrella', bh - 80, bhy - 56, 4, 3);
+    prop('towel', bh - 50, bhy - 48, 0, 0, 0);
+    prop('umbrella', bh + 20, bhy - 52, 4, 3, 1);
+    prop('towel', bh + 50, bhy - 46, 0, 0, 1);
+    prop('umbrella', bh + 100, bhy - 60, 4, 3);
+    prop('umbrella', bh - 140, bhy - 50, 4, 3, 1);
     prop('euroWaySign', GATE[0] - 20, GATE[1] - 32, 20, 8);
     prop('euroStationSign', Z.alps[0] + 28, Z.alps[1] + 6, 20, 8);
     prop('sign', Z.alps[0] + 22, Z.alps[1] + 28, 8, 4);
@@ -751,7 +751,7 @@ window.E2Euro = (() => {
     ];
     lamps.forEach(p => prop('lamp', p[0], p[1], 6, 4));
     /* palms and umbrellas along the golden beaches */
-    [[bh - 160, bhy + 52], [bh + 70, bhy + 54], [bh + 160, bhy - 2], [bh - 30, bhy + 58]].forEach((p, i) => {
+    [[bh - 160, bhy - 44], [bh + 70, bhy - 42], [bh + 160, bhy - 52], [bh - 30, bhy - 38]].forEach((p, i) => {
       prop('umbrella', p[0], p[1], 4, 3, i & 1); prop('towel', p[0] + 16, p[1] + 10, 0, 0, i & 1);
     });
     /* extra pines on the alpine slopes */
