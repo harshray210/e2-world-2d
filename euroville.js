@@ -184,7 +184,7 @@ window.E2Euro = (() => {
     const c = document.createElement('canvas'); c.width = p[3]; c.height = p[4];
     const cg = c.getContext('2d');
     cg.drawImage(im, 0, 0, p[3], p[4]);
-    const F = 56; cg.globalCompositeOperation = 'destination-out';
+    const F = 20; cg.globalCompositeOperation = 'destination-out';
     const fade = (x0, y0, x1, y1, rx, ry, rw, rh) => {
       const gr = cg.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -214,10 +214,11 @@ window.E2Euro = (() => {
     if (hit) { gCache.delete(key); gCache.set(key, hit); return hit; }
     startPaint();
     if (!masterIm || !masterIm.complete || !masterIm.naturalWidth) return null;
-    const c = document.createElement('canvas'); c.width = GCH; c.height = GCH;
+    const c = document.createElement('canvas'); c.width = GCH * 2; c.height = GCH * 2;
     const g = c.getContext('2d');
     const x0 = cx * GCH, y0 = cy * GCH;
-    g.translate(-x0, -y0);
+    g.scale(2, 2); g.translate(-x0, -y0);
+    try { g.filter = 'contrast(1.07) saturate(1.05)'; } catch (_) {}
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     if (MASTER.x < x0 + GCH && MASTER.x + MASTER.w > x0 && MASTER.y < y0 + GCH && MASTER.y + MASTER.h > y0)
       g.drawImage(masterIm, MASTER.x, MASTER.y, MASTER.w, MASTER.h);
@@ -245,10 +246,10 @@ window.E2Euro = (() => {
     if (cam.x + vw < MASTER.x || cam.x > MASTER.x + MASTER.w || cam.y + vh < MASTER.y || cam.y > MASTER.y + MASTER.h + 320) return;
     const cx0 = Math.floor(cam.x / GCH), cx1 = Math.floor((cam.x + vw) / GCH);
     const cy0 = Math.floor(cam.y / GCH), cy1 = Math.floor((cam.y + vh) / GCH);
-    g.imageSmoothingEnabled = true;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       const c = groundChunk(cx, cy);
-      if (c) g.drawImage(c, cx * GCH - cam.x, cy * GCH - cam.y);
+      if (c) g.drawImage(c, cx * GCH - cam.x, cy * GCH - cam.y, GCH, GCH);
     }
     g.imageSmoothingEnabled = false;
   }
@@ -488,12 +489,7 @@ window.E2Euro = (() => {
     euroSails.forEach(([name, x, y]) => V.push([name, 'sailboat', '#c9a26a', '#f4ead2', x, y]));
 
     /* modest filler props, lamps, benches, beach kit, gondolas, the way-sign */
-    prop('fountain', sx + 170, sy + 18, 40, 16);
     prop('lamp', sx - 90, sy + 20, 6, 4); prop('lamp', sx + 90, sy + 20, 6, 4);
-    prop('bench', sx - 90, sy + 26, 26, 6);
-    prop('lamp', lx - 80, ly + 8, 6, 4); prop('bench', lx + 90, ly + 8, 26, 6);
-    prop('fountain', av + 10, avy + 8, 40, 16);
-    prop('lamp', rx - 120, ry + 16, 6, 4); prop('bench', rx - 40, ry + 50, 26, 6);
     prop('gondola', 13800, 2130, 0, 0, 0);
     prop('gondola', 13900, 2100, 0, 0, 1);
     prop('gondola', 13680, 1950, 0, 0, 2);
@@ -505,30 +501,15 @@ window.E2Euro = (() => {
     prop('towel', bh + 50, bhy + 102, 0, 0, 1);
     prop('umbrella', bh + 100, bhy + 88, 4, 3);
     prop('umbrella', bh - 140, bhy + 98, 4, 3, 1);
-    prop('bench', bh - 200, bhy + 10, 26, 6);
-    prop('flowers', dx - 20, dy + 70, 14, 6);
-    prop('flowers', bx + 90, by - 24, 14, 6); prop('flowers', prv - 60, prvy + 20, 14, 6);
     prop('euroWaySign', GATE[0] - 20, GATE[1] - 32, 20, 8);
-    prop('pineTree', Z.pine_forest[0] - 40, Z.pine_forest[1], 16, 10);
-    prop('pineTree', Z.pine_forest[0] + 30, Z.pine_forest[1] + 20, 16, 10);
-    prop('pineTree', Z.pine_forest[0] + 80, Z.pine_forest[1] - 10, 16, 10);
-    prop('pineTree', Z.alps[0] - 200, Z.alps[1] + 80, 16, 10);
-    prop('pineTree', Z.alps[0] + 40, Z.alps[1] + 100, 16, 10);
-    prop('alpineChalet', Z.alps[0] - 18, Z.alps[1] - 8, 28, 10);
     prop('euroStationSign', Z.alps[0] + 28, Z.alps[1] + 6, 20, 8);
     prop('sign', Z.alps[0] + 22, Z.alps[1] + 28, 8, 4);
 
-    const extras = [
-      ['tree', 7964, 1524], ['tree', 8664, 2224], ['tree', 9464, 2324],
-      ['tree', 11064, 2260], ['tree', 12172, 1740],
-      ['bush', 7720, 2496], ['bush', 10164, 2920], ['bush', 12664, 2244]
-    ];
-    for (const [n, x, y] of extras) prop(n, x, y);
 
     /* ---- town streets: shops at S=3.0 so they sit beside the landmarks
        instead of towering over them (phone boxes S=3.2) ---- */
     const shop = (id, file, x, y, iw, ih, look, lines) => {
-      const sc = id.indexOf('phonebox') >= 0 ? 3.2 : 3.0;
+      const sc = id.indexOf('phonebox') >= 0 ? 3.9 : 3.7; /* smaller vs painted neighbours: less stacked look */
       const w = Math.round(iw / sc), h = Math.round(ih / sc);
       const sol = id.indexOf('phonebox') >= 0 ? facadeSol(w, h, 0.16, 0.04, 0.42, 0.30) : facadeSol(w, h, 0.30, 0.12, 0.46, 0.30);
       bld(id, file, x, y, iw, ih, sol, sc);
@@ -542,14 +523,12 @@ window.E2Euro = (() => {
     shop('euro-shop-boutique', 'euro-shop-boutique.webp', 8344, 2639, 456, 500, 'the boutique', ['Atelier in the window. The mannequins have better coats than you.']);
     shop('euro-shop-crepe', 'euro-shop-crepe.webp', 7950, 2880, 479, 387, 'the crêpe stand', ['Butter, sugar, maybe Nutella. The line is the point.']);
     prop('lamp', 7664, 2684, 6, 4); prop('lamp', 7964, 2694, 6, 4); prop('lamp', 8224, 2674, 6, 4);
-    prop('bench', 7704, 2702, 26, 6); prop('bench', 8004, 2714, 26, 6); prop('flowers', 7904, 2694, 14, 6);
 
     /* London, street east of Big Ben & Tower Bridge, phone box on the corner */
     shop('euro-prop-phonebox', 'euro-prop-phonebox.webp', 8740, 2030, 107, 220, 'the red phone box', ['It still works. Maybe. The paint definitely works.']);
     shop('euro-prop-phonebox-2', 'euro-prop-phonebox.webp', 8840, 2030, 107, 220, null, null);
     shop('euro-shop-pub', 'euro-shop-pub.webp', 8990, 2032, 508, 499, 'The Crown', ['A proper pub. The sign swings, the windows glow.']);
     shop('euro-shop-teashop', 'euro-shop-teashop.webp', 9280, 2030, 600, 460, 'the tea shop', ['Steep & Co. Teapots in the window, scones in the air.']);
-    prop('lamp', 8680, 2038, 6, 4); prop('lamp', 9130, 2038, 6, 4); prop('bench', 9110, 2054, 26, 6);
 
     /* ---- Harbour Town (Dave, Nov 30 2026): the ferry landing rebuilt from his
        Mediterranean harbour picture: dock, fountain plaza, clock tower, church
@@ -564,52 +543,42 @@ window.E2Euro = (() => {
     shop('euro-shop-flowers', 'euro-shop-flowers.webp', 8240, 1340, 481, 500, 'the flower shop', ['Tulips by the bucketload, fresh from the fields.']);
     shop('euro-shop-cheese', 'euro-shop-cheese.webp', 8510, 1340, 363, 500, 'the cheese shop', ['Kaas. Wheels in the window, a smell you can follow.']);
     shop('euro-shop-bikes', 'euro-shop-bikes.webp', 8790, 1340, 596, 500, 'the bike shop', ['Fiets. A workshop that smells like oil and spring.']);
-    prop('lamp', 8380, 1352, 6, 4); prop('bench', 8650, 1356, 26, 6); prop('flowers', 8360, 1344, 14, 6);
 
     /* Rome, a slightly curved street south of the Colosseum */
     shop('euro-shop-pizzeria', 'euro-shop-pizzeria.webp', 10004, 3104, 522, 499, 'Pizzeria Roma', ['The oven is older than the waiter, and twice as proud.']);
     shop('euro-shop-gelateria', 'euro-shop-gelateria.webp', 10284, 3134, 573, 500, 'the gelateria', ['A row of colours. The pistachio is not messing around.']);
     shop('euro-shop-trattoria', 'euro-shop-trattoria.webp', 10564, 3094, 552, 500, 'Trattoria Nonna', ['Vines on the wall, sauce in the air, a table if you ask nicely.']);
-    prop('lamp', 10064, 3316, 6, 4); prop('lamp', 10424, 3142, 6, 4); prop('bench', 10220, 3320, 26, 6); prop('fountain', 10384, 3152, 40, 16);
 
     /* Tuscany, enoteca below the villa */
     shop('euro-shop-winery', 'euro-shop-winery.webp', 11604, 2664, 551, 499, 'the enoteca', ['Barrels, a chalk menu, and a very patient cat.']);
-    prop('lamp', 11744, 2674, 6, 4); prop('bench', 11724, 2688, 26, 6);
 
     /* Venice, a little street north of the campo, facing the canals */
     shop('euro-shop-masks', 'euro-shop-masks.webp', 12604, 2004, 422, 500, 'the mask shop', ['Maschere. A gold one stares back at you.']);
     shop('euro-shop-glass', 'euro-shop-glass.webp', 12904, 2024, 572, 500, 'the glass shop', ['Vetro. Vases like trapped water and light.']);
-    prop('lamp', 12744, 2032, 6, 4); prop('bench', 12764, 2044, 26, 6);
 
     /* Berlin, bakery, a currywurst stand, and a beer garden */
     shop('euro-shop-bakery-de', 'euro-shop-bakery-de.webp', 11744, 1726, 524, 500, 'the bakery', ['Bäckerei. Pretzels in the window, rye in the oven.']);
     shop('euro-shop-currywurst', 'euro-shop-currywurst.webp', 12010, 1726, 480, 370, 'the currywurst stand', ['A yellow kiosk, a paper tray, no need for a speech.']);
     shop('euro-shop-beergarden', 'euro-shop-beergarden.webp', 12550, 1724, 600, 398, 'the beer garden', ['Biergarten benches, a shade of trees, a very large mug.']);
-    prop('lamp', 11884, 1740, 6, 4); prop('lamp', 12144, 1740, 6, 4); prop('bench', 11880, 1752, 26, 6);
 
     /* Barcelona, tapas and the fruit market east of the Sagrada */
     shop('euro-shop-tapas', 'euro-shop-tapas.webp', 8484, 3209, 543, 500, 'the tapas bar', ['Ham in the window, tiles on the wall, a stool if you are lucky.']);
     shop('euro-shop-mercado', 'euro-shop-mercado.webp', 8160, 3220, 600, 440, 'La Boqueria', ['Fruit, olives, and a canopy of bright awnings.']);
-    prop('lamp', 8624, 3214, 6, 4); prop('bench', 8644, 3228, 26, 6);
 
     /* Alpine Village, chocolate, ski hire, fondue chalet */
     shop('euro-shop-chocolate', 'euro-shop-chocolate.webp', 9120, 1210, 600, 472, 'the chocolate shop', ['Chocolat. Snow on the roof, cocoa in the doorway.']);
     shop('euro-shop-ski', 'euro-shop-ski.webp', 9400, 1210, 600, 452, 'the ski shop', ['Ski Hire. The window is mostly skis, honestly.']);
     shop('euro-shop-fondue', 'euro-shop-fondue.webp', 9680, 1210, 600, 399, 'the fondue chalet', ['String lights, melted cheese, and a very happy cowbell.']);
-    prop('lamp', 9260, 1224, 6, 4); prop('lamp', 9540, 1224, 6, 4); prop('bench', 9280, 1236, 26, 6);
 
     /* Greek cape, taverna and souvenirs on the shore below the temple */
     shop('euro-shop-souvenir', 'euro-shop-souvenir.webp', 12960, 1320, 494, 500, 'the souvenir shop', ['Plates, postcards, and a little blue-eye charm for luck.']);
     shop('euro-shop-taverna', 'euro-shop-taverna.webp', 13300, 1320, 600, 470, 'the taverna', ['White walls, a blue door, and the smell of the sea in the grill.']);
-    prop('lamp', 12904, 1464, 6, 4); prop('bench', 12898, 1480, 26, 6);
 
     /* Provence, a lavender shop by the villa */
     shop('euro-shop-lavender', 'euro-shop-lavender.webp', 8644, 2784, 600, 463, 'the lavender shop', ['Lavande soap, bundles, and a field that goes on forever.']);
-    prop('flowers', 8784, 2794, 14, 6); prop('bench', 8840, 2976, 26, 6);
 
     /* Lake Geneva, a lakeside café on the south shore */
     shop('euro-shop-lakeside', 'euro-shop-lakeside.webp', 10800, 2430, 526, 500, 'Café Lac', ['A pavilion by the water. The swans are regulars.']);
-    prop('lamp', 9524, 2152, 6, 4); prop('bench', 9544, 2164, 26, 6);
 
     /* lamps, fences, palms, more beach kit and street furniture */
     const lamps = [
@@ -622,11 +591,7 @@ window.E2Euro = (() => {
       [av - 60, avy + 16], [prv + 40, prvy + 16]
     ];
     lamps.forEach(p => prop('lamp', p[0], p[1], 6, 4));
-    [[px - 170, py + 84], [lx - 20, ly + 40], [rx + 40, ry + 50], [bl + 20, bly + 40]].forEach(p => prop('bench', p[0], p[1], 26, 6));
-    [[lx - 160, ly + 40], [cw + 80, cwy + 20], [ce + 80, cey + 20], [prv - 40, prvy + 40]].forEach(p => { prop('fence', p[0], p[1], 30, 6); prop('fence', p[0] + 30, p[1], 30, 6); });
     /* palms and umbrellas along the golden beaches */
-    [[bh - 120, bhy + 74], [bh - 40, bhy + 82], [bh + 40, bhy + 70], [bh + 120, bhy + 80],
-     [bh + 200, bhy + 72], [bh - 200, bhy + 78], [lh - 110, lhy + 72], [lh + 54, lhy + 84]].forEach(p => prop('palm', p[0], p[1]));
     [[bh - 160, bhy + 104], [bh + 70, bhy + 106], [bh + 160, bhy + 96], [bh - 30, bhy + 112]].forEach((p, i) => {
       prop('umbrella', p[0], p[1], 4, 3, i & 1); prop('towel', p[0] + 16, p[1] + 10, 0, 0, i & 1);
     });
@@ -634,12 +599,7 @@ window.E2Euro = (() => {
     for (const p of [[Z.alps[0] - 140, Z.alps[1] + 140], [Z.alps[0] + 80, Z.alps[1] + 160],
                      [Z.alps[0] - 40, Z.alps[1] + 200], [Z.pine_forest[0] - 190, Z.pine_forest[1] + 40],
                      [Z.pine_forest[0] + 120, Z.pine_forest[1] + 30], [bf - 80, bfy + 80], [bf + 100, bfy + 60]]) {
-      prop('pineTree', p[0], p[1], 16, 10);
     }
-    prop('fountain', rx + 40, ry + 30, 40, 16);
-    prop('fountain', bl + 20, bly + 16, 40, 16);
-    prop('flowers', lx - 40, ly + 24, 14, 6); prop('flowers', vx + 20, vy + 20, 14, 6);
-    prop('flowers', gk - 40, gky + 20, 14, 6); prop('flowers', av + 40, avy + 20, 14, 6);
 
     /* Residential houses are in the restored painting itself (Dec 21):
        the 67 flat sprite houses added for the tile-terrain look doubled
@@ -1266,19 +1226,8 @@ window.E2Euro = (() => {
         }
         return true;
       };
-      for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
-        const c = g.tiles[j * TW + i];
-        const x = X0 + i * T + 8, y = Y0 + j * T + 8;
-        const cell = Math.floor(x / 52) + ',' + Math.floor(y / 52);
-        if (c === 5 && hash2(i, j) < 0.11 && !planted.has(cell) && clearOf(x, y)) {
-          planted.add(cell);
-          if (hash2(i, j + 500) < 0.55) prop('pineTree', x - 18, y - 54, 14, 10);
-          else prop('tree', x - 13, y - 36, 12, 8);
-        } else if (c === 3 && y > 3150 && hash2(i + 900, j) < 0.03 && !planted.has(cell) && clearOf(x, y)) {
-          planted.add(cell);
-          prop('palm', x - 14, y - 46, 10, 8);
-        }
-      }
+      /* Painting already has trees/flowers: no planted pixel trees/palms
+         on it (they read as floating pixel art over the painting). */
       /* unnecessary body blocks: shift solid street furniture whose base
          sits on the railway line sideways off the track (signs exempt) */
       {
@@ -1613,11 +1562,11 @@ window.E2Euro = (() => {
     for (const k of LOOP) {
       const [nx2, ny2] = NODE[k];
       if (nx2 < x0 - 90 || nx2 > x1 + 90 || ny2 < y0 - 70 || ny2 > y1 + 70) continue;
-      g.fillStyle = 'rgba(216,196,160,.55)';
+      g.fillStyle = 'rgba(216,196,160,.28)';
       g.beginPath(); g.roundRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 20, 7); g.fill();
-      g.strokeStyle = 'rgba(150,128,96,.9)'; g.lineWidth = 2;
+      g.strokeStyle = 'rgba(150,128,96,.45)'; g.lineWidth = 1.2;
       g.beginPath(); g.roundRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 20, 7); g.stroke();
-      g.fillStyle = '#c8384a'; g.fillRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 3);
+      g.fillStyle = 'rgba(180,90,80,.5)'; g.fillRect(nx2 - 62 - x0, ny2 + 14 - y0, 124, 2);
     }
     const seg = (a, b, off) => {
       const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
@@ -1631,28 +1580,28 @@ window.E2Euro = (() => {
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length];
       if (Math.max(a[0], b[0]) < x0 - 20 || Math.min(a[0], b[0]) > x1 + 20 || Math.max(a[1], b[1]) < y0 - 20 || Math.min(a[1], b[1]) > y1 + 20) continue;
-      g.strokeStyle = 'rgba(146,128,104,.92)'; g.lineWidth = 15; seg(a, b, 0);
-      g.strokeStyle = 'rgba(170,152,124,.85)'; g.lineWidth = 11; seg(a, b, 0);
+      g.strokeStyle = 'rgba(150,134,112,.55)'; g.lineWidth = 10; seg(a, b, 0);
+      g.strokeStyle = 'rgba(172,156,128,.45)'; g.lineWidth = 7; seg(a, b, 0);
     }
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length];
       if (Math.max(a[0], b[0]) < x0 - 20 || Math.min(a[0], b[0]) > x1 + 20 || Math.max(a[1], b[1]) < y0 - 20 || Math.min(a[1], b[1]) > y1 + 20) continue;
       const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
       const nx = -dy / L, ny = dx / L, ang = Math.atan2(dy, dx);
-      const st = Math.max(1, Math.floor(L / 11));
+      const st = Math.max(1, Math.floor(L / 13));
       for (let k = 0; k <= st; k++) {
         const t = k / st, wx = a[0] + dx * t, wy = a[1] + dy * t;
         const x = wx - x0, y = wy - y0;
         if (x < -14 || x > vw + 14 || y < -14 || y > vh + 14) continue;
         const wet = terrainAt(wx, wy) <= 2;
         g.save(); g.translate(x, y); g.rotate(ang);
-        g.fillStyle = wet ? '#7a5a38' : '#6a4a2e';
-        g.fillRect(-2.2, wet ? -9 : -7.5, 4.4, wet ? 18 : 15);
-        g.fillStyle = 'rgba(255,235,200,.28)'; g.fillRect(-2.2, wet ? -9 : -7.5, 4.4, 1.6);
+        g.fillStyle = wet ? 'rgba(122,90,56,.75)' : 'rgba(106,74,46,.62)';
+        g.fillRect(-1.6, wet ? -7 : -5.8, 3.2, wet ? 14 : 11.6);
+        g.fillStyle = 'rgba(255,235,200,.18)'; g.fillRect(-1.6, wet ? -7 : -5.8, 3.2, 1.2);
         g.restore();
       }
-      g.strokeStyle = '#3f434e'; g.lineWidth = 2.1; seg(a, b, 4.2); seg(a, b, -4.2);
-      g.strokeStyle = '#c8ccd4'; g.lineWidth = 0.9; seg(a, b, 3.6); seg(a, b, -4.8);
+      g.strokeStyle = 'rgba(74,72,70,.85)'; g.lineWidth = 1.4; seg(a, b, 3.4); seg(a, b, -3.4);
+      g.strokeStyle = 'rgba(210,208,200,.7)'; g.lineWidth = 0.7; seg(a, b, 2.9); seg(a, b, -3.9);
     }
     g.restore();
   }

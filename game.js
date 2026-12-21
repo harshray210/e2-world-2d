@@ -1418,7 +1418,7 @@
     // Supersample the world buffer on big screens (Dave, Nov 23 2026: the room
     // paintings looked low res, crushed to unit size then blown back up). Sprites
     // stay nearest-neighbor crisp; the paintings get real resolution to sample.
-    const SS = Math.min(3, Math.max(!room && cam.x > 6000 ? 2 : 1, Math.round(ZE / 3))); /* Euroville painterly chunks: supersample 2x or they read blurry/pixelated zoomed */
+    const SS = Math.min(3, Math.max(!room && cam.x > 6000 ? 3 : 1, Math.round(ZE / 3))); /* Euroville painterly chunks: supersample 2x or they read blurry/pixelated zoomed */
     const fvx = Math.ceil(cv.width / ZE) * SS, fvy = Math.ceil(cv.height / ZE) * SS;
     if (wcv.width !== fvx || wcv.height !== fvy) { wcv.width = fvx; wcv.height = fvy; }
     g = wg; g.setTransform(SS, 0, 0, SS, 0, 0); g.imageSmoothingEnabled = false;
