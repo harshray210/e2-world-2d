@@ -1419,13 +1419,13 @@
     // Supersample the world buffer on big screens (Dave, Nov 23 2026: the room
     // paintings looked low res, crushed to unit size then blown back up). Sprites
     // stay nearest-neighbor crisp; the paintings get real resolution to sample.
-    const SS = Math.min(3, Math.max(!room && cam.x > 6000 ? 3 : 1, Math.round(ZE / 3))); /* Euroville painterly chunks: supersample 2x or they read blurry/pixelated zoomed */
+    const SS = Math.min(3, Math.max(!room && cam.x > 6000 ? 2 : 1, Math.round(ZE / 3))); /* Euroville: SS2 (was 3) — painting chunks are 2x native, SS3 buffer was 2304x1296 and laggy (Jishal) */
     const fvx = Math.ceil(cv.width / ZE) * SS, fvy = Math.ceil(cv.height / ZE) * SS;
     if (wcv.width !== fvx || wcv.height !== fvy) { wcv.width = fvx; wcv.height = fvy; }
     g = wg; g.setTransform(SS, 0, 0, SS, 0, 0); g.imageSmoothingEnabled = false;
     if (!room) {
       const fr = wf, c0 = Math.floor(cam.x / 256), c1 = Math.floor((cam.x + VW) / 256), r0 = Math.floor(cam.y / 256), r1 = Math.floor((cam.y + VH) / 256);
-      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } const ch = A.chunk(cx, cy, fr); if (ch.width > 256) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); g.imageSmoothingEnabled = false; } else g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y); }
+      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } const ch = A.chunk(cx, cy, fr); if (ch.width > 256) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium'; g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); g.imageSmoothingEnabled = false; } else g.drawImage(ch, cx * 256 - cam.x, cy * 256 - cam.y); }
       for (const s of grounds) if (ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) { g.imageSmoothingEnabled = true; g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h); g.imageSmoothingEnabled = false; }
       if (window.E2Euro) { E2Euro.drawGround(g, cam, VW, VH); E2Euro.drawAirfield(g, cam, VW, VH); E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
       if (mowDoneAt && performance.now() - mowDoneAt > 180000) { mowed.clear(); mowDoneAt = 0; mowRound++; mowShared.clear(); mowSharedRound = mowRound; } if (mowed.size || mowShared.size) { g.fillStyle = '#c9b96a'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 - cam.y, 10, 10); } g.fillStyle = 'rgba(90,70,30,.35)'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 + 7 - cam.y, 10, 1); } }

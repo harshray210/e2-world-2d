@@ -148,7 +148,7 @@ window.E2Euro = (() => {
   ];
   let masterIm = null;
   const paintIm = {}, paintCv = {};
-  const GCH = 512, GCH_CAP = 36, gCache = new Map();
+  const GCH = 512, GCH_CAP = 72, gCache = new Map();
   let paintStarted = false;
   function startPaint() {
     if (paintStarted) return; paintStarted = true;
@@ -280,18 +280,20 @@ window.E2Euro = (() => {
       if (covered < GCH * GCH * 0.985 && x0 + GCH > MASTER.x && x0 < MASTER.x + MASTER.w && y0 + GCH > MASTER.y && y0 < MASTER.y + MASTER.h) {
         try {
           const W2 = GCH * 2, im = g.getImageData(0, 0, W2, W2), d = im.data, src = new Uint8ClampedArray(d);
-          const gapAt = (wx, wy) => { /* 1 in master gap, 0 under a band, feathered */
-            let m = 1;
-            for (const r of rects) {
+          /* mask precomputed at world-px res (was hypot() per pixel) */
+          const mask = new Float32Array(GCH * GCH).fill(1);
+          for (const r of rects) {
+            const mx0 = Math.max(0, Math.floor(r[0] - 28) - x0), mx1 = Math.min(GCH - 1, Math.ceil(r[2] + 28) - x0);
+            const my0 = Math.max(0, Math.floor(r[1] - 28) - y0), my1 = Math.min(GCH - 1, Math.ceil(r[3] + 28) - y0);
+            for (let my = my0; my <= my1; my++) for (let mx = mx0; mx <= mx1; mx++) {
+              const wx = x0 + mx, wy = y0 + my;
               const dx = Math.max(r[0] - wx, 0, wx - r[2]), dy = Math.max(r[1] - wy, 0, wy - r[3]);
-              const dist = Math.hypot(dx, dy);
-              if (dist < 28) m = Math.min(m, dist / 28);
-              if (!m) break;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < 28) { const v = dist / 28, i2 = my * GCH + mx; if (v < mask[i2]) mask[i2] = v; }
             }
-            return m;
-          };
+          }
           for (let y = 2; y < W2 - 2; y++) for (let x = 2; x < W2 - 2; x++) {
-            const wx = x0 + x / 2, wy = y0 + y / 2, m = gapAt(wx, wy);
+            const wx = x0 + x / 2, wy = y0 + y / 2, m = mask[(y >> 1) * GCH + (x >> 1)];
             if (!m) continue;
             const i = (y * W2 + x) * 4;
             if (!src[i + 3]) continue;
@@ -326,12 +328,21 @@ window.E2Euro = (() => {
     if (cam.x + vw < MASTER.x || cam.x > MASTER.x + MASTER.w || cam.y + vh < MASTER.y || cam.y > MASTER.y + MASTER.h + 320) return;
     const cx0 = Math.floor(cam.x / GCH), cx1 = Math.floor((cam.x + vw) / GCH);
     const cy0 = Math.floor(cam.y / GCH), cy1 = Math.floor((cam.y + vh) / GCH);
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       const c = groundChunk(cx, cy);
       if (c) g.drawImage(c, cx * GCH - cam.x, cy * GCH - cam.y, GCH, GCH);
     }
     g.imageSmoothingEnabled = false;
+    /* prefetch ring of chunks in idle time so walking never builds
+       a 1024px chunk (unsharp) mid-frame */
+    if (!drawGround._q) { drawGround._q = [];
+      const tick = () => { const q = drawGround._q; let n = 0;
+        while (q.length && n < 1) { const [qx, qy] = q.shift(); if (!gCache.has(qx + ',' + qy)) { groundChunk(qx, qy); n++; } }
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(tick, { timeout: 400 }); else setTimeout(tick, 120); };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(tick, { timeout: 400 }); else setTimeout(tick, 120); }
+    for (let cy = cy0 - 1; cy <= cy1 + 1; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++)
+      if (!gCache.has(cx + ',' + cy) && drawGround._q.length < 24 && !drawGround._q.some(q => q[0] === cx && q[1] === cy)) drawGround._q.push([cx, cy]);
   }
 
   function drawAirfield(g, cam, vw, vh) {
@@ -1677,7 +1688,7 @@ window.E2Euro = (() => {
        steel rails, following a smoothed curve through the loop points
        (straight chords read as a cartoon ladder over the painting).
        South segments already follow the painted rail curve. */
-    const curve = [];
+    const curve = drawRail._curve || (drawRail._curve = (() => { const curve = [];
     for (let i = 0; i < pts.length; i++) {
       const p0 = pts[(i - 1 + pts.length) % pts.length], p1 = pts[i];
       const p2 = pts[(i + 1) % pts.length], p3 = pts[(i + 2) % pts.length];
@@ -1693,13 +1704,19 @@ window.E2Euro = (() => {
           p1[1] + tn * (p2[1] - p0[1]) * t + (3 * (p2[1] - p1[1]) - tn * (2 * (p2[1] - p0[1]) + (p3[1] - p1[1]))) * t2 + (-2 * (p2[1] - p1[1]) + tn * ((p2[1] - p0[1]) + (p3[1] - p1[1]))) * t3]);
       }
     }
+    return curve; })());
     const strokeCurve = (off, style, width) => {
+      /* visible runs only: stroking the whole ~14-stop loop 6x/frame
+         was a major cost even when one segment was on screen */
       g.strokeStyle = style; g.lineWidth = width; g.beginPath();
-      for (let i = 0; i <= curve.length; i++) {
-        const a = curve[i % curve.length], b = curve[(i + 1) % curve.length];
+      let pen = false;
+      for (let i = 0; i < curve.length; i++) {
+        const a = curve[i], b = curve[(i + 1) % curve.length];
+        const vis = a[0] > x0 - 40 && a[0] < x1 + 40 && a[1] > y0 - 40 && a[1] < y1 + 40;
+        if (!vis) { pen = false; continue; }
         const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
         const px = a[0] - dy / L * off - x0, py = a[1] + dx / L * off - y0;
-        if (!i) g.moveTo(px, py); else g.lineTo(px, py);
+        if (!pen) { g.moveTo(px, py); pen = true; } else g.lineTo(px, py);
       }
       g.stroke();
     };

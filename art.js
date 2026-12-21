@@ -467,7 +467,7 @@ window.E2Art = (() => {
   }
   function drawEuroChunk(cx, cy, fr) {
     initEuroTex();
-    const S = 4, [c, g] = mk(CH * T * S, CH * T * S);
+    const S = 2, [c, g] = mk(CH * T * S, CH * T * S); /* was 4: 1024px procedural chunks under opaque painting, build+draw cost */
     g.imageSmoothingEnabled = true;
     g.scale(S, S);
     g.translate(-cx * CH * T, -cy * CH * T);
