@@ -263,7 +263,7 @@ window.E2Art = (() => {
     euroCanv[FOREST] = makePainterlyTile('#4c8f32', ['rgba(60,124,38,.48)', 'rgba(92,158,52,.36)', 'rgba(38,94,26,.40)'], ['rgba(148,202,84,.35)']);
     euroCanv[ROCK] = makePainterlyTile('#8a8784', ['rgba(116,112,108,.45)', 'rgba(156,152,146,.42)', 'rgba(92,88,84,.40)'], ['rgba(200,196,188,.35)']);
     euroReady = true;
-    const clearEuroChunks = () => { for (const k of [...chunks.keys()]) { const cx = ((k / 2 | 0) % 8192) - 512; if (cx * CH >= 390) chunks.delete(k); } };
+    const clearEuroChunks = () => { for (const k of [...chunks.keys()]) { const cx = Math.floor((k / 2 | 0) / 8192) - 512; if (cx * CH >= 390) chunks.delete(k); } };
     const bIm = new Image();
     bIm.onload = () => {
       euroCanv[PATH] = makeMirrorTile(bIm, 140, 208, 96, 48);

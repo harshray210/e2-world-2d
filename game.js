@@ -205,7 +205,7 @@
 
   function setup(map) {
     const dec = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
-    M = { w: map.w, h: map.h, tiles: dec(map.tiles), band: dec(map.band), rail: map.rail, tun: [302, 384], decals: W.DECALS.concat(W.WALLS.map(([x, y, w, h]) => ({ t: 'wall', x, y, w, h }))) };
+    M = { w: map.w, h: map.h, tiles: dec(map.tiles), band: dec(map.band), rail: map.rail, tun: [302, 384], decals: W.DECALS };
     { /* keep the island drivable: a gravel cutting follows the railway through the mountains, and stray boulders become grass */
       const tl = M.tiles, w = M.w, h = M.h;
       for (const [x, y] of M.rail) { const tx = x >> 4, ty = y >> 4; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = tx + dx, Y = ty + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && tl[Y * w + X] >= K.ROCK) tl[Y * w + X] = K.PATH; } }
@@ -213,12 +213,36 @@
       for (let i = 0; i < w * h; i++) if (tl[i] >= K.ROCK && !seen[i]) { const q = [i]; seen[i] = 1; for (let n = 0; n < q.length; n++) { const c = q[n], cx = c % w; for (const d of [-1, 1, -w, w]) { const o = c + d; if (o < 0 || o >= w * h || (d === -1 && cx === 0) || (d === 1 && cx === w - 1)) continue; if (tl[o] >= K.ROCK && !seen[o]) { seen[o] = 1; q.push(o); } } } if (q.length < 260 && !q.some(c => (c % w) >= 312 || ((c / w) | 0) >= 160)) for (const c of q) tl[c] = K.GRASS; }
     }
     for (const s of W.SCENES) { // painted scenes: the ground under them is made walkable, and their trees are cleared like any decal
+      if (s.id === 'euromaster') continue; // Euroville uses procedural E2 terrain tiles (map.json), not a painted ground scene
       const k = s.w / s.ref[0]; if (!s.nodecal) M.decals.push({ t: 'scene', x: s.x, y: s.y, w: s.w, h: s.h });
       for (let ty = s.y >> 4; ty <= (s.y + s.h) >> 4; ty++) for (let tx = s.x >> 4; tx <= (s.x + s.w) >> 4; tx++) { const i = ty * M.w + tx; if (M.tiles[i] <= K.LAKE || M.tiles[i] >= K.ROCK) M.tiles[i] = K.GRASS; }
       for (const [x, y, w, h] of s.solids) addRect(Math.round(s.x + x * k), Math.round(s.y + y * k), Math.round(w * k), Math.round(h * k));
       if (s.door) doors.push({ x: Math.round(s.x + s.door[0] * k), y: Math.round(s.y + s.door[1] * k), b: { enter: s.door[2], label: s.door[3] } });
       for (const d of s.doors || []) doors.push({ x: Math.round(s.x + d[0] * k), y: Math.round(s.y + d[1] * k), b: { enter: d[2], label: d[3] } }); // scenes with several painted buildings (Resort Island, Nov 30 2026)
       s.im = img(s.img); grounds.push(s); for (const q of s.spots || []) spots.push(mkSpot(q, s.x, s.y, k, s, null));
+    }
+    { /* Euroville uses the master painting's 2-bit coast mask so the shoreline,
+         inland lakes and land all agree with the artwork. Only this scene's
+         rectangle is touched; E2 Island keeps its original terrain data. */
+      const ES = W.SCENES.find(s => s.id === 'euromaster');
+      if (ES && ES.mask2) {
+        const mb = dec(ES.mask2), tx0 = ES.x >> 4, ty0 = ES.y >> 4;
+        const tw = Math.ceil(ES.w / 16), th = Math.ceil(ES.h / 16);
+        for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+          const n = ty * tw + tx, cls = (mb[n >> 2] >> (6 - ((n & 3) * 2))) & 3;
+          const x = tx0 + tx, y = ty0 + ty;
+          if (x >= M.w || y >= M.h) continue;
+          const i = y * M.w + x;
+          if (cls === 1) M.tiles[i] = K.OCEAN;
+          else if (cls === 2) M.tiles[i] = K.SHALLOW;
+          else if (cls === 3) M.tiles[i] = K.SAND;
+          /* Class 0 is painted land. A lake tile from the base map can sit
+             underneath a later land panel; leaving K.LAKE untouched makes
+             the avatar swim on visible roads and gardens. This applies only
+             inside Euroville's master-mask rectangle. */
+          else if (M.tiles[i] <= K.LAKE) M.tiles[i] = K.GRASS;
+        }
+      }
     }
     { /* Resort Island (Dave, Nov 23 2026): the SCENES pass made the whole painting rect walkable; shape it back to the
          painting's own alpha (the scene mask, one bit per tile, row-major from the rect's first tile): open water where
@@ -241,7 +265,7 @@
       for (let ty = 62; ty <= 80; ty++) for (let tx = 88; tx <= 91; tx++) { const i = ty * M.w + tx; if (M.tiles[i] <= K.LAKE) M.tiles[i] = K.SAND; } }
     { /* Monster Truck track lot south of the Studio (Dave, Nov 30 2026): grass under the painted oval so its fringe blends into the field */
       for (let ty = (1980 / 16) | 0; ty <= (2490 / 16) | 0; ty++) for (let tx = (2215 / 16) | 0; tx <= (3245 / 16) | 0; tx++) { const i = ty * M.w + tx; if (M.tiles[i] === K.SAND || M.tiles[i] === K.SHALLOW) M.tiles[i] = K.GRASS; } }
-    WW = M.w * T; WH = M.h * T; A.setMap(M);
+    WW = M.w * T; WH = M.h * T; A.setMap(M); if (window.E2Euro && E2Euro.setMap) E2Euro.setMap(M);
     for (const b of W.BUILDINGS) {
       if (b.solids) for (const [sx, sy, sw, sh] of b.solids) addRect(b.x + sx, b.y + sy, sw, sh); else addRect(b.x, b.y + 6, b.w, b.h - 6); // a building can carry its own solids so transparent parts of its art stay walkable (E2 Radio's antenna, Dave, Nov 20 2026)
       const spr = b.stage ? A.stage(b.w, b.h) : A.building(b);
@@ -271,7 +295,7 @@
       if (name === 'gazebo') { addRect(x + 4, y + 40, 4, 6); addRect(x + 42, y + 40, 4, 6); }
       statics.push({ y: flat ? y : y + spr.height - 2, y1: y + spr.height, draw: () => { const s2 = anim ? anim[wf] : spr; if (s2) g.drawImage(s2, x - 1 - cam.x, y - 1 - cam.y); }, x0: x, x1: x + spr.width, y0: y }); // y1 = true bottom edge for the view cull: a tall flat prop (the dirt track painting) sorts by its top but must stay visible while any part of it is on screen (Dave, Nov 30 2026)
     }
-    for (const t of map.trees) { const tx = t[0], ty = Math.min(M.h * T - 1, t[1]); if (rectHit(tx, ty) || rectHit(tx, ty - 10) || M.decals.some(d => tx > d.x - 10 && tx < d.x + d.w + 10 && ty > d.y - 6 && ty < d.y + d.h + 12) || railNear(tx, ty, 16) || (tx >= 272 && tx <= 424 && ty >= 988 && ty <= 1078) || (tx >= 272 && tx <= 330 && ty > 1078 && ty <= 1284)) continue; const e = [tx, ty, t[2] * 2 + ((tx * 7 + ty) & 1)], k = cellKey(tx >> 5, ty >> 5); let a = treeGrid.get(k); if (!a) treeGrid.set(k, a = []); a.push(e); }
+    for (const t of map.trees) { const tx = t[0], ty = Math.min(M.h * T - 1, t[1]); if ((window.E2Euro && E2Euro.paintedGround && E2Euro.paintedGround(tx, ty)) || rectHit(tx, ty) || rectHit(tx, ty - 10) || M.decals.some(d => tx > d.x - 10 && tx < d.x + d.w + 10 && ty > d.y - 6 && ty < d.y + d.h + 12) || railNear(tx, ty, 16) || (tx >= 272 && tx <= 424 && ty >= 988 && ty <= 1078) || (tx >= 272 && tx <= 330 && ty > 1078 && ty <= 1284)) continue; const e = [tx, ty, t[2] * 2 + ((tx * 7 + ty) & 1)], k = cellKey(tx >> 5, ty >> 5); let a = treeGrid.get(k); if (!a) treeGrid.set(k, a = []); a.push(e); }
     for (const [name, kind, body, accent, x, y, home] of W.VEHICLES) { let bCol = body, aCol = accent; if (kind === 'monster' && name === "Sam's Monster Truck") { try { const sc = JSON.parse(localStorage.getItem('e2w2d-monster-customs')); if (sc && sc.body) { bCol = sc.body; if (sc.accent) aCol = sc.accent; } } catch (e) {} } const boat = kind === 'boat' || kind === 'ferry' || kind === 'cigarette' || kind === 'sailboat' || kind === 'pirate' || kind === 'jetski', c = { id: cars.length, name, kind, boat, balloon: kind === 'balloon', fly: kind === 'plane', x, y, dir: 2, v: 0, body: bCol, accent: aCol, spr: kind === 'sailboat' ? A.sailboat() : kind === 'pirate' ? A.pirateShip() : kind === 'ferry' ? A.ferry(body) : kind === 'cigarette' ? A.cigarette(bCol, aCol) : kind === 'jetski' ? A.jetski(bCol, aCol) : kind === 'plane' ? A.plane(bCol, aCol) : kind === 'tractor' ? A.tractor(bCol, aCol) : boat ? A.boat(bCol) : kind === 'balloon' ? A.balloon() : A.car(kind, bCol, aCol), room: home ? W.ROOMS[home] : null }; if (!home) { const p = freeSpot(x, y - 5, 9, 7, boat ? 2 : 1, c); if (p) { c.x = p[0]; c.y = p[1] + 5; } } c.homeX = x; c.homeY = y; cars.push(c); }
     /* NPC drivers (V0.72): townsfolk with a drive route take their car out
        onto its street at load. The VEHICLES list itself is untouched: same
@@ -347,8 +371,8 @@
     const clearOf = (px, py) => folks.every(([fx, fy]) => Math.hypot(fx - px, fy - py) >= 24);
     for (const r of [24, 36, 50, 68, 88]) for (let a = 0; a < 16; a++) { const cand = freeSpot(Math.round(P.x + Math.cos(a * Math.PI / 8) * r), Math.round(P.y + Math.sin(a * Math.PI / 8) * r), 5, 3, 0, null, 60); if (cand && clearOf(cand[0], cand[1])) { P.x = cand[0]; P.y = cand[1]; return; } }
   }
-  function teleport(x, y) {
-    let best = null, bd = 170; for (const q of W.PLACES) { const d = Math.hypot(q[2] - x, q[3] - y); if (d < bd && q[4]) { bd = d; best = q; } } if (best) { x = best[2]; y = best[3]; }
+  function teleport(x, y, snapToPlace = true) {
+    if (snapToPlace) { let best = null, bd = 170; for (const q of W.PLACES) { const d = Math.hypot(q[2] - x, q[3] - y); if (d < bd && q[4]) { bd = d; best = q; } } if (best) { x = best[2]; y = best[3]; } }
     // Teleporting leaves the vehicle behind, exactly where it was: only
     // the player moves (Harsh, Dec 2 2026). The one exception is the RC
     // plane: flown by remote control, it comes with its pilot, and the
@@ -1371,7 +1395,8 @@
     if (!d.mine && now < d.endsAt && Math.hypot(P.x - d.x, P.y - d.y) < 110) { g.font = 'bold 8px sans-serif'; g.fillStyle = '#fff'; g.fillText(auth ? 'walk over to claim' : 'log in to claim', X, Y - 47 - Math.sin(now / 300) * 1.5); }
     g.textAlign = 'start';
   }
-  function drawCar(c) { if (c.kind === 'bike' && c.room && room === c.room && P.car !== c && c.homeX !== undefined && c.x === c.homeX && c.y === c.homeY) return; /* painted into the room: while it sits at home it IS the painting, no second sprite on top (Dave, Nov 29 2026) */ if (c.kind === 'bike' && c === P.car && S.id === 'dave' && ok(extras)) { const a = c.ix === undefined ? Math.PI / 2 : Math.atan2(c.iy, c.ix), i = ((Math.round((a - Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8, X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y; g.fillStyle = 'rgba(20,30,50,.25)'; g.fillRect(X - 12, Y - 1, 24, 5); g.drawImage(extras, i * EW, 0, EW, EH, X - EW / 2, Y - EH + 8, EW, EH); return; }
+  function drawTrain(c) { const X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y, ix = c.ix || 0, iy = c.iy || 0, ang = Math.atan2(iy, ix); let spr, base; if (Math.abs(iy) > Math.abs(ix)) { if (iy >= 0) { spr = c.spr.down; base = Math.PI / 2; } else { spr = c.spr.up; base = -Math.PI / 2; } } else { if (ix >= 0) { spr = c.spr.right; base = 0; } else { spr = c.spr.left; base = Math.PI; } } if (!spr || !spr.width) return; g.fillStyle = 'rgba(20,30,50,.25)'; g.beginPath(); g.ellipse(X, Y + 3, Math.max(6, Math.min(spr.width, spr.height) * .35), 3.2, 0, 0, 6.3); g.fill(); g.save(); g.translate(X, Y); g.rotate(ang - base); g.imageSmoothingEnabled = false; g.drawImage(spr, -(spr.width >> 1), -(spr.height >> 1)); g.restore(); }
+  function drawCar(c) { if (c.kind === 'train') { drawTrain(c); return; } if (c.kind === 'bike' && c.room && room === c.room && P.car !== c && c.homeX !== undefined && c.x === c.homeX && c.y === c.homeY) return; /* painted into the room: while it sits at home it IS the painting, no second sprite on top (Dave, Nov 29 2026) */ if (c.kind === 'bike' && c === P.car && S.id === 'dave' && ok(extras)) { const a = c.ix === undefined ? Math.PI / 2 : Math.atan2(c.iy, c.ix), i = ((Math.round((a - Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8, X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y; g.fillStyle = 'rgba(20,30,50,.25)'; g.fillRect(X - 12, Y - 1, 24, 5); g.drawImage(extras, i * EW, 0, EW, EH, X - EW / 2, Y - EH + 8, EW, EH); return; }
     const diag = c.ix !== undefined && c.v > 2 && Math.abs(c.ix) > .25 && Math.abs(c.iy) > .25, k = diag ? (c.iy > 0 ? 'd' : 'u') + (c.ix > 0 ? 'r' : 'l') : DIRNAMES[c.dir], s = c.spr[k] || c.spr[DIRNAMES[c.dir]], gs = (room && c.room === room && room.carScale && c.spr.right && c.spr.right.width <= 44) ? room.carScale : 1, dw0 = s.width * gs, dh0 = s.height * gs, X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y, side = !diag && (c.dir === 1 || c.dir === 2), bob = (c.boat ? Math.round(Math.sin(clock * 3 + (c.homeX || c.id || 0)) * 1) : (c.balloon || c.fly) ? (() => { const occ = c === P.car || c.remote || P.ride === c; const tgt = occ ? (c.fly ? 24 : 30) : 0; c.alt = (c.alt || 0) + (tgt - (c.alt || 0)) * (1 - Math.exp(-frameDt * 2.4)); c._lift = c.alt + Math.sin(clock * .8) * 1.6 * (c.alt / 30); return -c._lift; })() : 0); if (!c.boat) { g.fillStyle = 'rgba(20,30,50,.25)'; if (side) g.fillRect(X - (dw0 >> 1) + 2, Y - 1, dw0 - 4, 4); else if (diag || c.kind === 'monster' || c.kind === 'rickshaw' || c.kind === 'foodtruck' || c.kind === 'tractor' || c.kind === 'jeep' || c.balloon || c.fly) { g.beginPath(); g.ellipse(X, Y + 3, Math.max(8, (dw0 >> 1) * .68), 3.2, 0, 0, 6.3); g.fill(); } /* diagonal sprites are square rotated canvases: the old rect shadow drew a weird gray box around them (Dave, Dec 5 2026) */ else g.fillRect(X - (dw0 >> 1) + 3, Y + 10 - dh0, dw0 - 6, dh0 - 8); } /* boats: no white foam line under the hull (Dave, Nov 29 2026) */ const ffT = carIsDown(c) ? 0.3 : 1; c._ff = c._ff === undefined ? ffT : c._ff + (ffT - c._ff) * 0.3; if (Math.abs(c._ff - ffT) < 0.02) c._ff = ffT; if (c._ff < 0.99) { const dw = dw0 * (1 + (1 - c._ff) * 0.35), dh = Math.max(4, dh0 * c._ff), base = c.boat ? Y - 6 + (dh0 >> 1) + bob : side ? Y + 5 + bob : Y + 8 + bob; g.drawImage(s, Math.round(X - dw / 2), Math.round(base - dh), Math.round(dw), Math.round(dh)); } else if (c.boat) g.drawImage(s, X - (dw0 >> 1), Y - 6 - (dh0 >> 1) + bob, dw0, dh0); else if (side) g.drawImage(s, X - (dw0 >> 1), Y + 5 - dh0 + bob, dw0, dh0); else g.drawImage(s, X - (dw0 >> 1), Y + 8 - dh0 + bob, dw0, dh0); }
   let lgCache = null, lgKey = ''; const glowCache = {};
   function drawTreeO(o) { const t = o.t, sp = o.sp; if (treeIsDown(t)) { g.save(); g.translate(t[0] - cam.x, t[1] + 4 - cam.y); g.scale(1.35, .2); g.drawImage(sp, -(sp.width >> 1), -sp.height); g.restore(); } else g.drawImage(sp, t[0] - (sp.width >> 1) - cam.x, t[1] - sp.height + 4 - cam.y); }
@@ -1415,7 +1440,7 @@
       // Euroville's terrain tiles already follow the master painting's coast mask.
       // Draw the tiles instead of enlarging the low-resolution continent image.
       for (const s of grounds) if (s.id !== 'euromaster' && ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) { g.imageSmoothingEnabled = true; g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h); g.imageSmoothingEnabled = false; }
-      if (window.E2Euro) { E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
+      if (window.E2Euro) { E2Euro.drawGround(g, cam, VW, VH); E2Euro.drawAirfield(g, cam, VW, VH); E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
       if (mowDoneAt && performance.now() - mowDoneAt > 180000) { mowed.clear(); mowDoneAt = 0; mowRound++; mowShared.clear(); mowSharedRound = mowRound; } if (mowed.size || mowShared.size) { g.fillStyle = '#c9b96a'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 - cam.y, 10, 10); } g.fillStyle = 'rgba(90,70,30,.35)'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 + 7 - cam.y, 10, 1); } }
       for (const s of statics) if (s.x1 > cam.x - 8 && s.x0 < cam.x + VW + 8 && (s.y1 === undefined ? s.y : s.y1) > cam.y - 8 && s.y0 < cam.y + VH + 8) list.push(s);
       const TS = A.trees();
@@ -1573,12 +1598,10 @@
 
   /* ---------- map screen ---------- */
   let railDrawn = false;
-  // Map display shift (Dave, Nov 29 2026; values updated Dec 1 2026 for the
-  // Euroville move): Euroville is drawn higher on the world map, basically
-  // east of E2. Every Euroville map element (pins, player dot, rail loop,
-  // framing, click teleport) goes through this shift.
-  const EV_X0 = 6992, EV_DY = -176;
-  const mapY = (x, y) => x >= EV_X0 ? y - EV_DY : y;
+  // The rebuilt map uses Euroville's terrain coordinates directly. Keep map
+  // pins, player position and travel coordinates on the same grid.
+  const EV_X0 = 6880, EV_DY = 0;
+  const mapY = (_x, y) => y;
   const MAP_HINT = $('#mapHint').innerHTML;
   function inSkyMap() { return !!(room && room.id === 'sky'); }
   function mapLive() {
@@ -1615,7 +1638,7 @@
       q.imageSmoothingEnabled = true; q.font = '800 40px sans-serif'; q.textAlign = 'center';
       q.fillStyle = '#0f1e3c'; q.fillText('Sky Islands', 721, 48); q.fillStyle = '#fff'; q.fillText('Sky Islands', 720, 46);
       q.textAlign = 'start';
-      { const hi = $('#mapHomeImg'); if (hi && !hi.getAttribute('src')) hi.src = 'map.webp?v=18'; }
+      { const hi = $('#mapHomeImg'); if (hi && !hi.getAttribute('src')) hi.src = 'map.webp?v=26'; }
       $('#mapPins').innerHTML = '';
       $('#mapHint').textContent = 'You are in the Sky Islands';
     } else {
@@ -1643,10 +1666,10 @@
   }
   $('#mapPins').addEventListener('pointerdown', e => { const pin = e.target.closest && e.target.closest('i'); document.querySelectorAll('#mapPins i.sel').forEach(p => p.classList.remove('sel')); if (pin) pin.classList.add('sel'); });
   $('#bMap').onclick = toggleMap; $('#map').onclick = e => { if (e.target === $('#map') || e.target.id === 'mapX') $('#map').hidden = true; };
-  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.closest && e.target.closest('.mapzb')) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapImg').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; const tx = (e.clientX - b.left) / b.width * WW; let ty = (e.clientY - b.top) / b.height * WH; if (tx >= EV_X0) ty = Math.min(WH - 20, ty + EV_DY); if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
+  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.closest && e.target.closest('.mapzb')) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapImg').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; const tx = (e.clientX - b.left) / b.width * WW; let ty = (e.clientY - b.top) / b.height * WH; if (tx >= EV_X0) ty = Math.min(WH - 20, ty + EV_DY); const snapToPlace = tx < EV_X0; if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty, snapToPlace); }); return; } teleport(tx, ty, snapToPlace); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
   $('#bSound').onclick = () => setSound(!S.sound);
   { let mz = 1, mtx = 0, mty = 0; const zw = $('#mapZoom'), zb = $('#mapBox');
-    const E2W = 4992, E2H = 2560, EU = { x: 6624, y: 528, w: 7168, h: 3584 };
+    const E2W = 4992, E2H = 2560, EU = { x: 6880, y: 224, w: 7536, h: 3392 };
     const mzMin = () => Math.min(E2W / WW, E2H / WH);
     const sizeZoom = () => {
       const w = zb.clientWidth, h = zb.clientHeight;
