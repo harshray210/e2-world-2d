@@ -11,7 +11,7 @@
   const wcv = document.createElement('canvas'), wg = wcv.getContext('2d');
   const MAIN = ['dave', 'harsh', 'sam', 'raj', 'erm', 'dinesh', 'chadwick', 'jishal'], FACES = ['dave', 'harsh', 'sam', 'sally', 'dinesh', 'chadwick', 'marty', 'jen', 'jah']; const TITLE = ['dave', 'harsh', 'sam', 'raj', 'erm', 'ralph'];
   let Z = 3, VW = 400, VH = 230, M = null, WW = 0, WH = 0;
-  let zoomF = parseFloat(localStorage.getItem('e2w2d-zoom')) || 1; let euroZoom = false; /* Euroville painting scale: zoom out ~22% there only, E2 unchanged */ // Cmd +/-/0 view zoom
+  let zoomF = parseFloat(localStorage.getItem('e2w2d-zoom')) || 1; let euroZoom = false; /* Euroville painting scale: fractional zoom-out there only (master gaps are 0.25px/world, integer Z=3 upscaled them ~12x), E2 unchanged */ // Cmd +/-/0 view zoom
   // Paint campus labels at game resolution so the source art's lettering cannot blur when scaled down.
   const campusSigns = {
     hall: [51, 61, 42, 9, 'STARVARD', '#54232a', '#f0bf61'],
@@ -2240,7 +2240,7 @@
   /* ---------- boot ---------- */
   let lastResizeKey = '';
   function resize() {
-    const dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr); Z = Math.min(6, Math.max(1, Math.round(Math.min(w / 400, h / 236) * zoomF * (euroZoom ? 0.78 : 1)))); if (w / Z < 250) Z = Math.max(1, Z - 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr); Z = Math.min(6, Math.max(1, euroZoom ? Math.min(2.5, Math.round(Math.min(w / 400, h / 236) * zoomF * 0.68 * 4) / 4) : Math.round(Math.min(w / 400, h / 236) * zoomF))); if (w / Z < 250) Z = Math.max(1, Z - 1); /* Euro: Z~2.25-2.5 at 1920x1080 instead of integer 3 */
     const key = w + 'x' + h + 'x' + Z;
     if (key === lastResizeKey) return;   // pinch zoom calls this per touch event: only realloc when the size really changed (review item 15)
     lastResizeKey = key;
