@@ -89,6 +89,11 @@ window.E2Art = (() => {
   function drawDecal(g, d) {
     const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     if (d.t === 'cobble' || d.t === 'plaza') {
+      if (d.x >= 6880 && euroReady) { /* Euroville plazas: painterly path texture */
+        initEuroTex();
+        const pat = euroPat(g, PATH);
+        if (pat) { g.fillStyle = pat; g.fillRect(d.x, d.y, d.w, d.h); return; }
+      }
       const a = d.t === 'cobble' ? ['#b9b2a6', '#a59e92', '#cdc7bb'] : ['#e6dcc6', '#d2c7ae', '#f3ecda'];
       P(d.x, d.y, d.w, d.h, a[0]);
       for (let y = d.y; y < d.y + d.h; y += 6) for (let x = d.x - ((y / 6) % 2 ? 4 : 0); x < d.x + d.w; x += 8) { const xx = Math.max(d.x, x), ww = Math.min(x + 7, d.x + d.w) - xx, hh = Math.min(5, d.y + d.h - y); if (ww > 0) { P(xx, y, ww, hh, hash(x, y) < .3 ? a[2] : a[0]); P(xx, y + hh, ww, 1, a[1]); if (x + 7 < d.x + d.w) P(x + 7, y, 1, hh + 1, a[1]); } }
@@ -213,8 +218,91 @@ window.E2Art = (() => {
     schedulePreRender();
   }
   function ensureIdle() { if (idleStarted) return; idleStarted = true; schedulePreRender(); }
+  /* ---------- Euroville painterly terrain ----------
+     Same tile classes as E2, rendered at 2x with procedural painterly
+     textures (no image files). Water has two frames so Euroville seas and
+     lakes shimmer like E2's. Deterministic: seeded hash only. */
+  let euroReady = false, euroStarted = false;
+  const euroCanv = [{}, {}]; /* [frame][class] */
+  function makePainterlyTile(base, cols, specks, seed) {
+    const S = 144, [c, g] = mk(S, S), sd = seed || 0;
+    g.fillStyle = base; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 180; i++) {
+      const x = hash(i, 1, 9 + sd) * S, y = hash(i, 2, 9 + sd) * S;
+      const rx = 5 + hash(i, 3, 9 + sd) * 11, ry = 3 + hash(i, 4, 9 + sd) * 7;
+      g.fillStyle = cols[i % cols.length];
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        if (x + ox + rx < 0 || x + ox - rx > S || y + oy + ry < 0 || y + oy - ry > S) continue;
+        g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, hash(i, 5, 9 + sd) * 3.14, 0, 6.29); g.fill();
+      }
+    }
+    if (specks) for (let i = 0; i < 65; i++) {
+      g.fillStyle = specks[i % specks.length];
+      g.beginPath(); g.arc(hash(i, 6, 3 + sd) * S, hash(i, 7, 3 + sd) * S, 1 + hash(i, 8, 3 + sd) * 1.4, 0, 6.29); g.fill();
+    }
+    return c;
+  }
+  function initEuroTex() {
+    if (euroStarted) return;
+    euroStarted = true;
+    const land = {
+      [GRASS]: ['#74be3e', ['rgba(134,206,68,.42)', 'rgba(92,162,44,.38)', 'rgba(156,220,86,.30)', 'rgba(78,144,38,.28)'], ['rgba(255,244,168,.55)', 'rgba(255,255,240,.45)', 'rgba(245,176,204,.42)']],
+      [FOREST]: ['#4c8f32', ['rgba(60,124,38,.48)', 'rgba(92,158,52,.36)', 'rgba(38,94,26,.40)'], ['rgba(148,202,84,.35)']],
+      [ROCK]: ['#8a8784', ['rgba(116,112,108,.45)', 'rgba(156,152,146,.42)', 'rgba(92,88,84,.40)'], ['rgba(200,196,188,.35)']],
+      [PATH]: ['#d9c08e', ['rgba(196,164,110,.45)', 'rgba(232,210,160,.42)', 'rgba(176,144,96,.38)'], ['rgba(255,248,220,.5)', 'rgba(150,120,80,.4)']],
+      [SAND]: ['#eed9a4', ['rgba(240,220,168,.5)', 'rgba(222,198,140,.42)', 'rgba(250,238,196,.45)'], ['rgba(255,255,244,.55)', 'rgba(200,170,110,.4)']],
+      [SNOW]: ['#f2f6fc', ['rgba(220,232,248,.55)', 'rgba(255,255,255,.6)', 'rgba(198,216,240,.45)'], ['rgba(255,255,255,.8)']]
+    };
+    for (const k in land) euroCanv[0][k] = euroCanv[1][k] = makePainterlyTile(land[k][0], land[k][1], land[k][2], 0);
+    const water = {
+      [OCEAN]: ['#2b6cc4', ['rgba(58,128,210,.45)', 'rgba(34,92,172,.42)', 'rgba(86,156,226,.32)'], ['rgba(190,228,255,.55)', 'rgba(255,255,255,.4)']],
+      [SHALLOW]: ['#46a0e4', ['rgba(96,182,240,.45)', 'rgba(58,148,216,.42)', 'rgba(140,210,250,.35)'], ['rgba(230,248,255,.6)', 'rgba(255,255,255,.45)']],
+      [LAKE]: ['#4fb2ec', ['rgba(110,196,246,.45)', 'rgba(66,162,226,.42)', 'rgba(154,222,252,.35)'], ['rgba(235,250,255,.6)', 'rgba(255,255,255,.45)']]
+    };
+    for (let fr = 0; fr < 2; fr++)
+      for (const k in water) euroCanv[fr][k] = makePainterlyTile(water[k][0], water[k][1], water[k][2], fr * 37);
+    euroReady = true;
+  }
+  function euroPat(g, t, fr) { const c = euroCanv[fr || 0][t]; return c ? g.createPattern(c, 'repeat') : null; }
+  function drawEuroChunk(cx, cy, fr) {
+    initEuroTex();
+    const S = 2, [c, g] = mk(CH * T * S, CH * T * S);
+    g.scale(S, S);
+    g.translate(-cx * CH * T, -cy * CH * T);
+    const pats = {};
+    for (let t = 0; t <= 8; t++) pats[t] = euroPat(g, t, fr) || BASE[t];
+    g.fillStyle = pats[OCEAN];
+    g.fillRect(cx * CH * T, cy * CH * T, CH * T, CH * T);
+    const order = [SHALLOW, LAKE, SAND, GRASS, FOREST, ROCK, SNOW, PATH];
+    for (const t of order) {
+      g.fillStyle = pats[t];
+      const pad = t === PATH ? 2 : 3, rad = t === PATH ? 4 : 5;
+      for (let y = -1; y <= CH; y++) for (let x = -1; x <= CH; x++) {
+        const tx = cx * CH + x, ty = cy * CH + y;
+        if (tileAt(tx, ty) !== t) continue;
+        const px = tx * T, py = ty * T;
+        g.beginPath(); g.roundRect(px - pad, py - pad, T + pad * 2, T + pad * 2, rad); g.fill();
+      }
+    }
+    /* foam where Euroville water meets land, animated with the water frame */
+    g.fillStyle = 'rgba(233,247,255,.85)';
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
+      const tx = cx * CH + x, ty = cy * CH + y;
+      if (!isWater(tileAt(tx, ty))) continue;
+      const px = tx * T, py = ty * T, k = fr ? 3 : 2;
+      if (!isWater(tileAt(tx, ty - 1))) g.fillRect(px, py, T, k);
+      if (!isWater(tileAt(tx, ty + 1))) g.fillRect(px, py + T - k, T, k);
+      if (!isWater(tileAt(tx - 1, ty))) g.fillRect(px, py, k, T);
+      if (!isWater(tileAt(tx + 1, ty))) g.fillRect(px + T - k, py, k, T);
+    }
+    const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;
+    for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) drawDecal(g, d);
+    drawRail(g, x0, y0, x1, y1);
+    return c;
+  }
   function chunk(cx, cy, fr) {
     noteReq(cx, cy); ensureIdle();
+    const isEuro = cx * CH >= 390; /* Euroville painterly chunks, x>=6400 */
     const key = chunkKey(cx, cy); let e = chunks.get(key);
     if (e) { chunks.delete(key); chunks.set(key, e); }
     if (!e) {
@@ -223,6 +311,7 @@ window.E2Art = (() => {
       while (chunks.size > CHUNK_CAP) { const oldest = chunks.keys().next().value; if (oldest === key) break; chunks.delete(oldest); }
     }
     const f = e.wet ? fr : 0;
+    if (!e.f[f] && isEuro) { e.f[f] = drawEuroChunk(cx, cy, f); return e.f[f]; }
     if (!e.f[f]) {
       const [c, g] = mk(CH * T, CH * T); g.translate(-cx * CH * T, -cy * CH * T);
       for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) drawTile(g, cx * CH + x, cy * CH + y, f);
@@ -721,77 +810,6 @@ window.E2Art = (() => {
     }
     if (name === 'dirttrack') { const [c, g] = mk(408, 204), /* Dave, Dec 1 2026: the track is 40% smaller now (was 680x340) */ im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'dirt-track.webp'; return propCache[key] = c; }
     if (name === 'mtrack') { const [c, g] = mk(1000, 480), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'monster-track.webp'; return propCache[key] = c; }
-    if (name === 'harbortown') { const [c, g] = mk(1440, 1087), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'euro-harbortown.webp'; return propCache[key] = c; }
-    if (name === 'berlinVineyardJoin') {
-      const [c, g] = mk(160, 480), left = new Image(), right = new Image();
-      const paint = () => {
-        if (!left.complete || !left.naturalWidth || !right.complete || !right.naturalWidth) return;
-        g.clearRect(0, 0, c.width, c.height);
-        // Extend the two adjoining edges into a narrow, feathered transition.
-        g.imageSmoothingEnabled = true;
-        g.drawImage(left, 1360, 0, 80, 480, 0, 0, 160, 480);
-        const [layer, lg] = mk(160, 480);
-        lg.imageSmoothingEnabled = true;
-        lg.drawImage(right, 0, 0, 80, 480, 0, 0, 160, 480);
-        lg.globalCompositeOperation = 'destination-in';
-        const fade = lg.createLinearGradient(0, 0, 160, 0);
-        fade.addColorStop(0, 'rgba(0,0,0,0)');
-        fade.addColorStop(1, 'rgba(0,0,0,1)');
-        lg.fillStyle = fade; lg.fillRect(0, 0, 160, 480);
-        g.drawImage(layer, 0, 0);
-        g.imageSmoothingEnabled = false;
-      };
-      left.onload = right.onload = paint;
-      left.src = 'euro-berlin-band.webp'; right.src = 'euro-gap-east-vineyards-band.webp';
-      return propCache[key] = c;
-    }
-    if (name === 'provenceband' || name === 'italyband' || name === 'parisband' || name === 'londonband' ||
-        name === 'gapsouthcoast' || name === 'gapwestcoast' || name === 'gapsouthernplains' ||
-        name === 'gapeastvineyards' || name === 'gapeastmountains' || name === 'gapnorthfields' ||
-        name === 'lighthouseband' || name === 'beachesband' || name === 'pisaband' || name === 'genevaband' ||
-        name === 'observatoryband' || name === 'castleeband' || name === 'castlewband' ||
-        name === 'alpinevillageband' || name === 'blackforestband' || name === 'pineforestband' ||
-        name === 'stationband' || name === 'greekband' || name === 'barcelonaband' || name === 'veniceband' ||
-        name === 'berlinband' || name === 'alpsband' || name === 'dutchband') {
-      const BAND_FILES = {
-        provenceband: 'euro-provence-band.webp', italyband: 'euro-italy-band.webp',
-        parisband: 'euro-paris-band.webp', londonband: 'euro-london-band.webp',
-        gapsouthcoast: 'euro-gap-south-coast-band.webp', gapwestcoast: 'euro-gap-west-coast-band.webp',
-        gapsouthernplains: 'euro-gap-southern-plains-band.webp', gapeastvineyards: 'euro-gap-east-vineyards-band.webp',
-        gapeastmountains: 'euro-gap-east-mountains-band.webp', gapnorthfields: 'euro-gap-north-fields-band.webp',
-        lighthouseband: 'euro-lighthouse-band.webp', beachesband: 'euro-beaches-band.webp',
-        pisaband: 'euro-pisa-band.webp', genevaband: 'euro-geneva-band.webp',
-        observatoryband: 'euro-observatory-band.webp', castleeband: 'euro-castlee-band.webp',
-        castlewband: 'euro-castlew-band.webp', alpinevillageband: 'euro-alpinevillage-band.webp',
-        blackforestband: 'euro-blackforest-band.webp', pineforestband: 'euro-pineforest-band.webp',
-        stationband: 'euro-station-band.webp', greekband: 'euro-greek-band.webp',
-        barcelonaband: 'euro-barcelona-band.webp', veniceband: 'euro-venice-band.webp',
-        berlinband: 'euro-berlin-band.webp', alpsband: 'euro-alps-band.webp',
-        dutchband: 'euro-dutch-band.webp'
-      };
-      const [c, g] = mk(1440, 480), im = new Image();
-      im.onload = () => {
-        g.imageSmoothingEnabled = false;
-        g.drawImage(im, 0, 0, c.width, c.height);
-        g.save();
-        g.globalCompositeOperation = 'destination-out';
-        const m = 32;
-        const fadeEdge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
-          const gr = g.createLinearGradient(x0, y0, x1, y1);
-          gr.addColorStop(0, 'rgba(0,0,0,1)');
-          gr.addColorStop(1, 'rgba(0,0,0,0)');
-          g.fillStyle = gr;
-          g.fillRect(rx, ry, rw, rh);
-        };
-        fadeEdge(0, 0, m, 0, 0, 0, m, c.height);
-        fadeEdge(c.width, 0, c.width - m, 0, c.width - m, 0, m, c.height);
-        fadeEdge(0, 0, 0, m, 0, 0, c.width, m);
-        fadeEdge(0, c.height, 0, c.height - m, 0, c.height - m, c.width, m);
-        g.restore();
-      };
-      im.src = BAND_FILES[name];
-      return propCache[key] = c;
-    }
     if (name === 'skiresort') { const [c, g] = mk(144, 219), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'ski-resort.webp'; return propCache[key] = c; }
     if (name === 'dirtbikew' || name === 'dirtbikeo') { const [c, g] = mk(38, 25), /* Dave, Dec 2 2026: the parked track bikes were twice too big, halved from 76x50 */ im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = name === 'dirtbikew' ? 'bike-white2.webp?v=1' : 'bike-orange2.webp?v=1'; return propCache[key] = c; }
     if (name === 'vendgrape') { const [c, g] = mk(44, 66), im = new Image(); im.onload = () => { g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, c.width, c.height); g.imageSmoothingEnabled = false; }; im.src = 'vending-grape.webp?v=2'; return propCache[key] = c; }
