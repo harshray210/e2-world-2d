@@ -156,7 +156,25 @@ window.E2Euro = (() => {
     }
   }
 
-  let _seaMask = null;
+  let _seaMask = null, _opaqueMaster = null;
+  /* Fully opaque master: the webp's transparent sea / inland alpha holes
+     let tile terrain, plaza decals and pixel grass show through as
+     checkerboard rectangles and hard green/sand blocks (Jishal's Paris /
+     Venice screenshots). Painting rect must be opaque everywhere; the
+     painted sea is the coast. */
+  function opaqueMaster() {
+    if (_opaqueMaster) return _opaqueMaster;
+    const w = masterIm.naturalWidth, h = masterIm.naturalHeight;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#2e7fc2'; g.fillRect(0, 0, w, h);
+    g.drawImage(masterIm, 0, 0);
+    const d = g.getImageData(0, 0, w, h), px = d.data;
+    for (let i = 3; i < px.length; i += 4) px[i] = 255;
+    g.putImageData(d, 0, 0);
+    _opaqueMaster = c;
+    return c;
+  }
   function seaMask() {
     if (_seaMask) return _seaMask;
     const w = masterIm.naturalWidth, h = masterIm.naturalHeight;
@@ -195,7 +213,7 @@ window.E2Euro = (() => {
     const c = document.createElement('canvas'); c.width = p[3]; c.height = p[4];
     const cg = c.getContext('2d');
     cg.drawImage(im, 0, 0, p[3], p[4]);
-    const F = 20; cg.globalCompositeOperation = 'destination-out';
+    const F = 48; /* wide feather into opaque master: no hard band edges */ cg.globalCompositeOperation = 'destination-out';
     const fade = (x0, y0, x1, y1, rx, ry, rw, rh) => {
       const gr = cg.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -232,7 +250,7 @@ window.E2Euro = (() => {
     try { g.filter = 'contrast(1.07) saturate(1.05)'; } catch (_) {}
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     if (MASTER.x < x0 + GCH && MASTER.x + MASTER.w > x0 && MASTER.y < y0 + GCH && MASTER.y + MASTER.h > y0)
-      g.drawImage(masterIm, MASTER.x, MASTER.y, MASTER.w, MASTER.h);
+      g.drawImage(opaqueMaster(), MASTER.x, MASTER.y, MASTER.w, MASTER.h);
     for (const p of PAINT) {
       if (p[1] + p[3] <= x0 || p[1] >= x0 + GCH || p[2] + p[4] <= y0 || p[2] >= y0 + GCH) continue;
       const bc = bandCanvas(p);
@@ -316,7 +334,13 @@ window.E2Euro = (() => {
     W.WALLS = W.WALLS || [];
     const Sp = W.SPOTS;
 
-    const dec = (t, x, y, w, h, extra) => { D.push(Object.assign({ t, x, y, w, h }, extra || {})); };
+    const dec = (t, x, y, w, h, extra) => {
+      /* Painting already has plazas/fields/docks: Euroville decals only
+         showed as checkerboard/grid rectangles through painting holes. */
+      if (x >= 6880 && t !== 'dock') return;
+      if (t === 'dock' && x >= 6880 && !(y > 1650 && y < 1850)) return; /* keep ferry pier only */
+      D.push(Object.assign({ t, x, y, w, h }, extra || {}));
+    };
     const prop = (name, x, y, sw, sh, fr) => { const a = [name, x, y, sw || 0, sh || 0]; if (fr != null) a.push(fr); P.push(a); };
     const place = (id, name, x, y, r) => Pl.push([id, name, x, y, r || 90]);
     const spot = (x, y, r, label, what, lines) => Sp.push({ x, y, r, label, what, name: 'me', lines, li: 0, room: null });

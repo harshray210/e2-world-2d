@@ -87,6 +87,10 @@ window.E2Art = (() => {
   const decalImgs = {};
   function decalImg(src) { let im = decalImgs[src]; if (!im) { im = new Image(); im.src = src; decalImgs[src] = im; } return im; }
   function drawDecal(g, d) {
+    /* Euroville: painting is the ground — no plaza/cobble/field/dock
+       decals over/through it (checkerboard rectangles in Jishal's shots).
+       Ferry pier dock (y~1742) is the one exception. */
+    if (d.x >= 6880 && d.t !== 'scene' && !(d.t === 'dock' && d.y > 1650 && d.y < 1850)) return;
     const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     if (d.t === 'cobble' || d.t === 'plaza') {
       if (d.x >= 6880 && euroReady) { /* Euroville plazas: painterly path texture,

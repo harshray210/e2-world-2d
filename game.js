@@ -11,7 +11,7 @@
   const wcv = document.createElement('canvas'), wg = wcv.getContext('2d');
   const MAIN = ['dave', 'harsh', 'sam', 'raj', 'erm', 'dinesh', 'chadwick', 'jishal'], FACES = ['dave', 'harsh', 'sam', 'sally', 'dinesh', 'chadwick', 'marty', 'jen', 'jah']; const TITLE = ['dave', 'harsh', 'sam', 'raj', 'erm', 'ralph'];
   let Z = 3, VW = 400, VH = 230, M = null, WW = 0, WH = 0;
-  let zoomF = parseFloat(localStorage.getItem('e2w2d-zoom')) || 1; // Cmd +/-/0 view zoom
+  let zoomF = parseFloat(localStorage.getItem('e2w2d-zoom')) || 1; let euroZoom = false; /* Euroville painting scale: zoom out ~22% there only, E2 unchanged */ // Cmd +/-/0 view zoom
   // Paint campus labels at game resolution so the source art's lettering cannot blur when scaled down.
   const campusSigns = {
     hall: [51, 61, 42, 9, 'STARVARD', '#54232a', '#f0bf61'],
@@ -264,7 +264,8 @@
       if (b.solids) for (const [sx, sy, sw, sh] of b.solids) addRect(b.x + sx, b.y + sy, sw, sh); else addRect(b.x, b.y + 6, b.w, b.h - 6); // a building can carry its own solids so transparent parts of its art stay walkable (E2 Radio's antenna, Dave, Nov 20 2026)
       const spr = b.stage ? A.stage(b.w, b.h) : A.building(b);
       const bImg = b.img ? img(b.img) : null;
-      if (!b.painted) statics.push({ /* painted-only: painting is the building */
+      const hideSprite = b.painted || (b.id && (b.id.indexOf('euro-shop-') === 0 || b.id.indexOf('euro-') === 0 && b.x >= 6880 && !/eiffel|mill|castle|observatory|brandenburg|tunnel|lighthouse|pier|phonebox/.test(b.id)));
+      if (!hideSprite) statics.push({ /* painted-only: painting is the building, doors only */
         y: b.y + b.h,
         draw: () => {
           if (bImg && ok(bImg)) {
@@ -289,7 +290,7 @@
       if (name === 'gazebo') { addRect(x + 4, y + 40, 4, 6); addRect(x + 42, y + 40, 4, 6); }
       statics.push({ y: flat ? y : y + spr.height - 2, y1: y + spr.height, draw: () => { const s2 = anim ? anim[wf] : spr; if (s2) g.drawImage(s2, x - 1 - cam.x, y - 1 - cam.y); }, x0: x, x1: x + spr.width, y0: y }); // y1 = true bottom edge for the view cull: a tall flat prop (the dirt track painting) sorts by its top but must stay visible while any part of it is on screen (Dave, Nov 30 2026)
     }
-    for (const t of map.trees) { const tx = t[0], ty = Math.min(M.h * T - 1, t[1]); if (tx >= 6880 && ty >= 224 && ty < 3936) continue; /* Euroville plants its own trees */ if (rectHit(tx, ty) || rectHit(tx, ty - 10) || M.decals.some(d => tx > d.x - 10 && tx < d.x + d.w + 10 && ty > d.y - 6 && ty < d.y + d.h + 12) || railNear(tx, ty, 16) || (tx >= 272 && tx <= 424 && ty >= 988 && ty <= 1078) || (tx >= 272 && tx <= 330 && ty > 1078 && ty <= 1284)) continue; const e = [tx, ty, t[2] * 2 + ((tx * 7 + ty) & 1)], k = cellKey(tx >> 5, ty >> 5); let a = treeGrid.get(k); if (!a) treeGrid.set(k, a = []); a.push(e); }
+    for (const t of map.trees) { const tx = t[0], ty = Math.min(M.h * T - 1, t[1]); if (tx >= 6750 && ty >= 100 && ty < 4100) continue; /* painting has trees; no pixel trees in/around Euroville */ if (rectHit(tx, ty) || rectHit(tx, ty - 10) || M.decals.some(d => tx > d.x - 10 && tx < d.x + d.w + 10 && ty > d.y - 6 && ty < d.y + d.h + 12) || railNear(tx, ty, 16) || (tx >= 272 && tx <= 424 && ty >= 988 && ty <= 1078) || (tx >= 272 && tx <= 330 && ty > 1078 && ty <= 1284)) continue; const e = [tx, ty, t[2] * 2 + ((tx * 7 + ty) & 1)], k = cellKey(tx >> 5, ty >> 5); let a = treeGrid.get(k); if (!a) treeGrid.set(k, a = []); a.push(e); }
     for (const [name, kind, body, accent, x, y, home] of W.VEHICLES) { let bCol = body, aCol = accent; if (kind === 'monster' && name === "Sam's Monster Truck") { try { const sc = JSON.parse(localStorage.getItem('e2w2d-monster-customs')); if (sc && sc.body) { bCol = sc.body; if (sc.accent) aCol = sc.accent; } } catch (e) {} } const boat = kind === 'boat' || kind === 'ferry' || kind === 'cigarette' || kind === 'sailboat' || kind === 'pirate' || kind === 'jetski', c = { id: cars.length, name, kind, boat, balloon: kind === 'balloon', fly: kind === 'plane', x, y, dir: 2, v: 0, body: bCol, accent: aCol, spr: kind === 'sailboat' ? A.sailboat() : kind === 'pirate' ? A.pirateShip() : kind === 'ferry' ? A.ferry(body) : kind === 'cigarette' ? A.cigarette(bCol, aCol) : kind === 'jetski' ? A.jetski(bCol, aCol) : kind === 'plane' ? A.plane(bCol, aCol) : kind === 'tractor' ? A.tractor(bCol, aCol) : boat ? A.boat(bCol) : kind === 'balloon' ? A.balloon() : A.car(kind, bCol, aCol), room: home ? W.ROOMS[home] : null }; if (!home) { const p = freeSpot(x, y - 5, 9, 7, boat ? 2 : 1, c); if (p) { c.x = p[0]; c.y = p[1] + 5; } } c.homeX = x; c.homeY = y; cars.push(c); }
     /* NPC drivers (V0.72): townsfolk with a drive route take their car out
        onto its street at load. The VEHICLES list itself is untouched: same
@@ -2239,7 +2240,7 @@
   /* ---------- boot ---------- */
   let lastResizeKey = '';
   function resize() {
-    const dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr); Z = Math.min(6, Math.max(1, Math.round(Math.min(w / 400, h / 236) * zoomF))); if (w / Z < 250) Z = Math.max(1, Z - 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr); Z = Math.min(6, Math.max(1, Math.round(Math.min(w / 400, h / 236) * zoomF * (euroZoom ? 0.78 : 1)))); if (w / Z < 250) Z = Math.max(1, Z - 1);
     const key = w + 'x' + h + 'x' + Z;
     if (key === lastResizeKey) return;   // pinch zoom calls this per touch event: only realloc when the size really changed (review item 15)
     lastResizeKey = key;
@@ -2248,7 +2249,7 @@
   let pinchResizeQueued = false;
   function queuePinchResize() { if (pinchResizeQueued) return; pinchResizeQueued = true; requestAnimationFrame(() => { pinchResizeQueued = false; resize(); }); }
   addEventListener('resize', resize); resize();
-  function frame(now) { requestAnimationFrame(frame); if (!playing || !M) return; if (window.__e2vrSession) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); draw(); }
+  function frame(now) { requestAnimationFrame(frame); if (!playing || !M) return; const ez = !room && P.x >= 6880 && P.y >= 100 && P.y < 4100; if (ez !== euroZoom) { euroZoom = ez; lastResizeKey = ''; resize(); } if (window.__e2vrSession) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); draw(); }
   let saveT = setInterval(() => { if (playing && !room && !P.car && !P.train) { S.x = Math.round(P.x); S.y = Math.round(P.y); save(); } }, 4000);
   authBoot();
   /* Canvas layout (Dave, Nov 24 2026): buildings Dave moves or resizes on the E2 canvas and pushes
@@ -2263,6 +2264,7 @@
     for (const id in l) {
       const b = W.BUILDINGS.find(q => q.id === id), o = l[id];
       if (!b || !o || typeof o.x !== 'number') continue;
+      if (b.painted || (b.id && b.id.indexOf('euro-') === 0)) continue; /* canvas layout is E2-only; it must never resurrect Euroville shop sprites/sizes */
       const dx = o.x - b.x, dy = o.y - b.y;
       b.x = o.x; b.y = o.y; b.w = o.w; b.h = o.h;
       if (o.img) b.img = o.img;
