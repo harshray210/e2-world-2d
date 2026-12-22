@@ -54,11 +54,13 @@ window.E2Frost = (() => {
      (one line), bump ?v= for frosthaven.js in index.html, reload.
      That restores the permanent default theme everywhere and removes
      the Santa flyby sound. Test without editing: ?frostxmas=0
-     PLAYLIST (round 6): ONLY TWO Christmas songs, over the WHOLE
+     PLAYLIST (round 7): ONLY TWO Christmas songs, over the WHOLE
      island (outdoors + interiors + ferry), alternating Carol of the
-     Bells <-> Last Christmas. Each song LOOPS for ~2-3 minutes
-     (loops x track length: Carol 54s x3 = 162s, Last Christmas
-     68.6s x2 = 137s), then a true overlapping CROSSFADE (crossfadeSec,
+     Bells <-> Last Christmas. Carol is the FULL portion: complete
+     180s arrangement (quiet intro -> verses -> middle ding-dong
+     answers -> climax -> resolve, seamless loop back to intro),
+     played ONCE through (loops: 1). Last Christmas 68.6s loops 2x
+     (~137s). Then a true overlapping CROSSFADE (crossfadeSec,
      equal-power, two audio elements in music.js): the outgoing song
      fades out while the incoming fades in, starting crossfadeSec
      before the final loop ends. Snowman was removed in round 6; its
@@ -75,7 +77,7 @@ window.E2Frost = (() => {
     defaultTrack: 'frost',              // permanent theme (Christmas off)
     crossfadeSec: 6,                    // overlap: out fades down, in fades up
     playlist: [                         // alternating pair, whole island
-      { track: 'frostx-carol', loops: 3, name: 'Carol of the Bells (popular classic piano, Bb-A-Bb-G ostinato)' },
+      { track: 'frostx-carol', loops: 1, name: 'Carol of the Bells (FULL 180s portion, Bb-A-Bb-G ostinato)' },
       { track: 'frostx',       loops: 2, name: 'Last Christmas (NES edit)' },
     ],
     santaSound: { enabled: true, audibleDist: 1150, fullDist: 340,

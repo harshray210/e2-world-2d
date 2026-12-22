@@ -38,7 +38,7 @@ market exits stay walkable; bridge decks are open corridors. ~180 painted props 
 barrels, crates, fences, lamps, rocks, logs) audited per district.
 
 ## Files
-- New: `frosthaven.js`, `frosthaven-assets-1..6.js`, this file.
+- New: `frosthaven.js`, `frosthaven-assets-1..7.js`, this file.
 - Edited (additive guarded hooks + `?v=` bumps only): `index.html`,
   `game.js`, `music.js`, `net.js`, `talk.js`.
 - Ground is ONE continuous painting of the whole island (terrain base
@@ -46,7 +46,7 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
   truth — with the 8 district paintings vignette-masked and composited
   in, then sliced into 8 seamless `ground-0..7` chunks). No rectangular
   panel/block edges anywhere; district solids/doors/spots unchanged.
-- Assets ship as base64 data URLs in `frosthaven-assets-1..6.js` (97 assets:
+- Assets ship as base64 data URLs in `frosthaven-assets-1..7.js` (97 assets:
   8 ground chunks, 41 sprites + 36 animal walk-cycle frames, 7 interiors (incl. lighthouse),
   seamless painted minimap island, 4 music tracks) because this push route is text-only.
   With git access the team can extract them to real `.webp`/`.mp3`
