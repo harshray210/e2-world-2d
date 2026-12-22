@@ -5,21 +5,21 @@ window.E2Euro = (() => {
   const T = 16;
   const TX0 = 414, TY0 = 22, TW = 448, TH = 224;
   const X0 = TX0 * T, Y0 = TY0 * T;
-  /* image pixels per world pixel (same ratio as the Chateau / Lighthouse). */
-  const S = 2.25;
-
-  const Z = {
-    station: [7844, 1264], dutch: [8058, 1140], london: [8344, 1664], harbor: [7514, 1784],
-    castle_w: [9236, 1440] /* moved Dec 2 2026 onto the painted castlew plateau */, paris: [7228, 2708], provence: [8774, 2574],
-    barcelona: [7566, 3280], alps: [10065, 782], alpine_village: [9204, 997],
-    pine_forest: [9491, 854], tunnel: [10495, 925], tunnel2: [12344, 884],
-    black_forest: [10676, 438] /* moved Dec 2 2026 onto the painted Black Forest manor */, geneva: [11186, 1898], castle_e: [10416, 1448] /* moved Dec 2 2026 onto the painted castlee plateau */,
-    rome: [10208, 2861], beaches: [10208, 3578], tuscany: [11642, 2431],
-    pisa: [12236, 1918] /* moved Dec 2 2026: the painting paints no tower, the sprite stands on its green field */, venice: [13616, 2208], berlin: [11928, 1499],
-    observatory: [12116, 953] /* moved Dec 2 2026 onto the painted observatory plateau */, greek: [13075, 1069], lighthouse: [14096, 3578] /* moved Dec 2 2026 onto the painted rocky point by the plaza */
+  // Coordinates are measured on the 1536 x 865 reference, at the foot of each facade.
+  const point = (u, v) => [X0 + Math.round(u * TW * T / 1536), Y0 + Math.round(v * TH * T / 865)];
+  const atlas = {
+    station:[218,135], dutch:[197,290], london:[365,446], harbor:[193,381],
+    castle_w:[503,312], paris:[165,651], provence:[553,594], barcelona:[492,789],
+    alps:[620,91], alpine_village:[560,156], pine_forest:[682,222], tunnel:[755,80],
+    tunnel2:[755,157], black_forest:[932,208], geneva:[842,436], castle_e:[778,311],
+    rome:[708,689], pantheon:[767,689], beaches:[638,816], tuscany:[941,621],
+    pisa:[1148,622], venice:[1355,490], berlin:[1008,315], observatory:[1104,122],
+    greek:[1406,121], lighthouse:[1381,797], airfield:[303,148], ferry:[105,350]
   };
+  const Z = Object.fromEntries(Object.entries(atlas).map(([key,p]) => [key,point(...p)]));
   const LOOP = ['station', 'dutch', 'alpine_village', 'tunnel', 'observatory', 'berlin',
-    'venice', 'pisa', 'tuscany', 'rome', 'barcelona', 'provence', 'paris', 'london', 'station'];
+    'venice', 'pisa', 'tuscany', 'rome', 'barcelona', 'provence', 'paris', 'london'];
+  const platform = key => [Z[key][0], Z[key][1] + 38];
 
   const GATE = [4624, 1910];
   const FLIGHT = [GATE, Z.station];
@@ -33,515 +33,100 @@ window.E2Euro = (() => {
   const FERRY_DUR = 30;
   let ferryCar = null, ferryRide = null;
 
+  // Rebuild the eastern terrain in the same tile grid used for E2 movement and drawing.
+  function terrain(M, trees, K) {
+    const { OCEAN, SHALLOW, LAKE, SAND, GRASS, FOREST, PATH, SNOW } = K;
+    const set = (x,y,t) => { M.tiles[(TY0+y)*M.w+TX0+x] = t; };
+    const tile = (x,y) => M.tiles[(TY0+y)*M.w+TX0+x];
+    const px = u => Math.round(u*TW/1536), py = v => Math.round(v*TH/865);
+    const inside = (u,v,poly) => {
+      let yes = false;
+      for (let i=0,j=poly.length-2; i<poly.length; j=i,i+=2) {
+        const x=poly[i], y=poly[i+1], a=poly[j], b=poly[j+1];
+        if ((y>v)!==(b>v) && u < x+(v-y)*(a-x)/(b-y)) yes=!yes;
+      }
+      return yes;
+    };
+    const coast = [17,176,64,104,166,36,340,28,408,6,560,21,605,5,665,25,825,10,949,28,1020,6,1190,21,1244,58,1364,20,1452,66,1510,178,1487,240,1530,397,1496,446,1528,515,1490,589,1510,679,1446,717,1270,708,1210,758,1174,735,1152,694,1110,771,1000,805,858,842,750,818,650,845,556,822,475,849,381,821,290,811,235,775,158,799,135,750,50,709,30,603,73,517,57,473,112,459,123,353,148,303,110,293,76,320,68,371,22,327,69,226];
+    const bay = [473,395,590,384,653,332,703,375,691,447,763,469,917,463,976,499,924,515,740,541,698,572,627,511,475,508];
+    const ridge = [320,64,397,0,1178,0,1196,53,1030,82,958,176,733,155,608,193,451,158];
+    const oval = (u,v,x,y,w,h) => ((u-x)/w)**2+((v-y)/h)**2 < 1;
+    for (let y=TY0; y<M.h; y++) M.tiles.fill(OCEAN,y*M.w+TX0,(y+1)*M.w);
+    for (let y=0;y<TH;y++) for (let x=0;x<TW;x++) {
+      const u=(x+.5)*1536/TW,v=(y+.5)*865/TH;
+      const island=oval(u,v,1380,794,67,42);
+      if (!island && !inside(u,v,coast)) continue;
+      let t=GRASS;
+      if (v>790 || (v>688 && u>1210 && !island)) t=SAND;
+      if (inside(u,v,ridge)) t=SNOW;
+      else if (u>390 && u<1050 && v<283) t=FOREST;
+      if (inside(u,v,bay) || oval(u,v,853,261,37,22) || oval(u,v,918,122,36,26)) t=LAKE;
+      set(x,y,t);
+    }
+    // Rasterize connected paths with round joins, also used for rivers and canals.
+    function line(t,r,coords) {
+      for (let i=2;i<coords.length;i+=2) {
+        const a=px(coords[i-2]),b=py(coords[i-1]),c=px(coords[i]),d=py(coords[i+1]);
+        const steps=Math.max(1,Math.abs(c-a),Math.abs(d-b));
+        for(let n=0;n<=steps;n++) {
+          const x=Math.round(a+(c-a)*n/steps),y=Math.round(b+(d-b)*n/steps);
+          for(let j=-r;j<=r;j++) for(let k=-r;k<=r;k++) if(j*j+k*k<=r*r+1) set(x+k,y+j,t);
+        }
+      }
+    }
+    for(const route of [
+      [103,390,105,296,199,294,263,315,237,367,246,441,201,538],
+      [114,679,334,679,385,706,776,697,1156,666,1174,735],
+      [313,500,468,500,594,490],[444,396,653,389],
+      [635,184,587,250,643,282,661,354],[1226,57,1206,196,1250,258,1350,315,1328,406],
+      [1205,402,1343,415,1455,405],[1200,498,1473,501],[1201,552,1459,552],
+      [1256,408,1256,550],[1320,412,1320,552],[1402,407,1402,550]
+    ]) line(LAKE,1,route);
+    for(let y=1;y<TH-1;y++) for(let x=1;x<TW-1;x++) {
+      if(tile(x,y)===OCEAN && [tile(x-1,y),tile(x+1,y),tile(x,y-1),tile(x,y+1)].some(t=>t>=SAND)) set(x,y,SHALLOW);
+    }
+    for(const route of [
+      [105,350,193,350,193,399,221,477,165,539,165,663,300,663,382,721,492,801,635,801,735,765,735,702,870,644,946,640,1060,625,1148,636,1250,619,1444,619],
+      [193,350,193,304,219,276,219,150,337,149,440,183,568,171,645,192,755,167,936,197,1036,135,1104,137,1170,153,1240,202,1336,204,1406,135],
+      [193,399,312,400,365,460,463,460,536,460,463,460,463,562,553,608,610,687,735,702],
+      [300,663,300,574,395,574,463,562],[313,400,354,326,438,324,503,338,592,318,657,328,707,314,778,332,863,332,941,319,1008,331,1090,310,1191,310,1336,287,1453,270],
+      [503,338,486,399,463,460],[592,318,541,231,568,171],[755,167,755,94,620,105,568,171],
+      [778,332,800,396,842,448,916,445,1000,445,1134,445,1191,475,1280,480,1355,507,1441,507],
+      [936,197,936,222,941,319,974,384,1090,382,1090,310,1104,137],
+      [1191,310,1191,475,1150,520,1148,636],[946,640,946,546,1039,498,1090,445],
+      [1336,204,1336,287,1390,353,1441,416,1441,507,1428,619],[492,801,463,712,553,608]
+    ]) line(PATH,1,route);
+    // Tile foundations keep water collision, walk animation and paving consistent.
+    const W=window.E2World;
+    for(const d of W.WALKABLE) if(d.x>=X0) {
+      for(let y=d.y>>4;y<Math.ceil((d.y+d.h)/16);y++) for(let x=d.x>>4;x<Math.ceil((d.x+d.w)/16);x++) M.tiles[y*M.w+x]=PATH;
+    }
+    // Paving over a canal bend can leave a lone water tile in a square.
+    for(let y=1;y<TH-1;y++) for(let x=1;x<TW-1;x++) {
+      if(tile(x,y)===LAKE && [tile(x-1,y),tile(x+1,y),tile(x,y-1),tile(x,y+1)].every(t=>t>=SAND)) set(x,y,PATH);
+    }
+    const result=trees.filter(([x])=>x<X0);
+    for(let y=2;y<TH-2;y++) for(let x=2;x<TW-2;x++) {
+      const t=tile(x,y), seed=(Math.imul(x+73,73856093)^Math.imul(y+19,19349663))>>>0;
+      if(t!==FOREST && t!==GRASS && t!==SNOW) continue;
+      if(seed%100 >= (t===FOREST?22:t===SNOW?5:3)) continue;
+      if([tile(x-1,y),tile(x+1,y),tile(x,y-1),tile(x,y+1)].includes(PATH)) continue;
+      result.push([(TX0+x)*16+8,(TY0+y)*16+8,t===GRASS?0:1]);
+    }
+    return result;
+  }
   function install() {
     const W = window.E2World;
     if (!W || W._euro) return;
-    W._euro = true;
-    W._euro2 = true;
-
-    const D = W.DECALS, P = W.PROPS, Pl = W.PLACES, V = W.VEHICLES;
-    W.SPOTS = W.SPOTS || [];
-    const Sp = W.SPOTS;
-
-    const dec = (t, x, y, w, h, extra) => { D.push(Object.assign({ t, x, y, w, h }, extra || {})); };
-    const prop = (name, x, y, sw, sh, fr) => { const a = [name, x, y, sw || 0, sh || 0]; if (fr != null) a.push(fr); P.push(a); };
-    const place = (id, name, x, y, r) => Pl.push([id, name, x, y, r || 90]);
-    const spot = (x, y, r, label, what, lines) => Sp.push({ x, y, r, label, what, name: 'me', lines, li: 0, room: null });
-
-    /* footX/footY = ground point at the middle of the facade. */
-    const bld = (id, file, footX, footY, iw, ih, sol) => {
-      const w = Math.round(iw / S), h = Math.round(ih / S);
-      const x = Math.round(footX - w / 2), y = Math.round(footY - h);
-      const solids = sol || [[Math.round(w * 0.18), h - 22, Math.round(w * 0.64), 20]];
-      W.BUILDINGS.push({ id, x, y, w, h, img: file.indexOf('?') >= 0 ? file : file + '?v=1', door: null, solids });
-      return { x, y, w, h, footX, footY };
-    };
-    const baseSol = (iw, ih, frac, bh) => {
-      const w = Math.round(iw / S), h = Math.round(ih / S);
-      const bw = Math.round(w * (frac || 0.55));
-      return [[Math.round((w - bw) / 2), h - (bh || 20), bw, bh || 20]];
-    };
-
-    /* ---- fields, plazas, docks (under the new larger footprints) ---- */
-    dec('tulips', 7864, 984, 360, 240, { k: 1 });
-    dec('tulips', 8104, 1064, 240, 180, { k: 3 });
-    dec('lavender', 8544, 2404, 360, 200);
-    dec('lavender', 8764, 2624, 280, 200);
-    dec('vineyard', 11384, 2224, 380, 260);
-    dec('vineyard', 11584, 2484, 280, 200);
-    dec('vineyard', 11744, 1324, 260, 180);
-    dec('plaza', 7724, 1184, 260, 120);             /* station plaza */
-    dec('cobble', 7724, 1284, 260, 40);
-    dec('plaza', 7644, 2344, 280, 180);             /* Paris square (shifted +60 Dec 1 2026, clear of the painted town) */
-    /* London square decal removed Dec 1 2026: inside the painted Harbour Town. */
-    dec('plaza', 9964, 2684, 360, 200);             /* Rome square */
-    dec('plaza', 12604, 2164, 280, 140);            /* Venice campo */
-    dec('plaza', 11704, 1344, 280, 140);            /* Berlin */
-    dec('plaza', 9024, 904, 280, 140);             /* Alpine village */
-    dec('plaza', 12344, 864, 220, 120);            /* Observatory terrace */
-    dec('plaza', 12904, 944, 260, 140);            /* Greek plaza */
-    dec('plaza', 8064, 3064, 240, 160);             /* Barcelona */
-    dec('plaza', 11604, 2084, 200, 140);            /* Pisa */
-    dec('dock', 12644, 2344, 120, 20);
-    dec('dock', 10044, 3644, 110, 20);
-    dec('dock', FERRY_EURO.pier[0], FERRY_EURO.pier[1], FERRY_EURO.pier[2], FERRY_EURO.pier[3]); /* Euroville ferry terminal, London harbour */
-    dec('dock', FERRY_E2.pier[0], FERRY_E2.pier[1], FERRY_E2.pier[2], FERRY_E2.pier[3]); /* E2 ferry dock, east cape */
-
-    dec('tulips', 7944, 904, 200, 140, { k: 2 });
-    dec('lavender', 8964, 2504, 240, 160);
-    dec('lavender', 8564, 2744, 200, 140);
-    dec('vineyard', 11304, 2344, 220, 160);
-    dec('vineyard', 11904, 2504, 200, 150);
-    dec('wheat', 8864, 2024, 300, 180);
-    dec('wheat', 9464, 2624, 260, 160);
-    dec('wheat', 10904, 3024, 280, 180);
-    dec('farmland', 8664, 1724, 240, 160);
-    dec('farmland', 10664, 2024, 260, 160);
-    dec('farmland', 9664, 3224, 220, 140);
-    dec('cobble', 7644, 2524, 200, 36);
-    /* London cobble removed Dec 1 2026: inside the painted Harbour Town. */
-    dec('cobble', 9964, 2884, 220, 36);
-    dec('cobble', 12604, 2304, 200, 28);
-    dec('cobble', 11704, 1484, 180, 28);
-    dec('plaza', 8744, 1504, 160, 120);
-    dec('plaza', 10984, 1284, 160, 120);
-    dec('dock', 10144, 3704, 120, 18);
-
-    /* ---- landmark buildings (image sizes from the keyed sprites) ---- */
-    const [sx, sy] = Z.station;
-    /* euro-station sprite retired Dec 2 2026: the painted station band is the station now; the square and airfield stay south of it. */
-
-    const [dx, dy] = Z.dutch;
-    bld('euro-mill-1', 'euro-windmill.webp', dx - 90, dy - 8, 323, 520, baseSol(323, 520, 0.4, 18));
-    bld('euro-mill-2', 'euro-windmill.webp', dx + 50, dy - 24, 323, 520, baseSol(323, 520, 0.4, 18));
-    bld('euro-mill-3', 'euro-windmill.webp', dx - 10, dy + 50, 323, 520, baseSol(323, 520, 0.4, 18));
-    bld('euro-mill-4', 'euro-windmill.webp', dx + 120, dy + 20, 323, 520, baseSol(323, 520, 0.4, 18));
-
-    const [lx, ly] = Z.london;
-    bld('euro-bigben', 'euro-bigben.webp', lx - 30, ly, 242, 520, baseSol(242, 520, 0.7, 22));
-    bld('euro-bridge', 'euro-towerbridge.webp', lx + 170, ly + 70, 520, 262, [
-      [16, 80, 50, 28], [160, 80, 50, 28]
-    ]);
-
-    const [cw, cwy] = Z.castle_w;
-    bld('euro-castle-w', 'euro-castle-west.webp', cw, cwy, 520, 373, [[30, 130, 190, 32]]);
-
-    const [px, py] = Z.paris;
-    bld('euro-eiffel', 'euro-eiffel.webp', px, py, 248, 520, baseSol(248, 520, 0.7, 18));
-
-    const [prv, prvy] = Z.provence;
-    bld('euro-provence-villa', 'euro-villa.webp', prv, prvy, 520, 383, [[24, 110, 170, 26]]);
-
-    const [bx, by] = Z.barcelona;
-    bld('euro-sagrada', 'clear1.webp', 8026, 3420, 419, 365, []); /* invisible: carries the Sagrada door over the painted tower (Dec 2 2026, the harbour-house pattern) */
-    /* euro-pier-bcn retired Dec 2 2026: the painted Barcelona beach has its own shore. */
-
-    const [av, avy] = Z.alpine_village;
-    bld('euro-chalet-1', 'euro-chalet.webp', av - 90, avy - 10, 520, 378, [[20, 80, 120, 20]]);
-    /* euro-chalet-2 retired Dec 2 2026: the painted Alpine Village band has its own chalets; chalet-1 (the fondue chalet) stays. */
-    /* euro-chalet-3 retired Dec 2 2026: the painted Alpine Village band has its own chalets; chalet-1 (the fondue chalet) stays. */
-    /* euro-chalet-4 retired Dec 2 2026: the painted Alpine Village band has its own chalets; chalet-1 (the fondue chalet) stays. */
-    /* euro-chalet-5 retired Dec 2 2026: the painted Alpine Village band has its own chalets; chalet-1 (the fondue chalet) stays. */
-
-    const [tn, tny] = Z.tunnel;
-    bld('euro-tunnel-1', 'euro-tunnel.webp', tn, tny, 520, 327, [[20, 80, 180, 28]]);
-    /* euro-tunnel-2 removed (Dave, Nov 29 2026): the second tunnel facade sat
-       right on top of the Observatory. The Alpine Tunnel (euro-tunnel-1) stays. */
-
-    const [bf, bfy] = Z.black_forest;
-    /* euro-castle-bf sprite retired Dec 2 2026: the painted Black Forest band has its own manor; the place and spot follow Z.black_forest onto it. */
-
-    const [ce, cey] = Z.castle_e;
-    bld('euro-castle-e', 'euro-castle-west.webp', ce, cey, 520, 373, [[30, 130, 190, 32]]);
-
-    const [rx, ry] = Z.rome;
-    bld('euro-colosseum', 'euro-colosseum.webp', rx - 40, ry, 520, 394, [[30, 120, 180, 40]]);
-    bld('euro-pantheon', 'euro-pantheon.webp', rx + 180, ry + 10, 520, 465, [[30, 130, 160, 30]]);
-
-    const [tx, ty] = Z.tuscany;
-    /* euro-villa-1 moved north-west off the Italy painting's edge (Dave,
-       Dec 1 2026, with a screenshot: the sprite sat on flat tiles crowding
-       the painted section). It now stands in open Tuscany countryside. */
-    bld('euro-villa-1', 'euro-villa.webp', 11480, 2290, 520, 383, [[24, 110, 170, 26]]);
-    const [ps, psy] = Z.pisa;
-    bld('euro-pisa', 'euro-pisa.webp', ps, psy, 195, 520, baseSol(195, 520, 0.55, 20));
-
-    const [vx, vy] = Z.venice;
-    /* euro-campanile retired Dec 2 2026: the painted Venice band has its own campanile. */
-    /* euro-venice building retired Dec 2 2026: the painted Venice band has its own palazzi. */
-
-    const [bl, bly] = Z.berlin;
-    bld('euro-brandenburg', 'euro-brandenburg.webp', bl, bly, 520, 411, [
-      [8, 140, 50, 28], [170, 140, 50, 28]
-    ]);
-
-    const [ob, oby] = Z.observatory;
-    bld('euro-observatory', 'euro-observatory.webp', ob, oby, 359, 520, baseSol(359, 520, 0.6, 24));
-
-    const [gk, gky] = Z.greek;
-    /* euro-temple + the five white houses retired Dec 2 2026: the painted Greek band has its own village and ruins. */
-
-
-
-
-
-
-    const [lh, lhy] = Z.lighthouse;
-    bld('euro-lighthouse', 'euro-lighthouse.webp', lh, lhy, 211, 520, baseSol(211, 520, 0.55, 22));
-
-    const [bh, bhy] = Z.beaches;
-    bld('euro-pier-beach', 'euro-pier.webp', bh - 40, bhy + 40, 520, 227, [[10, 60, 200, 18]]);
-
-    /* viaducts along the express (decorative, not M.rail) */
-    bld('euro-viaduct-1', 'euro-viaduct.webp', 9664, 1024, 520, 183, [[16, 50, 28, 30], [80, 50, 28, 30], [150, 50, 28, 30], [210, 50, 28, 30]]);
-    bld('euro-viaduct-2', 'euro-viaduct.webp', 9864, 2224, 520, 183, [[16, 50, 28, 30], [80, 50, 28, 30], [150, 50, 28, 30], [210, 50, 28, 30]]);
-    bld('euro-viaduct-3', 'euro-viaduct.webp', 9364, 2924, 520, 183, [[16, 50, 28, 30], [80, 50, 28, 30], [150, 50, 28, 30], [210, 50, 28, 30]]);
-
-    /* shore sailboats are boardable vehicles (kind sailboat); no decorative double-sprite */
-    const euroSails = [
-      ['Sailboat Geneva 1', 10500, 2150], ['Sailboat Geneva 2', 10900, 2165], ['Sailboat Geneva 3', 11300, 2150],
-      ['Sailboat Med 1', 10208, 3878], ['Sailboat Med 2', 10008, 3878], ['Sailboat Med 3', 10408, 3878], ['Sailboat Med 4', 9808, 3778],
-      ['Sailboat Thames 1', 7371, 2431], ['Sailboat Thames 2', 7271, 2444],
-      ['Sailboat Harbour', 7194, 1662],
-      ['Sailboat Barcelona', 8224, 3404],
-      ['Sailboat Aegean 1', 12664, 3360], ['Sailboat Aegean 2', 12707, 3509]
-    ];
-    euroSails.forEach(([name, x, y]) => V.push([name, 'sailboat', '#c9a26a', '#f4ead2', x, y]));
-
-    /* modest filler props, lamps, benches, beach kit, gondolas, the way-sign */
-    prop('fountain', sx + 130, sy - 10, 40, 16);
-    prop('lamp', sx - 90, sy - 8, 6, 4); prop('lamp', sx + 90, sy - 8, 6, 4);
-    prop('bench', sx - 70, sy + 12, 26, 6);
-    /* Paris filler props (bench/fountain/flowers at px,py) retired Dec 1 2026: the painted Paris band has its own fountains and street furniture. */
-    prop('lamp', lx - 80, ly + 8, 6, 4); prop('bench', lx + 90, ly + 8, 26, 6);
-    prop('fountain', av + 10, avy + 8, 40, 16);
-    prop('lamp', rx - 120, ry + 16, 6, 4); prop('bench', rx + 80, ry + 20, 26, 6);
-    prop('gondola', vx - 10, vy + 70, 0, 0, 0);
-    prop('gondola', vx + 50, vy + 90, 0, 0, 1);
-    prop('gondola', vx + 110, vy + 60, 0, 0, 2);
-    prop('gondola', vx - 50, vy + 100, 0, 0, 0);
-    prop('umbrella', bh - 80, bhy - 10, 4, 3);
-    prop('towel', bh - 50, bhy + 8, 0, 0, 0);
-    prop('umbrella', bh + 20, bhy - 6, 4, 3, 1);
-    prop('towel', bh + 50, bhy + 10, 0, 0, 1);
-    prop('umbrella', bh + 100, bhy - 14, 4, 3);
-    prop('umbrella', bh - 140, bhy + 4, 4, 3, 1);
-    prop('bench', bh - 10, bhy + 16, 26, 6);
-    prop('flowers', dx - 20, dy + 70);
-    prop('flowers', bx - 40, by + 16); prop('flowers', prv - 60, prvy + 20);
-    prop('euroWaySign', GATE[0] - 20, GATE[1] - 32, 20, 8);
-    prop('pineTree', Z.pine_forest[0] - 40, Z.pine_forest[1], 16, 10);
-    prop('pineTree', Z.pine_forest[0] + 30, Z.pine_forest[1] + 20, 16, 10);
-    prop('pineTree', Z.pine_forest[0] + 80, Z.pine_forest[1] - 10, 16, 10);
-    prop('pineTree', Z.alps[0] - 80, Z.alps[1] + 80, 16, 10);
-    prop('pineTree', Z.alps[0] + 40, Z.alps[1] + 100, 16, 10);
-    prop('alpineChalet', Z.alps[0] - 18, Z.alps[1] - 8, 28, 10);
-    prop('euroWaySign', Z.alps[0] + 28, Z.alps[1] + 6, 20, 8);
-    prop('sign', Z.alps[0] + 22, Z.alps[1] + 28, 8, 4);
-
-    const extras = [
-      ['tree', 7964, 1524], ['tree', 8664, 2224], ['tree', 9464, 2324],
-      ['tree', 11064, 2224], ['tree', 12264, 1724],
-      ['bush', 7784, 2384], ['bush', 10164, 2804], ['bush', 12664, 2244]
-    ];
-    for (const [n, x, y] of extras) prop(n, x, y);
-
-    /* ---- town streets: unique Main-Street shops (no repeated filler houses) ---- */
-    const shop = (id, file, x, y, iw, ih, look, lines) => {
-      const w = Math.round(iw / S), h = Math.round(ih / S);
-      const sol = [[Math.round(w * 0.16), h - 22, Math.round(w * 0.68), 20]];
-      bld(id, file, x, y, iw, ih, sol);
-      if (look) spot(x, y + 8, 40, 'Look at', look, lines || ['A busy little shop.']);
-    };
-
-    /* paved streets / plazas under the shopfronts (organic, not grids) */
-    dec('plaza', 7424, 2544, 1100, 220);
-    dec('cobble', 7424, 2612, 1100, 48);
-    dec('plaza', 8504, 1746, 740, 180);
-    dec('cobble', 8504, 1834, 740, 40);
-    dec('plaza', 8264, 1164, 560, 240);
-    dec('cobble', 8264, 1252, 540, 40);
-    dec('plaza', 9864, 3024, 940, 200);
-    dec('cobble', 9864, 3112, 940, 44);
-    dec('plaza', 12484, 1924, 720, 180);
-    dec('cobble', 12484, 2012, 700, 40);
-    dec('plaza', 11624, 1604, 840, 200);
-    dec('cobble', 11624, 1692, 840, 44);
-    dec('plaza', 8364, 3084, 720, 180);
-    dec('cobble', 8364, 3192, 700, 40);
-    dec('plaza', 8864, 1204, 860, 180);
-    dec('cobble', 8864, 1280, 860, 40);
-    dec('plaza', 12684, 1364, 500, 260);
-    dec('cobble', 12684, 1452, 400, 36);
-    dec('plaza', 8524, 2684, 420, 160);
-    dec('cobble', 8524, 2772, 400, 36);
-    dec('plaza', 9264, 2064, 400, 140);
-    dec('cobble', 9264, 2132, 360, 32);
-    dec('plaza', 11404, 2564, 500, 160);
-    dec('cobble', 11404, 2652, 500, 36);
-
-    /* Paris, curving street south of the Tower */
-    shop('euro-shop-librairie', 'euro-shop-librairie.webp', 7544, 2654, 600, 443, 'the bookshop', ['Librairie shelves, floor to ceiling. The stairs creak on purpose.']);
-    /* euro-shop-cafe-paris retired Dec 1 2026: the Paris painting has its own cafes; Cafe Lumiere lives on as the painted terrace spot. */
-    shop('euro-shop-boulangerie', 'euro-shop-boulangerie.webp', 8104, 2659, 496, 500, 'the boulangerie', ['Warm bread, a striped awning, and a very serious baker.']);
-    shop('euro-shop-boutique', 'euro-shop-boutique.webp', 8344, 2639, 456, 500, 'the boutique', ['Atelier in the window. The mannequins have better coats than you.']);
-    shop('euro-shop-crepe', 'euro-shop-crepe.webp', 7784, 2814, 479, 387, 'the crêpe stand', ['Butter, sugar, maybe Nutella. The line is the point.']);
-    prop('lamp', 7664, 2684, 6, 4); prop('lamp', 7964, 2694, 6, 4); prop('lamp', 8224, 2674, 6, 4);
-    prop('bench', 7704, 2702, 26, 6); prop('bench', 8004, 2714, 26, 6); prop('flowers', 7904, 2694);
-
-    /* London, street east of Big Ben, phone box on the corner */
-    shop('euro-shop-pub', 'euro-shop-pub.webp', 8684, 1846, 508, 499, 'The Crown', ['A proper pub. The sign swings, the windows glow.']);
-    shop('euro-shop-teashop', 'euro-shop-teashop.webp', 8964, 1831, 600, 460, 'the tea shop', ['Steep & Co. Teapots in the window, scones in the air.']);
-    shop('euro-prop-phonebox', 'euro-prop-phonebox.webp', 8444, 1826, 107, 220, 'the red phone box', ['It still works. Maybe. The paint definitely works.']);
-    shop('euro-prop-phonebox-2', 'euro-prop-phonebox.webp', 8604, 1871, 107, 220, null, null);
-    prop('lamp', 8564, 1856, 6, 4); prop('lamp', 8824, 1856, 6, 4); prop('bench', 8804, 1874, 26, 6);
-
-    /* ---- Harbour Town (Dave, Nov 30 2026): the ferry landing rebuilt from his
-       Mediterranean harbour picture: dock, fountain plaza, clock tower, church
-       on the rise, market stalls, red-roof houses, a river east to the lake,
-       and a lighthouse on the south point. London moved east across the river. ---- */
-    /* harbour street decals removed Dec 1 2026: under the painted Harbour Town. */
-    dec('dock', 5372, 1884, 170, 26);               /* second dock finger */
-    /* euro-campanile-harbor removed Dec 1 2026: the painted town has its own clock tower. */
-    /* euro-church-harbor removed Dec 1 2026: the painted Harbour Town has its own church. */
-    /* the five harbour house sprites and the harbour lighthouse removed Dec 1 2026: the painted town replaces them. */
-    bld('euro-harbour-house', 'clear1.webp', 7853, 2293, 419, 365, []); /* invisible: carries the Harbour House door over the painted big house. footX/footY are the footprint's bottom centre, so this puts the door at (7853, 2293), the painted door on the south terrace (fixed Dec 1 2026: it used to sit at (7760, 2131), up on the roof's north edge, where no player would find it) */
-    /* harbour dressing props removed Dec 1 2026: the painting has its own. */
-    place('euro-harbor', 'Harbour Town', 7514, 1784, 400);
-    V.push(['Sailboat Harbour 2', 'sailboat', '#c9a26a', '#f4ead2', 5352, 1854]);
-
-    /* Dutch, cheese, flowers and bikes east of the mills */
-    shop('euro-shop-cheese', 'euro-shop-cheese.webp', 8344, 1244, 363, 500, 'the cheese shop', ['Kaas. Wheels in the window, a smell you can follow.']);
-    /* euro-shop-flowers retired Dec 2 2026: the painted Dutch band grows its own tulips. */
-    shop('euro-shop-bikes', 'euro-shop-bikes.webp', 8544, 1384, 596, 500, 'the bike shop', ['Fiets. A workshop that smells like oil and spring.']);
-    prop('lamp', 8444, 1264, 6, 4); prop('bench', 8464, 1280, 26, 6); prop('flowers', 8564, 1254);
-
-    /* Rome, a slightly curved street south of the Colosseum */
-    shop('euro-shop-pizzeria', 'euro-shop-pizzeria.webp', 10004, 3104, 522, 499, 'Pizzeria Roma', ['The oven is older than the waiter, and twice as proud.']);
-    shop('euro-shop-gelateria', 'euro-shop-gelateria.webp', 10284, 3134, 573, 500, 'the gelateria', ['A row of colours. The pistachio is not messing around.']);
-    shop('euro-shop-trattoria', 'euro-shop-trattoria.webp', 10564, 3094, 552, 500, 'Trattoria Nonna', ['Vines on the wall, sauce in the air, a table if you ask nicely.']);
-    prop('lamp', 10124, 3124, 6, 4); prop('lamp', 10424, 3142, 6, 4); prop('bench', 10164, 3144, 26, 6); prop('fountain', 10384, 3152, 40, 16);
-
-    /* Tuscany, enoteca below the villa */
-    shop('euro-shop-winery', 'euro-shop-winery.webp', 11604, 2664, 551, 499, 'the enoteca', ['Barrels, a chalk menu, and a very patient cat.']);
-    prop('lamp', 11744, 2674, 6, 4); prop('bench', 11724, 2688, 26, 6);
-
-    /* Venice, a little street north of the campo, facing the canals */
-    shop('euro-shop-masks', 'euro-shop-masks.webp', 12604, 2004, 422, 500, 'the mask shop', ['Maschere. A gold one stares back at you.']);
-    shop('euro-shop-glass', 'euro-shop-glass.webp', 12904, 2024, 572, 500, 'the glass shop', ['Vetro. Vases like trapped water and light.']);
-    prop('lamp', 12744, 2032, 6, 4); prop('bench', 12764, 2044, 26, 6);
-
-    /* Berlin, bakery, a currywurst stand, and a beer garden */
-    shop('euro-shop-bakery-de', 'euro-shop-bakery-de.webp', 11744, 1704, 524, 500, 'the bakery', ['Bäckerei. Pretzels in the window, rye in the oven.']);
-    shop('euro-shop-currywurst', 'euro-shop-currywurst.webp', 11984, 1744, 480, 370, 'the currywurst stand', ['A yellow kiosk, a paper tray, no need for a speech.']);
-    shop('euro-shop-beergarden', 'euro-shop-beergarden.webp', 12244, 1684, 600, 398, 'the beer garden', ['Biergarten benches, a shade of trees, a very large mug.']);
-    prop('lamp', 11884, 1724, 6, 4); prop('lamp', 12144, 1724, 6, 4); prop('bench', 11904, 1740, 26, 6);
-
-    /* Barcelona, tapas and the fruit market east of the Sagrada */
-    shop('euro-shop-tapas', 'euro-shop-tapas.webp', 8484, 3209, 543, 500, 'the tapas bar', ['Ham in the window, tiles on the wall, a stool if you are lucky.']);
-    /* euro-shop-mercado retired Dec 2 2026: the painted Barcelona band has its own market street. */
-    prop('lamp', 8624, 3214, 6, 4); prop('bench', 8644, 3228, 26, 6);
-
-    /* Alpine Village, chocolate, ski hire, fondue chalet south of the houses */
-    shop('euro-shop-chocolate', 'euro-shop-chocolate.webp', 8984, 1284, 600, 472, 'the chocolate shop', ['Chocolat. Snow on the roof, cocoa in the doorway.']);
-    shop('euro-shop-ski', 'euro-shop-ski.webp', 9264, 1304, 600, 452, 'the ski shop', ['Ski Hire. The window is mostly skis, honestly.']);
-    shop('euro-shop-fondue', 'euro-shop-fondue.webp', 9544, 1274, 600, 399, 'the fondue chalet', ['String lights, melted cheese, and a very happy cowbell.']);
-    prop('lamp', 9124, 1304, 6, 4); prop('lamp', 9404, 1312, 6, 4); prop('bench', 9144, 1320, 26, 6);
-
-    /* Greek cape, taverna and souvenirs on the shore below the temple */
-    shop('euro-shop-taverna', 'euro-shop-taverna.webp', 13400, 1150, 600, 470, 'the taverna', ['White walls, a blue door, and the smell of the sea in the grill.']);
-    shop('euro-shop-souvenir', 'euro-shop-souvenir.webp', 13100, 1100, 494, 500, 'the souvenir shop', ['Plates, postcards, and a little blue-eye charm for luck.']);
-    prop('lamp', 12904, 1464, 6, 4); prop('bench', 12924, 1480, 26, 6);
-
-    /* Provence, a lavender shop by the villa */
-    shop('euro-shop-lavender', 'euro-shop-lavender.webp', 8644, 2784, 600, 463, 'the lavender shop', ['Lavande soap, bundles, and a field that goes on forever.']);
-    prop('flowers', 8784, 2794); prop('bench', 8804, 2804, 26, 6);
-
-    /* Lake Geneva, a lakeside café on the south shore */
-    shop('euro-shop-lakeside', 'euro-shop-lakeside.webp', 9384, 2144, 526, 500, 'Café Lac', ['A pavilion by the water. The swans are regulars.']);
-    prop('lamp', 9524, 2152, 6, 4); prop('bench', 9544, 2164, 26, 6);
-
-    /* lamps, fences, palms, more beach kit and street furniture */
-    const lamps = [
-      [px - 90, py + 20], [px + 90, py + 20], [px + 160, py + 24],
-      [lx - 50, ly + 16], [lx + 70, ly + 16],
-      [rx - 80, ry + 24], [rx + 140, ry + 24],
-      [vx - 120, vy + 20], [vx + 160, vy + 40],
-      [bl - 80, bly + 16], [bl + 80, bly + 16],
-      [bx - 80, by + 16], [sx - 40, sy + 8], [sx + 40, sy + 8],
-      [av - 60, avy + 16], [prv + 40, prvy + 16]
-    ];
-    lamps.forEach(p => prop('lamp', p[0], p[1], 6, 4));
-    [[px + 40, py + 40], [lx - 20, ly + 40], [rx + 40, ry + 50], [bl + 20, bly + 40]].forEach(p => prop('bench', p[0], p[1], 26, 6));
-    [[px + 200, py + 40], [lx - 160, ly + 40], [cw + 80, cwy + 20], [ce + 80, cey + 20], [prv - 40, prvy + 40]].forEach(p => { prop('fence', p[0], p[1]); prop('fence', p[0] + 30, p[1]); });
-    /* palms and umbrellas along the golden beaches */
-    [[bh - 120, bhy + 20], [bh - 40, bhy + 40], [bh + 40, bhy + 16], [bh + 120, bhy + 36],
-     [bh + 200, bhy + 10], [bh - 200, bhy + 8], [lh - 80, lhy + 40], [lh + 70, lhy + 30]].forEach(p => prop('palm', p[0], p[1]));
-    [[bh - 160, bhy + 8], [bh + 70, bhy + 8], [bh + 160, bhy - 6], [bh - 30, bhy + 24]].forEach((p, i) => {
-      prop('umbrella', p[0], p[1], 4, 3, i & 1); prop('towel', p[0] + 16, p[1] + 10, 0, 0, i & 1);
-    });
-    /* extra pines on the alpine slopes */
-    for (const p of [[Z.alps[0] - 140, Z.alps[1] + 140], [Z.alps[0] + 80, Z.alps[1] + 160],
-                     [Z.alps[0] - 40, Z.alps[1] + 200], [Z.pine_forest[0] - 80, Z.pine_forest[1] + 40],
-                     [Z.pine_forest[0] + 120, Z.pine_forest[1] + 30], [bf - 80, bfy + 80], [bf + 100, bfy + 60]]) {
-      prop('pineTree', p[0], p[1], 16, 10);
+    W._euro = W._euro2 = true;
+    const Sp = W.SPOTS ||= [];
+    const resolve = p => typeof p === 'string' ? Z[p] : point(...p);
+    const prop = (name,x,y,w=0,h=0) => W.PROPS.push([name,x,y,w,h]);
+    const spot = (x,y,r,label,what,lines,snd) => Sp.push({x,y,r,label,what,lines,snd,name:'me',li:0,room:null});
+    function pave(x,y,w,h,t='plaza') {
+      W.DECALS.push({t,x,y,w,h});
+      W.WALKABLE.push({x,y,w,h});
     }
-    prop('fountain', rx + 40, ry + 30, 40, 16);
-    prop('fountain', bl + 20, bly + 16, 40, 16);
-    prop('flowers', lx - 40, ly + 24); prop('flowers', vx + 20, vy + 20);
-    prop('flowers', gk - 40, gky + 20); prop('flowers', av + 40, avy + 20);
-
-    /* ---- map labels ---- */
-    place('euroville', 'Euroville', sx, sy, 220);
-    place('euro-station', 'Euroville Express Station', sx, sy, 90);
-    place('euro-airfield', 'Airfield', sx + 170, sy + 50, 130);
-    place('euro-paris', 'Paris · Eiffel Tower', px, py, 340);
-    place('euro-london', 'London · Big Ben', lx, ly, 460);
-    place('euro-rome', 'Rome · Colosseum', rx, ry, 300);
-    place('euro-venice', 'Venice · Canals', vx, vy, 320);
-    place('euro-alps', 'Swiss Alps', Z.alps[0], Z.alps[1], 220);
-    place('euro-dutch', 'Dutch Tulip Fields', dx, dy, 480);
-    place('euro-barcelona', 'Barcelona · Sagrada Familia', bx, by, 460);
-    place('euro-tuscany', 'Tuscany & Pisa', ps, psy, 140);
-    place('euro-tuscany-town', 'Tuscany', tx, ty, 280);
-    place('euro-berlin', 'Berlin · Brandenburg Gate', bl, bly, 280);
-    place('euro-observatory', 'Northern Lights Observatory', ob, oby, 90);
-    place('euro-geneva', 'Lake Geneva', Z.geneva[0], Z.geneva[1], 340);
-    place('euro-beaches', 'Golden Beaches', bh, bhy, 180);
-    place('euro-lighthouse', 'Island Lighthouse', lh, lhy, 80);
-    place('euro-greek', 'Temple of the Cape', gk, gky, 520);
-    place('euro-provence', 'Provence Vineyards', prv, prvy, 280);
-    place('euro-village', 'Alpine Village', av, avy, 360);
-    place('euro-pine', 'Pine Forest', Z.pine_forest[0], Z.pine_forest[1], 80);
-    place('euro-tunnel', 'Alpine Tunnel', tn, tny, 80);
-    place('euro-blackforest', 'Black Forest Castle', bf, bfy, 90);
-    place('euro-castle-w', 'Countryside Castle', cw, cwy, 80);
-    place('euro-castle-e', 'Eastern Castle', ce, cey, 80);
-    place('euro-pantheon', 'The Pantheon', rx + 180, ry, 80);
-    place('ferry-e2', 'E2 Ferry Dock', FERRY_E2.stand[0], FERRY_E2.stand[1], 90);
-    place('ferry-euro', 'Euroville Ferry', FERRY_EURO.stand[0], FERRY_EURO.stand[1], 90);
-
-    /* Euroville welcome board: use the same mission UI as E2, with a short
-       tour that introduces the train, landmarks, interiors and return ferry. */
-    prop('euroWaySign', 7578, 1168);
-    spot(7578, 1184, 38, 'Read', 'the Euroville welcome board', [
-      'Start a little tour of Euroville: ride the Euro Express, visit Paris and London, then come home by ferry.',
-      'The train loops through the continent. Catch it at any station when it stops.'
-    ]);
-
-    prop('ferrySign', FERRY_E2.sign[0], FERRY_E2.sign[1]);
-    prop('ferrySign', FERRY_EURO.sign[0], FERRY_EURO.sign[1]);
-
-    if (W.WALKABLE) {
-      W.WALKABLE.push({ x: FERRY_E2.walk[0], y: FERRY_E2.walk[1], w: FERRY_E2.walk[2], h: FERRY_E2.walk[3] });
-      W.WALKABLE.push({ x: FERRY_EURO.walk[0], y: FERRY_EURO.walk[1], w: FERRY_EURO.walk[2], h: FERRY_EURO.walk[3] });
-    }
-
-    /* ---- flavor spots ---- */
-    spot(sx, sy + 8, 56, 'Read', 'the station board', ['Euroville Express. Welcome to the continent.', 'Twenty-five wonders, all on one island.']);
-    spot(px - 56, py + 10, 28, 'Look up at', 'the Eiffel Tower', ['Iron lace all the way up. Paris, obviously.']);
-    spot(lx - 50, ly + 12, 28, 'Look at', 'Big Ben', ['The clock is right twice a day. Maybe more.']);
-    spot(lx + 170, ly + 70, 40, 'Walk', 'Tower Bridge', ['The high walkway looks out over the water.']);
-    spot(rx - 70, ry + 14, 28, 'Walk the', 'Colosseum', ['Arches on arches. Bring water.']);
-    spot(rx + 230, ry + 14, 28, 'Visit', 'the Pantheon', ['A dome, a door, and a circle of light.']);
-    spot(vx + 40, vy + 40, 48, 'Watch', 'the gondolas', ['The canals smell like adventure and a little like lagoon.']);
-    spot(ob - 56, oby + 12, 28, 'Visit', 'the Observatory', ['On clear nights the sky here goes green and violet.']);
-    {
-      const pushFerry = (d, snd, what, lines) => {
-        const mk = (x, y, r) => Sp.push({ x, y, r, label: 'Take the ferry', what, name: 'me', lines, li: 0, room: null, snd });
-        const [px, py, pw, ph] = d.pier;
-        mk(px + pw / 2, py + ph / 2, Math.max(pw, ph) / 2 + 36);
-        mk(px + 20, py + ph / 2, 64);
-        mk(px + pw - 20, py + ph / 2, 64);
-        mk(d.stand[0], d.stand[1], 64);
-        mk(d.sign[0] + 16, d.sign[1] + 13, 52);
-        mk(d.moor[0], d.moor[1], 96);
-      };
-      pushFerry(FERRY_E2, 'ferry_to_euro', 'to Euroville', ['The Euroville ferry is free. All aboard for the sail east.']);
-      pushFerry(FERRY_EURO, 'ferry_to_e2', 'to E2', ['The E2 ferry is free. Settle in for the sail back to the island.']);
-    }
-    spot(GATE[0], GATE[1], 36, 'Read', 'the Euroville sign', ['Euroville this way, fly southeast, or take the ferry from the dock on the east cape.', 'The Plane at the east airfield can get you there.']);
-    spot(7966, 3432, 28, 'Look at', 'the Sagrada Familia', ['Towers like sandcastles that learned architecture.']);
-    spot(ps - 48, psy + 12, 26, 'Look at', 'the Leaning Tower', ['It is really leaning. Nobody is pretending.']);
-    spot(bl, bly + 8, 48, 'Stand under', 'the Brandenburg Gate', ['Walk through the columns. The quadriga is up top.']);
-    spot(lh, lhy + 8, 36, 'Visit', 'the island lighthouse', ['A little light at the edge of the Mediterranean.']);
-    spot(14216, 996, 44, 'Visit', 'the temple ruins', ['White marble and a hill breeze.']);
-    spot(bf, bfy + 8, 48, 'Look at', 'the Black Forest castle', ['Blue roofs over pale stone, just like the stories.']);
-    spot(cw, cwy + 88, 28, 'Look at', 'the countryside castle', ['Towers, banners, and a very serious gate.']); /* Dec 2 2026: moved from cw-60,cwy+12 to the castle's open front apron; the old point sits inside the painted castle's solid mass since the anchor moved onto the castlew painting, so its prompt could never fire (connectivity oracle) */
-    spot(ce, cey + 8, 44, 'Look at', 'the eastern castle', ['A twin keep watching the vineyards.']);
-    spot(dx, dy + 8, 48, 'Wander', 'the tulip fields', ['Four mills, a sea of colour.']);
-    spot(av, avy + 8, 44, 'Stroll', 'Alpine Village', ['Chalets, flower boxes, and a smell of pine.']);
-    Sp.push({ x: Z.alps[0] + 8, y: Z.alps[1] + 36, r: 48, label: 'Go', what: 'Skiing', name: 'me', lines: ['The lift is running. Downhill, trees, flags, try not to meet the yeti.'], li: 0, room: null, snd: 'ski_open' });
-
-    spot(tn, tny + 8, 36, 'Look into', 'the Alpine Tunnel', ['The Express disappears into the mountain.']);
-    spot(Z.geneva[0], Z.geneva[1], 48, 'Watch', 'Lake Geneva', ['Sailboats and a jet of water in the middle.']);
-    spot(bh, bhy, 48, 'Walk', 'the Golden Beaches', ['Palms, umbrellas, and the Mediterranean.']);
-    spot(prv, prvy + 8, 40, 'Wander', 'the vineyards', ['Lavender and vines, all the way to the sea.']);
-
-    V.push(['Euroville Ferry', 'ferry', '#3f7fbf', '', FERRY_E2.moor[0], FERRY_E2.moor[1]]);
-    V.push(['Euroville Plane', 'plane', '#2f6fe0', '#ffd23f', sx + 50, sy + 50]);
-    V.push(['Euroville Plane 2', 'plane', '#3fae5a', '#ffffff', sx + 108, sy + 50]);
-    V.push(['Euroville Plane 3', 'plane', '#f2b93b', '#121c3c', sx + 166, sy + 50]);
-    V.push(['Euroville Plane 4', 'plane', '#8a5ad8', '#ffffff', sx + 224, sy + 50]);
-    V.push(['Euroville Plane 5', 'plane', '#e0604f', '#ffffff', sx + 282, sy + 50]);
-    V.push(['Euroville Plane 6', 'plane', '#d8232a', '#ffffff', sx + 340, sy + 50]);
-    V.push(['Paris Hatch', 'hatch', '#e0604f', '#f8e4b1', px + 90, py + 40]);
-    V.push(['Rome Scooter', 'buggy', '#2f9a7a', '#121c3c', rx - 100, ry + 40]);
-    V.push(['Venice Boat', 'boat', '#d8232a', '#ffffff', vx + 30, vy + 80]);
-    V.push(['Pirate Ship', 'pirate', '#2b2b33', '#d8cfc0', 10764, 3804]);
-    // Dave's Nov 29 batch 2, appended LAST on purpose: every car index above
-    // stays exactly where it was (Sam's plane table and parked-car shares
-    // depend on them). Monster trucks for E2, scooters for dainty Euroville,
-    // jetskis for Crystal Lake and the south beach.
-    V.push(['Monster Truck', 'monster', '#c23b2e', '#f2c230', 1790, 1470]);
-    V.push(['Monster Truck', 'monster', '#2e5fc2', '#d8dee9', 2150, 1260]);
-    V.push(['Monster Truck', 'monster', '#3f9e4d', '#f2c230', 2050, 1620]);
-    V.push(['Monster Truck', 'monster', '#7a4fc2', '#d8dee9', 2900, 2050]);
-    V.push(['Monster Truck', 'monster', '#e07b28', '#2b2b33', 4150, 1330]);
-    V.push(['London Scooter', 'scooter', '#7fd1b9', '#2b2b33', 8496, 1758]); /* nudged north onto the white plaza paving, clear of the rooftops */ /* Dec 2 2026: moved onto the Crown plaza paving; the old spot hid behind the phone box sprite */
-    V.push(['Paris Scooter', 'scooter', '#f2e3c1', '#c23b2e', 7450, 2735]); /* Dec 2 2026: moved off the painted rooftop onto the street by the Eiffel */
-    V.push(['Dutch Scooter', 'scooter', '#d94f3d', '#f6f6f2', 7756, 1058]); /* Dec 2 2026: moved off the painted canal house onto the canal street */
-    V.push(['Rome Scooter', 'scooter', '#7fb6d9', '#2b2b33', 10180, 2900]); /* nudged west: the first plaza point hid behind the Pantheon sprite */ /* Dec 2 2026: moved off the gelato shop roof onto the plaza */
-    V.push(['Barcelona Scooter', 'scooter', '#f28c6b', '#f6f6f2', 7856, 3360]); /* Dec 2 2026: moved off the beach sand onto the promenade */
-    V.push(['Venice Scooter', 'scooter', '#f2c230', '#2b2b33', 13830, 2320]); /* Dec 2 2026: moved off the palace facade onto the plaza */
-    V.push(['Euro Express', 'train', '#c8384a', '#2f6fe0', Z.station[0], Z.station[1]]); /* Dec 2 2026: the loop train, scripted by bindTrain below; it runs the LOOP on its own */
-    V.push(['Jet Ski', 'jetski', '#d94f3d', '#f6f6f2', 3750, 980]);
-    V.push(['Jet Ski', 'jetski', '#2e5fc2', '#f6f6f2', 3900, 1040]);
-    V.push(['Jet Ski', 'jetski', '#f2c230', '#2b2b33', 4050, 960]);
-    V.push(['Jet Ski', 'jetski', '#3f9e4d', '#f6f6f2', 2100, 2440]);
-    V.push(['Jet Ski', 'jetski', '#7a4fc2', '#f6f6f2', 2400, 2480]);
-    V.push(['Jet Ski', 'jetski', '#e07b28', '#2b2b33', 2700, 2440]);
-    V.push(['Jet Ski', 'jetski', '#2aa7a0', '#f6f6f2', 350, 2470]);
-    V.push(['Jet Ski', 'jetski', '#e56aa0', '#f6f6f2', 560, 2530]);
-
-
-    /* ---- landmark interiors (enterable monuments) ---- */
-    const openDoor = (id, enter, label) => {
-      const b = W.BUILDINGS.find(q => q.id === id);
-      if (!b) return;
-      b.enter = enter;
-      b.label = label;
-      b.door = Math.round(b.w / 2);
-      /* A "Look at" flavor spot parked on the doorstep beats the door in
-         the nearest-action scan forever, so slide it along the facade:
-         the flavor stays, the door opens. (Nov 30 2026: the bike shop and
-         tea shop look spots sat 1px from where players stand.) */
-      const dpx = b.x + b.door, dpy = b.y + b.h;
-      for (const sp of W.SPOTS) if (sp.label === 'Look at' && Math.hypot(sp.x - dpx, sp.y - dpy) < 46) sp.x -= 78;
-    };
-    openDoor('euro-eiffel', 'eiffel', 'the Eiffel Tower');
-    openDoor('euro-colosseum', 'colosseum', 'the Colosseum');
-    openDoor('euro-bigben', 'bigben', 'Big Ben');
-    openDoor('euro-sagrada', 'sagradain', 'the Sagrada Familia');
-    openDoor('euro-pantheon', 'pantheon', 'the Pantheon');
-    openDoor('euro-pisa', 'pisain', 'the Leaning Tower');
-    openDoor('euro-observatory', 'euroobs', 'the Observatory');
-    openDoor('euro-castle-w', 'eurocastle', 'the castle hall');
-    openDoor('euro-chalet-1', 'chaletin', 'the fondue chalet');
-    openDoor('euro-harbour-house', 'harborhouse', 'the harbour house');
-    openDoor('euro-shop-bikes', 'bikeshop', 'the bike workshop');
-    openDoor('euro-shop-teashop', 'teashopin', 'Steep & Co.');
-
     const R = W.ROOMS;
     const baseRoom = (name, bg, extra) => Object.assign({
       name, bg, pw: 768, ph: 432, ref: [1280, 720],
@@ -673,236 +258,271 @@ window.E2Euro = (() => {
 
 
 
-    /* HARBOUR TOWN (Dave, Dec 1 2026): his painted Mediterranean harbour
-       town, land-fixed at the edges, is Euroville's first town now. The
-       ferry docks on its west quay; the station stays just north. */
-    const TOWN_BOX = [6950, 1360, 8390, 2447];
-    const inTown = (x, y) => x >= TOWN_BOX[0] - 30 && x < TOWN_BOX[2] + 30 && y >= TOWN_BOX[1] - 30 && y < TOWN_BOX[3] + 30;
-    const inBand = (x, y) => (x >= 8530 && x < 10030 && y >= 2230 && y < 2770) || (x >= 10450 && x < 11950 && y >= 2450 && y < 2990) || (x >= 7090 && x < 8590 && y >= 2510 && y < 3050) || (x >= 8410 && x < 9910 && y >= 1750 && y < 2290) || (x >= 7106 && x < 8606 && y >= 738 && y < 1278) || (x >= 11426 && x < 12926 && y >= 1218 && y < 1758) || (x >= 12866 && x < 14366 && y >= 1938 && y < 2478) || (x >= 7106 && x < 8606 && y >= 3010 && y < 3550) || (x >= 12866 && x < 14366 && y >= 738 && y < 1278) || (x >= 9986 && x < 11486 && y >= 738 && y < 1278) || (x >= 8546 && x < 10046 && y >= 258 && y < 798) || (x >= 8546 && x < 10046 && y >= 738 && y < 1278) || (x >= 8546 && x < 10046 && y >= 1218 && y < 1758);
-    const inPaint = (x, y) => inTown(x, y) || inBand(x, y);
-    prop('harbortown', 6950, 1360, 0, 0);
-    for (const r of [[6982,1360,704,16],[7734,1360,64,16],[7878,1360,96,16],[8006,1360,48,16],[8070,1360,80,16],[8262,1360,32,16],[8342,1360,48,16],[6950,1360,16,32],[6998,1376,112,16],[7126,1376,16,16],[7158,1376,80,16],[7270,1376,240,16],[7526,1376,64,16],[7606,1376,48,16],[7670,1376,144,16],[7862,1376,208,16],[8086,1376,32,16],[8134,1376,96,16],[8246,1376,144,16],[6950,1392,32,16],[7014,1392,64,16],[7174,1392,368,16],[7558,1392,48,16],[7622,1392,48,16],[7686,1392,128,16],[7846,1392,224,16],[8134,1392,16,16],[8166,1392,96,16],[8278,1392,112,16],[6998,1408,64,16],[7174,1408,16,16],[7206,1408,112,16],[7334,1408,48,16],[7398,1408,112,16],[7526,1408,16,16],[7590,1408,288,16],[7894,1408,16,16],[7926,1408,48,16],[7990,1408,32,16],[8038,1408,112,16],[8166,1408,32,16],[8294,1408,48,16],[6950,1408,16,32],[8214,1408,48,32],[8374,1408,16,32],[6982,1424,112,16],[7142,1424,736,16],[7894,1424,32,16],[8006,1424,112,16],[8150,1424,16,16],[8342,1424,16,16],[6950,1440,64,16],[7046,1440,592,16],[7654,1440,272,16],[8022,1440,64,16],[8118,1440,144,16],[8326,1440,64,16],[6966,1456,64,16],[7094,1456,544,16],[7654,1456,64,16],[7734,1456,192,16],[8230,1456,48,16],[8310,1456,80,32],[6950,1472,192,16],[7158,1472,112,16],[7286,1472,400,16],[7734,1472,208,16],[8022,1472,16,16],[8070,1472,48,16],[8246,1472,32,16],[6950,1488,320,16],[7398,1488,272,16],[7910,1488,64,16],[7990,1488,80,16],[8102,1488,16,16],[8294,1488,96,16],[8134,1456,80,64],[7366,1488,16,32],[6950,1504,144,16],[7334,1504,16,16],[7398,1504,256,16],[7910,1504,112,16],[8038,1504,16,16],[8070,1504,48,16],[8262,1504,80,16],[8358,1504,32,16],[7126,1504,144,32],[7286,1504,16,32],[7398,1520,112,16],[7526,1520,32,16],[7638,1520,16,16],[8022,1520,16,16],[8054,1520,64,16],[8150,1520,16,16],[8246,1520,144,16],[7734,1488,144,64],[6950,1520,128,32],[7910,1520,32,32],[7110,1536,32,16],[7158,1536,112,16],[7398,1536,176,16],[8006,1536,16,16],[8150,1536,48,16],[8070,1536,48,32],[8230,1536,144,32],[7046,1552,32,16],[7126,1552,144,16],[7302,1552,32,16],[7366,1552,16,16],[7622,1552,16,16],[7654,1552,32,16],[7718,1552,80,16],[7878,1552,64,16],[7990,1552,32,16],[8134,1552,64,16],[6950,1552,64,32],[7398,1552,16,32],[7062,1568,32,16],[7158,1568,16,16],[7254,1568,16,16],[7302,1568,16,16],[7654,1568,16,16],[7734,1568,32,16],[7910,1568,32,16],[7974,1568,48,16],[8054,1568,144,16],[8246,1568,144,16],[7430,1552,144,48],[6950,1584,48,16],[7062,1584,48,16],[7366,1584,48,16],[7590,1584,16,16],[7638,1584,16,16],[7702,1584,16,16],[7942,1584,16,16],[7990,1584,32,16],[8054,1584,128,16],[8262,1584,128,16],[7302,1584,32,32],[7078,1600,64,16],[7254,1600,32,16],[7350,1600,48,16],[7414,1600,160,16],[7654,1600,16,16],[7750,1600,16,16],[7990,1600,176,16],[8230,1600,160,16],[6950,1600,32,32],[7254,1616,48,16],[7318,1616,64,16],[7398,1616,112,16],[7526,1616,112,16],[7670,1616,16,16],[7734,1616,48,16],[7878,1616,48,16],[7974,1616,192,16],[8262,1616,16,16],[6950,1632,16,16],[7222,1632,192,16],[7430,1632,80,16],[7558,1632,96,16],[7718,1632,80,16],[7878,1632,64,16],[7958,1632,208,16],[8246,1632,32,16],[7094,1616,48,48],[8294,1616,96,48],[6966,1648,16,16],[7558,1648,64,16],[7638,1648,48,16],[7862,1648,64,16],[7942,1648,144,16],[8102,1648,16,16],[8150,1648,64,16],[8230,1648,48,16],[7766,1648,32,32],[7062,1664,64,16],[7862,1664,32,16],[7910,1664,16,16],[7942,1664,128,16],[8150,1664,32,16],[8214,1664,176,16],[7222,1648,288,48],[7638,1664,112,32],[6982,1680,32,16],[7062,1680,48,16],[7542,1680,16,16],[7782,1680,16,16],[7894,1680,32,16],[7942,1680,144,16],[8198,1680,176,16],[8102,1664,32,48],[6998,1696,16,16],[7414,1696,48,16],[7478,1696,32,16],[7574,1696,16,16],[7606,1696,128,16],[7766,1696,48,16],[7958,1696,96,16],[8198,1696,192,16],[7222,1696,176,32],[7430,1712,16,16],[7478,1712,16,16],[7622,1712,112,16],[7750,1712,48,16],[7990,1712,16,16],[8118,1712,32,16],[8182,1712,64,16],[8310,1712,80,16],[6950,1680,16,64],[8054,1712,16,32],[7222,1728,192,16],[7526,1728,32,16],[7574,1728,96,16],[8198,1728,16,16],[8294,1728,96,16],[7222,1744,208,16],[7462,1744,16,16],[7526,1744,16,16],[7558,1744,112,16],[7702,1744,16,16],[7766,1744,16,16],[8006,1744,16,16],[8118,1744,16,16],[8278,1744,112,16],[7222,1760,176,16],[7446,1760,48,16],[7542,1760,128,16],[8070,1760,32,16],[8230,1760,64,16],[8310,1760,32,16],[8358,1760,32,16],[7286,1776,32,16],[7462,1776,48,16],[7558,1776,128,16],[8054,1776,32,16],[8198,1776,80,16],[8294,1776,96,16],[6950,1744,144,64],[7558,1792,16,16],[7654,1792,32,16],[7926,1792,48,16],[8054,1792,16,16],[8150,1792,240,32],[6950,1808,128,16],[7238,1808,16,16],[7430,1808,16,16],[7462,1808,32,16],[7542,1808,16,16],[7702,1808,16,16],[7942,1808,48,16],[8006,1808,16,16],[8086,1808,32,16],[7686,1824,32,16],[7798,1824,32,16],[7926,1824,16,16],[7958,1824,32,16],[8070,1824,48,16],[8294,1824,16,16],[6950,1824,48,32],[8166,1824,80,32],[8342,1824,48,32],[7014,1840,16,16],[7046,1840,32,16],[7494,1840,16,16],[7542,1840,16,16],[7798,1840,48,16],[7958,1840,48,16],[8118,1840,16,16],[7286,1856,16,16],[7334,1856,48,16],[7430,1856,16,16],[7606,1856,16,16],[7782,1856,16,16],[7830,1856,16,16],[8086,1856,32,16],[8182,1856,64,16],[8262,1856,16,16],[6950,1856,128,32],[8310,1856,80,32],[7798,1872,64,16],[8134,1872,144,16],[8102,1872,16,32],[7014,1888,16,16],[7046,1888,32,16],[7798,1888,16,16],[7830,1888,16,16],[8134,1888,128,16],[6950,1888,48,32],[7862,1904,16,16],[8102,1904,160,16],[8294,1888,96,48],[6950,1920,80,16],[7046,1920,32,16],[8118,1920,144,16],[7350,1936,32,16],[7542,1936,32,16],[7974,1936,32,16],[8102,1936,144,16],[8310,1936,48,16],[8374,1936,16,32],[7334,1952,64,16],[7478,1952,32,16],[7542,1952,96,16],[7974,1952,96,16],[8102,1952,128,16],[8278,1952,16,16],[8326,1952,32,16],[6950,1936,128,48],[7334,1968,304,16],[7974,1968,80,16],[8102,1968,32,16],[8262,1968,32,16],[8326,1968,48,16],[7142,1984,16,16],[7334,1984,16,16],[8006,1984,32,16],[8102,1984,48,16],[8246,1984,64,16],[6950,1984,48,32],[7382,1984,112,32],[8342,1984,48,32],[7014,2000,16,16],[7046,2000,32,16],[7110,2000,16,16],[7734,2000,32,16],[7846,2000,64,16],[7958,2000,128,16],[8118,2000,64,16],[8198,2000,112,16],[7222,1936,96,96],[7526,1984,96,48],[7702,2016,64,16],[7782,2016,16,16],[7814,2016,80,16],[7942,2016,144,16],[8134,2016,16,16],[8166,2016,112,16],[7398,2016,112,32],[8326,2016,64,32],[7222,2032,16,16],[7686,2032,176,16],[7926,2032,32,16],[7974,2032,96,16],[8166,2032,64,16],[8262,2032,32,16],[6950,2016,128,48],[7526,2032,112,32],[7350,2048,16,16],[7398,2048,96,16],[7686,2048,192,16],[7926,2048,144,16],[8150,2048,64,16],[8230,2048,48,16],[8310,2048,48,16],[7078,2064,16,16],[7686,2064,272,16],[7974,2064,96,16],[8150,2064,128,16],[8310,2064,80,16],[6950,2064,48,32],[7302,2064,16,32],[7014,2080,16,16],[7046,2080,64,16],[7222,2080,16,16],[7446,2080,48,16],[7590,2080,16,16],[7670,2080,32,16],[7750,2080,32,16],[7878,2080,80,16],[8102,2080,16,16],[8166,2080,96,16],[7526,2080,32,32],[6950,2096,96,16],[7062,2096,64,16],[7414,2096,32,16],[7462,2096,16,16],[7926,2096,32,16],[8054,2096,16,16],[8086,2096,32,16],[8150,2096,96,16],[8294,2080,96,48],[7606,2096,16,32],[7670,2096,16,32],[7094,2112,16,16],[7446,2112,80,16],[7542,2112,32,16],[8070,2112,16,16],[8134,2112,96,16],[6950,2112,64,32],[7030,2128,32,16],[7110,2128,16,16],[7446,2128,160,16],[7654,2128,48,16],[8102,2128,112,16],[8262,2128,32,16],[8310,2128,80,16],[7206,2128,80,32],[7990,2128,48,32],[6950,2144,112,16],[7094,2144,32,16],[7446,2144,128,16],[7590,2144,32,16],[8262,2144,64,16],[8342,2144,48,16],[8070,2144,144,32],[6950,2160,176,16],[7206,2160,16,16],[7238,2160,16,16],[7334,2160,16,16],[7446,2160,112,16],[7990,2160,32,16],[7606,2160,16,32],[8246,2160,144,32],[6950,2176,160,16],[7190,2176,32,16],[7238,2176,32,16],[7286,2176,32,16],[8054,2176,160,16],[7958,2112,16,96],[7462,2176,16,32],[7990,2176,16,32],[6950,2192,128,16],[7174,2192,48,16],[7270,2192,64,16],[7350,2192,64,16],[7526,2192,16,16],[8246,2192,32,16],[8310,2192,80,16],[7238,2192,16,32],[8038,2192,192,32],[6950,2208,16,16],[6982,2208,80,16],[7174,2208,32,16],[7286,2208,16,16],[7382,2208,32,16],[7462,2208,32,16],[7606,2208,48,16],[7718,2208,32,16],[7974,2208,32,16],[8262,2208,128,16],[6966,2224,112,16],[7174,2224,16,16],[7478,2224,32,16],[7558,2224,16,16],[7590,2224,80,16],[7958,2224,48,16],[8038,2224,352,16],[6950,2240,160,16],[7190,2240,48,16],[7334,2240,16,16],[7622,2240,80,16],[8022,2240,32,16],[7958,2240,32,32],[8198,2240,144,32],[8358,2240,32,32],[6966,2256,192,16],[7238,2256,32,16],[7318,2256,32,16],[7542,2256,16,16],[7606,2256,144,16],[8006,2256,48,16],[8070,2256,16,16],[6966,2272,16,16],[6998,2272,208,16],[7254,2272,16,16],[7318,2272,16,16],[7366,2272,64,16],[7526,2272,16,16],[7574,2272,176,16],[7958,2272,80,16],[8054,2272,16,16],[8150,2272,64,16],[8230,2272,80,16],[8342,2272,48,32],[6950,2288,192,16],[7174,2288,80,16],[7542,2288,32,16],[7590,2288,64,16],[7670,2288,80,16],[7974,2288,48,16],[8134,2288,32,16],[8214,2288,16,16],[8278,2288,16,16],[7126,2304,144,16],[7382,2304,160,16],[7814,2304,16,16],[7878,2304,208,16],[8102,2304,48,16],[8198,2304,32,16],[8246,2304,16,16],[8326,2304,64,16],[6950,2304,160,32],[7206,2320,80,16],[7318,2320,32,16],[7366,2320,48,16],[7430,2320,144,16],[7814,2320,320,16],[8166,2320,48,16],[8262,2320,128,16],[6950,2336,64,16],[7126,2336,16,16],[7206,2336,400,16],[7814,2336,304,16],[8166,2336,224,16],[7094,2336,16,32],[6950,2352,80,16],[7174,2352,144,16],[7334,2352,272,16],[8070,2352,32,16],[8150,2352,240,16],[7878,2352,176,32],[6950,2368,112,16],[7126,2368,480,16],[8070,2368,16,16],[8134,2368,256,16],[7078,2368,16,32],[6966,2384,96,16],[7158,2384,48,16],[7222,2384,80,16],[7318,2384,272,16],[7798,2384,112,16],[7926,2384,32,16],[7974,2384,48,16],[8038,2384,16,16],[8118,2384,272,16],[6998,2400,144,16],[7222,2400,496,16],[7734,2400,176,16],[7926,2400,96,16],[8086,2400,144,16],[8246,2400,112,16],[6950,2400,32,32],[7014,2416,160,16],[7238,2416,272,16],[7526,2416,32,16],[7574,2416,128,16],[7718,2416,288,16],[8070,2416,256,16],[8358,2416,16,16],[6950,2432,64,16],[7062,2432,144,16],[7254,2432,736,16],[8054,2432,16,16],[8086,2432,192,16],[8326,2432,16,16],[8374,2432,16,16]]) W.WALLS.push(r); /* Harbour Town collision rebuilt from the painting itself (Dave, Dec 1 2026): houses, hedges and gardens block exactly where they are painted, and every painted lane stays open (the old hand boxes sealed the lanes between the houses) */
-    spot(7807, 1561, 40, 'Step up to', 'the church door', ['Stone cool, candles lit. The harbour town church keeps the harbour hours.']);
-    spot(7339, 1795, 44, 'Sit at', 'the cafe', ['Umbrellas up, coffee out. The whole quay watches the ferry come in.']);
-    spot(7468, 1730, 36, 'Look up at', 'the clock tower', ['It chimes for the ferries. Mostly on time.']);
-    spot(7771, 1904, 48, 'Toss a coin in', 'the fountain', ['The harbour town fountain. Wishes cost extra.']);
-    spot(7512, 2099, 44, 'Browse', 'the market stalls', ['Fruit, flowers, and whatever the boats brought in this morning.']);
-    spot(7230, 1790, 46, 'Watch', 'the harbour', ['The ferry comes and goes. The gulls own the rest.']);
-
-
-    /* PROVENCEBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('provenceband', 8560, 2260, 0, 0);
-    for (const r of [[8960, 2260, 48, 16], [9024, 2260, 16, 16], [8864, 2260, 48, 32], [9264, 2260, 80, 32], [8960, 2276, 16, 16], [8992, 2276, 32, 32], [9264, 2292, 32, 16], [9312, 2292, 112, 16], [9520, 2292, 112, 16], [9888, 2292, 16, 16], [9920, 2292, 64, 16], [8880, 2292, 48, 32], [9312, 2308, 128, 16], [9520, 2308, 128, 16], [8928, 2324, 48, 16], [9360, 2324, 80, 16], [9936, 2308, 64, 48], [9520, 2324, 144, 32], [8928, 2340, 64, 16], [9344, 2340, 96, 16], [9216, 2340, 32, 32], [8928, 2356, 80, 16], [9360, 2356, 80, 16], [9520, 2356, 176, 16], [9712, 2356, 16, 16], [9952, 2356, 48, 32], [8912, 2372, 64, 16], [9376, 2372, 32, 16], [9424, 2372, 16, 16], [9632, 2372, 128, 16], [8592, 2388, 32, 16], [8864, 2388, 80, 16], [8960, 2388, 16, 16], [9648, 2388, 112, 16], [9968, 2388, 32, 16], [9424, 2388, 32, 32], [8672, 2404, 32, 16], [8736, 2404, 16, 16], [8832, 2404, 96, 16], [8944, 2404, 160, 16], [9184, 2404, 32, 16], [9632, 2404, 64, 16], [8592, 2404, 16, 32], [8656, 2420, 112, 16], [8816, 2420, 256, 16], [9648, 2420, 64, 16], [8576, 2436, 32, 16], [8656, 2436, 416, 16], [9632, 2436, 64, 16], [9936, 2404, 64, 64], [9232, 2436, 96, 32], [8576, 2452, 240, 16], [8864, 2452, 208, 16], [9648, 2452, 64, 16], [8592, 2468, 80, 16], [8784, 2468, 16, 16], [8992, 2468, 16, 16], [9024, 2468, 48, 16], [9248, 2468, 16, 16], [9936, 2468, 48, 16], [9648, 2468, 112, 32], [9808, 2516, 112, 32], [9936, 2532, 64, 16], [9760, 2548, 48, 16], [9472, 2564, 16, 16], [9712, 2564, 96, 16], [9888, 2548, 48, 48], [9952, 2548, 48, 48], [9648, 2580, 32, 16], [9696, 2580, 144, 16], [9072, 2596, 32, 16], [9648, 2596, 192, 16], [9888, 2596, 112, 16], [9696, 2612, 32, 16], [9744, 2612, 32, 16], [8624, 2580, 48, 64], [9040, 2612, 144, 32], [9248, 2612, 160, 32], [9552, 2612, 128, 32], [9872, 2612, 48, 32], [9696, 2628, 16, 16], [9936, 2612, 64, 48], [8608, 2644, 64, 16], [9040, 2644, 32, 16], [9088, 2644, 16, 16], [9664, 2644, 32, 16], [9872, 2644, 16, 16], [8560, 2660, 64, 16], [8656, 2660, 16, 16], [9776, 2660, 16, 16], [9840, 2660, 48, 16], [9920, 2660, 64, 16], [9216, 2644, 32, 48], [9760, 2676, 128, 16], [9520, 2660, 32, 48], [8560, 2676, 48, 32], [9936, 2676, 64, 32], [8736, 2692, 32, 16], [8784, 2692, 16, 16], [9776, 2692, 144, 16], [9408, 2660, 32, 64], [9200, 2692, 48, 32], [8560, 2708, 16, 16], [8592, 2708, 16, 16], [9792, 2708, 128, 16], [8752, 2708, 80, 32], [9952, 2708, 48, 32], [8576, 2724, 32, 16], [9792, 2724, 80, 16], [9888, 2724, 32, 16]]) W.WALLS.push(r);
-    spot(9482, 2510, 46, 'Browse', 'the market stalls', ['Lavender honey, cheese, and bread still warm from the oven.']);
-    spot(9215, 2524, 40, 'Sit at', 'the cafe terrace', ['Coffee under the wisteria. The square does its slow morning turn.']);
-    spot(9251, 2404, 36, 'Step up to', 'the village church', ['Cool stone and candle wax. The bell marks the hours over the lavender.']);
-    spot(8848, 2644, 48, 'Smell', 'the lavender', ['Whole fields of it, humming with bees. Provence in one breath.']);
-
-    /* ITALYBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('italyband', 10480, 2480, 0, 0);
-    for (const r of [[10848, 2480, 32, 16], [10896, 2480, 64, 16], [11376, 2480, 160, 16], [11600, 2480, 48, 16], [11696, 2480, 48, 16], [11760, 2480, 80, 16], [11856, 2480, 48, 16], [10832, 2496, 128, 16], [11008, 2496, 32, 16], [11360, 2496, 176, 16], [11552, 2496, 48, 16], [11616, 2496, 32, 16], [11680, 2496, 16, 16], [11712, 2496, 96, 16], [11824, 2496, 64, 16], [11904, 2496, 16, 16], [10832, 2512, 80, 16], [10928, 2512, 32, 16], [10992, 2512, 48, 16], [11104, 2512, 16, 16], [11344, 2512, 32, 16], [11456, 2512, 32, 16], [11504, 2512, 48, 16], [11568, 2512, 32, 16], [11632, 2512, 48, 16], [11712, 2512, 64, 16], [11792, 2512, 32, 16], [11840, 2512, 16, 16], [11872, 2512, 48, 32], [10944, 2528, 48, 16], [11024, 2528, 48, 16], [11104, 2528, 32, 16], [11520, 2528, 32, 16], [11632, 2528, 144, 16], [11792, 2528, 48, 16], [11360, 2528, 16, 32], [10928, 2544, 192, 16], [11296, 2544, 32, 16], [11744, 2544, 64, 16], [11856, 2544, 64, 16], [10688, 2560, 32, 16], [10896, 2560, 32, 16], [11088, 2560, 32, 16], [11280, 2560, 32, 16], [11360, 2560, 32, 16], [11712, 2560, 96, 16], [11840, 2560, 48, 16], [10880, 2576, 48, 16], [11248, 2576, 48, 16], [11456, 2576, 32, 16], [11600, 2576, 16, 16], [11712, 2576, 48, 16], [11792, 2576, 48, 16], [11856, 2576, 16, 16], [10688, 2576, 96, 32], [10928, 2592, 16, 16], [11456, 2592, 176, 16], [11808, 2592, 16, 16], [10848, 2592, 32, 32], [10912, 2608, 48, 16], [11472, 2608, 16, 16], [11504, 2608, 16, 16], [11536, 2608, 96, 16], [11248, 2592, 32, 48], [11072, 2608, 16, 32], [10640, 2624, 32, 16], [10928, 2624, 16, 16], [11456, 2720, 32, 32], [11584, 2752, 16, 32], [11376, 2752, 32, 48], [11696, 2768, 32, 32], [10944, 2832, 32, 32], [11888, 2832, 32, 32], [10496, 2848, 32, 16], [10688, 2848, 16, 16], [11472, 2848, 16, 16], [11504, 2848, 32, 16], [11776, 2848, 32, 16], [10512, 2864, 16, 16], [10672, 2864, 16, 16], [10704, 2864, 16, 16], [10944, 2864, 48, 16], [11456, 2864, 80, 16], [11776, 2864, 16, 16], [11856, 2864, 48, 16], [10864, 2864, 32, 32], [10512, 2880, 144, 16], [10672, 2880, 80, 16], [10784, 2880, 16, 16], [10944, 2880, 64, 16], [11024, 2880, 112, 16], [11264, 2880, 64, 16], [11360, 2880, 16, 16], [11392, 2880, 32, 16], [11456, 2880, 16, 16], [11616, 2880, 144, 16], [11808, 2880, 96, 16], [10512, 2896, 48, 16], [10576, 2896, 16, 16], [10624, 2896, 256, 16], [10928, 2896, 208, 16], [11264, 2896, 48, 16], [11328, 2896, 144, 16], [11488, 2896, 192, 16], [10496, 2912, 64, 16], [10784, 2912, 96, 16], [10928, 2912, 96, 16], [11376, 2912, 96, 16], [11568, 2912, 32, 16], [11488, 2912, 64, 32], [10528, 2928, 32, 16], [10800, 2928, 64, 16], [10960, 2928, 16, 16], [11440, 2928, 32, 16], [11440, 2944, 16, 16]]) W.WALLS.push(r);
-    spot(11222, 2708, 48, 'Toss a coin in', 'the fountain', ['The piazza fountain. Every coin goes to the wheat harvest feast.']);
-    spot(11394, 2660, 36, 'Step up to', 'the church door', ['The campanile shadows the piazza by evening.']);
-    spot(10998, 2624, 40, 'Look at', 'the villa', ['Arches, cypresses, and a table set for twelve.']);
-    spot(11200, 2912, 40, 'Cross', 'the stone bridge', ['The river runs cold off the hills.']);
-    spot(10595, 2552, 44, 'Walk', 'the vineyard rows', ['Sangiovese on the vine, dust on your shoes.']);
-
-    /* PARISBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('parisband', 7120, 2540, 0, 0);
-    for (const r of [[7200, 2572, 32, 16], [7296, 2572, 32, 16], [7200, 2588, 128, 80], [7200, 2668, 32, 16], [7280, 2668, 48, 16], [8144, 2940, 16, 16], [7568, 2956, 48, 16], [7680, 2956, 48, 16], [7872, 2956, 80, 16], [8144, 2956, 32, 16], [8192, 2956, 16, 16], [8272, 2956, 32, 16], [8480, 2956, 80, 16], [7120, 2956, 32, 32], [7264, 2956, 32, 32], [7440, 2956, 64, 32], [7760, 2956, 48, 32], [8352, 2956, 48, 32], [7168, 2972, 16, 16], [7568, 2972, 64, 16], [7664, 2972, 64, 16], [7888, 2972, 64, 16], [8144, 2972, 48, 16], [8256, 2972, 48, 16], [8496, 2972, 64, 16], [7984, 2956, 16, 48], [7120, 2988, 80, 16], [7552, 2988, 96, 16], [7664, 2988, 144, 16], [7872, 2988, 96, 16], [8144, 2988, 64, 16], [8240, 2988, 80, 16], [8336, 2988, 96, 16], [8480, 2988, 80, 16], [7248, 2988, 64, 32], [7440, 2988, 80, 32], [7120, 3004, 96, 16], [7552, 3004, 272, 16], [7872, 3004, 128, 16], [8144, 3004, 80, 16], [8240, 3004, 208, 16], [8464, 3004, 96, 16]]) W.WALLS.push(r);
-    spot(8034, 2766, 48, 'Toss a coin in', 'the roundabout fountain', ['The fountain at the heart of Paris. Every coin goes to the street musicians.']);
-    spot(7905, 2838, 40, 'Sit at', 'Café Lumière', ['A table on the terrace. Someone is already arguing about the weather.']);
-    spot(7602, 2856, 36, 'Rest at', 'the garden fountain', ['A quiet garden between the boulevards. The fountain keeps its own time.']);
-    spot(8034, 2960, 36, 'Cross', 'the Seine bridge', ['The Seine runs green and gold under the bridges.']);
-
-    /* LONDONBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('londonband', 8440, 1780, 0, 0);
-    for (const r of [[8856, 1780, 80, 32], [9352, 1780, 288, 32], [8648, 1812, 32, 16], [8856, 1812, 32, 16], [8904, 1812, 16, 16], [9352, 1812, 192, 16], [9560, 1812, 80, 16], [8648, 1828, 112, 16], [8776, 1828, 64, 16], [8856, 1828, 48, 16], [9352, 1828, 16, 16], [9416, 1828, 224, 16], [8696, 1844, 144, 16], [9416, 1844, 96, 16], [9528, 1844, 112, 16], [9704, 1780, 48, 96], [9336, 1844, 32, 32], [9592, 1860, 48, 32], [9720, 1876, 32, 16], [9336, 1876, 48, 32], [8504, 1892, 32, 16], [9608, 1892, 144, 16], [8456, 1908, 80, 16], [9352, 1908, 32, 16], [8648, 1908, 32, 32], [8456, 1924, 32, 16], [8520, 1924, 16, 16], [9592, 1908, 160, 48], [9336, 1924, 48, 48], [9592, 1956, 144, 16], [9480, 2084, 48, 16], [9496, 2100, 16, 16], [8760, 2196, 96, 16], [8920, 2196, 32, 16], [8968, 2196, 16, 16], [9048, 2196, 16, 16], [9080, 2196, 16, 16], [9272, 2196, 16, 16], [9352, 2196, 16, 16], [9400, 2196, 32, 16], [9512, 2196, 16, 16], [9576, 2196, 48, 16], [9640, 2196, 16, 16], [9672, 2196, 48, 16], [8440, 2212, 688, 16], [9272, 2212, 608, 48], [8440, 2228, 672, 32]]) W.WALLS.push(r);
-    spot(9500, 1896, 36, 'Rest at', 'the park pond', ['Ducks, willows, and nowhere to be. The park keeps London calm.']);
-    spot(9670, 1863, 30, 'Look at', 'the rotunda', ['A little temple for band concerts that never quite happen.']);
-    spot(9228, 2180, 36, 'Cross', 'the Thames bridge', ['The Thames runs grey and green under the bridge.']);
-    spot(8700, 2170, 40, 'Stroll along', 'the Thames embankment', ['Lamps, stone, and the river going about its business.']);
-
-    /* DUTCHBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('dutchband', 7136, 768, 0, 0);
-    for (const r of [[7216, 768, 32, 16], [7296, 768, 144, 48], [8032, 768, 160, 48], [7232, 784, 48, 32], [7648, 800, 16, 16], [7968, 768, 16, 64], [7216, 816, 224, 16], [7648, 816, 112, 16], [7776, 816, 80, 16], [7872, 816, 80, 16], [8048, 816, 160, 16], [8352, 768, 32, 80], [8448, 816, 128, 32], [7232, 832, 32, 16], [7632, 832, 352, 16], [8032, 832, 176, 16], [7584, 768, 32, 96], [7296, 832, 144, 32], [7648, 848, 336, 16], [8032, 848, 208, 16], [8272, 848, 112, 16], [8432, 848, 144, 16], [7216, 848, 48, 32], [7312, 864, 16, 16], [7344, 864, 64, 16], [7424, 864, 16, 16], [7664, 864, 16, 16], [7696, 864, 16, 16], [7728, 864, 80, 16], [7824, 864, 80, 16], [7920, 864, 16, 16], [8048, 864, 32, 16], [8096, 864, 144, 16], [8272, 864, 96, 16], [8448, 864, 16, 16], [7200, 880, 64, 16], [7232, 896, 16, 16], [7344, 912, 64, 16], [7440, 912, 16, 16], [7488, 912, 16, 16], [7536, 912, 48, 16], [7664, 912, 32, 16], [7712, 912, 16, 16], [7776, 912, 16, 16], [7840, 912, 16, 16], [7872, 912, 48, 16], [7952, 912, 16, 16], [8128, 912, 32, 16], [8176, 912, 32, 16], [8352, 912, 16, 16], [8448, 912, 48, 16], [8560, 912, 16, 16], [7280, 912, 32, 32], [8048, 912, 32, 32], [7328, 928, 48, 16], [7392, 928, 80, 16], [7504, 928, 16, 16], [7584, 928, 32, 16], [7648, 928, 32, 16], [7696, 928, 16, 16], [7920, 928, 16, 16], [7952, 928, 32, 16], [8144, 928, 80, 16], [8288, 928, 16, 16], [8336, 928, 16, 16], [8368, 928, 16, 16], [8496, 928, 80, 16], [7200, 896, 16, 64], [7344, 944, 32, 16], [7392, 944, 32, 16], [7440, 944, 16, 16], [7472, 944, 48, 16], [7600, 944, 16, 16], [7920, 944, 64, 16], [8160, 944, 16, 16], [8192, 944, 16, 16], [8224, 944, 160, 16], [8512, 944, 32, 16], [8560, 944, 16, 16], [7648, 944, 64, 32], [7488, 960, 48, 16], [7904, 960, 64, 16], [8160, 960, 48, 16], [8224, 960, 48, 16], [8512, 960, 64, 16], [8432, 928, 32, 64], [7424, 960, 32, 32], [7584, 960, 32, 32], [7504, 976, 16, 16], [7648, 976, 32, 16], [8176, 976, 32, 16], [8544, 976, 32, 16], [7904, 976, 32, 32], [7296, 1088, 64, 16], [7376, 1088, 32, 16], [7424, 1088, 32, 16], [7664, 1088, 96, 16], [7776, 1088, 112, 16], [8112, 1088, 48, 16], [8448, 1088, 48, 32], [7200, 1104, 16, 16], [7264, 1104, 64, 16], [7360, 1104, 48, 16], [7424, 1104, 64, 16], [7664, 1104, 32, 16], [7712, 1104, 16, 16], [7744, 1104, 16, 16], [7792, 1104, 16, 16], [7840, 1104, 64, 16], [7936, 1104, 32, 16], [8128, 1104, 32, 16], [8176, 1104, 16, 16], [7232, 1120, 112, 16], [7360, 1120, 128, 16], [7632, 1120, 256, 16], [7920, 1120, 64, 16], [7584, 1120, 32, 32], [7200, 1136, 112, 16], [7328, 1136, 144, 16], [7888, 1136, 64, 16], [7968, 1136, 16, 16], [8448, 1120, 128, 48], [7648, 1136, 208, 32], [7200, 1152, 32, 16], [7248, 1152, 144, 16], [7408, 1152, 64, 16], [7904, 1152, 96, 16], [7568, 1152, 48, 32], [8384, 1152, 16, 32], [7248, 1168, 80, 16], [7344, 1168, 128, 16], [7664, 1168, 112, 16], [7792, 1168, 64, 16], [7952, 1168, 48, 16], [7248, 1184, 144, 16], [7408, 1184, 64, 16], [7584, 1184, 32, 16], [7648, 1184, 80, 16], [7744, 1184, 112, 16], [7968, 1184, 32, 16], [8064, 1168, 304, 48], [7216, 1200, 16, 16], [7248, 1200, 368, 16], [7216, 1216, 400, 16], [8048, 1216, 352, 16], [7664, 1200, 336, 48], [7232, 1232, 384, 16], [8064, 1232, 96, 16], [8176, 1232, 32, 16], [8224, 1232, 96, 16], [8352, 1232, 16, 16]]) W.WALLS.push(r);
-    spot(7756, 978, 36, 'Cross', 'the canal bridge', ['Stone bridges every few streets. The canals run the town.']);
-    spot(7536, 828, 44, 'Wander', 'the tulip fields', ['Red, pink and gold, row on row. The whole north of town is flowers.']);
-    spot(7536, 1118, 40, 'Watch', 'the cows', ['Cows in the pasture, entirely unbothered by geography.']);
-
-    /* BERLINBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('berlinband', 11456, 1248, 0, 0);
-    for (const r of [[11680, 1248, 304, 16], [12512, 1248, 80, 16], [11456, 1248, 128, 32], [11680, 1264, 320, 16], [12016, 1264, 64, 16], [12464, 1264, 96, 16], [11712, 1280, 112, 16], [11920, 1280, 16, 16], [11968, 1280, 336, 16], [12400, 1280, 160, 16], [12688, 1280, 16, 16], [11456, 1280, 112, 32], [11856, 1280, 32, 32], [11968, 1296, 16, 16], [12048, 1296, 128, 16], [12208, 1296, 16, 16], [12240, 1296, 64, 16], [12384, 1296, 128, 16], [12720, 1296, 16, 32], [12848, 1296, 48, 32], [11472, 1312, 80, 16], [12096, 1312, 64, 16], [12176, 1312, 48, 16], [12256, 1312, 48, 16], [12384, 1312, 32, 16], [12688, 1312, 16, 16], [12176, 1328, 128, 16], [12192, 1344, 112, 32], [12672, 1520, 48, 16], [12224, 1520, 32, 32], [12400, 1536, 384, 16], [12384, 1552, 96, 16], [12496, 1552, 304, 16], [12032, 1552, 32, 32], [12384, 1568, 112, 16], [12528, 1568, 16, 16], [12560, 1568, 144, 16], [12768, 1568, 32, 16], [12048, 1584, 32, 16], [12272, 1584, 16, 16], [12384, 1584, 96, 16], [12512, 1584, 176, 16], [12864, 1552, 32, 64], [12032, 1600, 48, 16], [12384, 1600, 64, 16], [12592, 1600, 112, 16], [12768, 1600, 32, 16], [12256, 1600, 48, 32], [12048, 1616, 48, 16], [12384, 1616, 48, 16], [12752, 1616, 48, 16], [12624, 1616, 80, 32], [12448, 1632, 64, 16], [12736, 1632, 64, 16], [12432, 1648, 96, 16], [12624, 1648, 32, 16], [12688, 1648, 112, 16], [12432, 1664, 128, 16], [12656, 1664, 80, 16], [12752, 1664, 48, 16], [11824, 1680, 48, 16], [11904, 1680, 32, 16], [12624, 1680, 176, 16], [12384, 1632, 32, 80], [12432, 1680, 144, 32], [12864, 1680, 32, 32], [11824, 1696, 112, 16], [12608, 1696, 192, 16], [11840, 1712, 80, 16], [12384, 1712, 48, 16], [12448, 1712, 352, 16]]) W.WALLS.push(r);
-    spot(11736, 1368, 40, 'Look at', 'the cathedral', ['Twin towers and a green dome. Berlin keeps its grandeur.']);
-    spot(12176, 1588, 44, 'Rest in', 'the park', ['Lawns, paths, and a little rotunda for string quartets.']);
-    spot(11556, 1488, 40, 'Walk', 'the grand boulevard', ['Wide enough for a parade, and it has seen a few.']);
-
-    /* VENICEBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('veniceband', 12896, 1968, 0, 0);
-    for (const r of [[13952, 1968, 192, 16], [13216, 1968, 192, 32], [13744, 1968, 80, 32], [14272, 1968, 64, 32], [13952, 1984, 208, 16], [12976, 1968, 96, 48], [13344, 2000, 64, 16], [13968, 2000, 16, 16], [14080, 2000, 80, 16], [14288, 2000, 48, 32], [12992, 2016, 80, 32], [13360, 2016, 48, 32], [14080, 2016, 64, 48], [12992, 2048, 32, 16], [13040, 2048, 32, 16], [13360, 2048, 32, 16], [13872, 2080, 16, 32], [13680, 2096, 160, 16], [13600, 2112, 240, 16], [13872, 2112, 48, 32], [13360, 2128, 80, 16], [13600, 2128, 64, 16], [12896, 2112, 96, 48], [14208, 2128, 128, 32], [13200, 2144, 240, 16], [13600, 2144, 48, 16], [13136, 2160, 288, 16], [14224, 2160, 112, 16], [13152, 2176, 64, 16], [13344, 2176, 96, 16], [14240, 2176, 96, 16], [13152, 2192, 48, 16], [13344, 2192, 112, 48], [14304, 2192, 32, 48], [13360, 2240, 96, 32], [13408, 2272, 16, 16], [12896, 2304, 64, 16], [14272, 2304, 64, 16], [14192, 2320, 144, 16], [13296, 2320, 160, 48], [14176, 2336, 160, 32], [13712, 2352, 128, 16], [12896, 2320, 144, 64], [13600, 2368, 320, 16], [14208, 2368, 16, 16], [14272, 2368, 64, 32], [12912, 2384, 32, 16], [12976, 2384, 32, 16], [13024, 2384, 16, 16], [13584, 2384, 176, 16], [12976, 2400, 48, 16], [13600, 2400, 112, 16], [14304, 2400, 32, 16], [13840, 2384, 80, 48], [13840, 2432, 64, 16]]) W.WALLS.push(r);
-    spot(13976, 2148, 44, 'Look up at', 'the campanile', ['Brick tower over the campo. The bells mark the hours over the canals.']);
-    spot(13496, 2158, 36, 'Cross', 'the canal bridge', ['One of a dozen little bridges. The gondolas pass underneath.']);
-
-    /* BARCELONABAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('barcelonaband', 7136, 3040, 0, 0);
-    for (const r of [[7136, 3040, 32, 32], [8112, 3040, 64, 32], [7504, 3056, 32, 16], [8144, 3072, 16, 16], [7312, 3136, 16, 16], [7264, 3152, 80, 16], [8160, 3152, 32, 16], [7232, 3168, 32, 16], [7280, 3168, 16, 16], [7328, 3168, 16, 16], [7488, 3168, 32, 16], [7936, 3168, 48, 16], [7232, 3184, 128, 16], [7488, 3184, 48, 16], [7920, 3184, 80, 16], [8544, 3184, 32, 32], [7264, 3200, 16, 16], [7312, 3200, 16, 16], [7344, 3200, 16, 16], [7504, 3200, 16, 16], [7920, 3200, 48, 16], [8464, 3200, 32, 32], [8304, 3200, 32, 48], [8304, 3248, 16, 16], [8320, 3264, 16, 16], [8320, 3280, 48, 16], [8432, 3280, 16, 32], [8336, 3296, 32, 16], [7136, 3488, 80, 16], [7408, 3488, 96, 16], [7520, 3488, 32, 16], [8544, 3488, 32, 16], [7136, 3504, 1056, 16], [8288, 3504, 288, 16]]) W.WALLS.push(r);
-    spot(7856, 3470, 40, 'Stroll', 'the palm boulevard', ['Palms in a row, the sea at the end of the street.']);
-    spot(8236, 3500, 44, 'Walk', 'the beach', ['City beach. Warm sand, warmer water.']);
-
-    /* GREEKBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('greekband', 12896, 768, 0, 0);
-    for (const r of [[13280, 768, 32, 16], [13376, 768, 32, 16], [13424, 768, 16, 16], [13856, 768, 32, 16], [13264, 784, 16, 16], [13376, 784, 64, 16], [13856, 784, 48, 16], [13296, 784, 48, 32], [13232, 800, 48, 16], [13744, 800, 48, 16], [13232, 816, 32, 16], [13072, 816, 48, 32], [13712, 832, 32, 16], [13024, 848, 48, 16], [13408, 848, 48, 16], [13296, 848, 16, 32], [13008, 864, 48, 16], [13392, 864, 80, 16], [13776, 864, 16, 16], [13008, 880, 16, 16], [13168, 880, 80, 32], [12928, 912, 32, 16], [13040, 912, 80, 16], [13360, 912, 16, 16], [13488, 912, 16, 16], [12928, 928, 16, 16], [13056, 928, 64, 16], [13424, 960, 32, 16], [13792, 960, 48, 16], [13040, 976, 48, 32], [13344, 1008, 48, 16], [13744, 1008, 80, 32], [13344, 1024, 80, 16], [14016, 1024, 16, 16], [13136, 1024, 48, 32], [14048, 1040, 32, 16], [13024, 1072, 16, 16], [14080, 1072, 16, 16], [13136, 1072, 16, 32], [13408, 1088, 16, 32], [13856, 1152, 16, 16], [13536, 1168, 112, 16], [13856, 1168, 80, 16], [12896, 1184, 448, 16], [13392, 1184, 16, 16], [13424, 1184, 224, 16], [13856, 1184, 176, 16], [14112, 1184, 48, 16], [14304, 1184, 32, 16], [12896, 1200, 768, 16], [13840, 1200, 192, 16], [14112, 1200, 224, 48], [12896, 1216, 1136, 32]]) W.WALLS.push(r);
-    spot(13876, 1028, 36, 'Step up to', 'the blue dome church', ['White walls, blue dome, and the whole Aegean below.']);
-    spot(14076, 1218, 40, 'Watch', 'the harbour', ['Fishing boats in a stone harbour, nets drying in the sun.']);
-    spot(13096, 1068, 40, 'Wander', 'the olive grove', ['Old olives and dry grass. The shade is earned.']);
-
-
-    /* ALPSBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('alpsband', 10016, 768, 0, 0);
-    for (const r of [[10464, 768, 32, 16], [11136, 768, 32, 16], [10448, 784, 80, 16], [10672, 784, 32, 16], [10992, 784, 32, 16], [11056, 784, 32, 16], [11104, 784, 64, 16], [11200, 784, 16, 16], [10624, 784, 32, 32], [10240, 800, 32, 16], [10288, 800, 32, 16], [10480, 800, 48, 16], [10672, 800, 48, 16], [10992, 800, 48, 16], [11056, 800, 112, 16], [11184, 800, 80, 16], [10448, 800, 16, 32], [10480, 816, 16, 16], [10992, 816, 16, 16], [11024, 816, 144, 16], [11200, 816, 48, 16], [10240, 816, 80, 32], [10448, 832, 48, 16], [10896, 832, 32, 16], [11024, 832, 80, 16], [11120, 832, 32, 16], [10384, 800, 32, 64], [10960, 832, 32, 32], [10432, 848, 48, 16], [10896, 848, 16, 16], [11024, 848, 48, 16], [10432, 864, 32, 16], [11104, 864, 32, 32], [10032, 880, 32, 16], [10608, 880, 48, 16], [10032, 896, 16, 16], [10080, 896, 32, 16], [10208, 896, 32, 16], [10576, 896, 112, 16], [10032, 912, 32, 16], [10080, 912, 48, 16], [10208, 912, 64, 16], [10560, 912, 144, 16], [10144, 896, 32, 48], [10800, 912, 32, 32], [10032, 928, 96, 16], [10192, 928, 80, 16], [10576, 928, 112, 16], [10352, 928, 64, 32], [10096, 944, 128, 16], [10592, 944, 80, 16], [11024, 944, 80, 16], [10048, 944, 16, 32], [10080, 960, 96, 16], [10192, 960, 16, 16], [10496, 960, 32, 16], [11008, 960, 112, 16], [10032, 976, 128, 16], [10464, 976, 96, 16], [11008, 976, 96, 16], [10032, 992, 48, 16], [10096, 992, 48, 16], [10448, 992, 128, 16], [11056, 992, 16, 16], [10080, 1008, 32, 16], [10448, 1008, 112, 16], [10032, 1008, 32, 32], [10080, 1024, 16, 16], [10336, 1024, 48, 16], [10464, 1024, 80, 16], [10912, 1024, 80, 16], [10032, 1040, 48, 16], [10896, 1040, 96, 16], [10304, 1040, 112, 32], [10032, 1056, 16, 16], [10064, 1056, 32, 16], [10912, 1056, 64, 16], [10352, 1072, 48, 16], [11040, 1072, 32, 16], [10048, 1072, 48, 32], [11168, 1072, 48, 32], [11024, 1088, 64, 32], [10544, 1104, 96, 16], [10832, 1104, 80, 16], [10400, 1120, 64, 32], [10512, 1120, 144, 32], [10784, 1120, 160, 32], [10192, 1136, 32, 32], [10528, 1152, 128, 16], [10800, 1152, 128, 16], [10192, 1168, 16, 16], [10224, 1168, 16, 16], [10256, 1168, 16, 16], [10560, 1168, 16, 16], [10592, 1168, 32, 16], [10864, 1168, 32, 16], [10208, 1184, 16, 16], [10240, 1184, 48, 16], [11024, 1184, 16, 16], [10032, 1200, 16, 16], [10224, 1200, 16, 16], [10256, 1200, 32, 16], [10960, 1200, 32, 16], [11008, 1200, 48, 16], [10016, 1216, 48, 16], [10240, 1216, 32, 16], [10944, 1216, 48, 16], [11008, 1216, 80, 16], [10032, 1232, 32, 16], [10944, 1232, 32, 16], [10992, 1232, 96, 16]]) W.WALLS.push(r);
-    spot(11166, 888, 36, 'Step up to', 'the mountain church', ['A stone church over a snowy village. The bell carries for miles.']);
-    spot(10736, 1008, 44, 'Stroll', 'the snowy village', ['Chalets, woodsmoke, and paths packed down by boots.']);
-    spot(11396, 1068, 40, 'Walk on', 'the frozen lake', ['Frozen hard enough to walk on. Mostly.']);
-
-    /* STATIONBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('stationband', 7136, 288, 0, 0);
-    for (const r of [[7760, 288, 64, 16], [8448, 288, 32, 16], [8512, 288, 64, 16], [8448, 304, 128, 16], [7888, 288, 272, 48], [7744, 304, 80, 32], [8448, 320, 16, 16], [8496, 320, 80, 16], [7136, 288, 320, 64], [7664, 336, 576, 16], [8288, 336, 80, 16], [8432, 336, 144, 16], [7136, 352, 64, 16], [7248, 352, 112, 16], [7392, 352, 32, 16], [7664, 352, 432, 16], [8112, 352, 128, 16], [8288, 352, 48, 16], [8352, 352, 16, 16], [8448, 352, 32, 16], [8528, 352, 48, 16], [7696, 368, 96, 16], [7840, 368, 32, 16], [7968, 368, 48, 16], [7808, 464, 96, 16], [7776, 480, 160, 16], [7712, 496, 304, 16], [7696, 512, 80, 32], [7936, 512, 80, 32], [7424, 528, 144, 16], [8144, 528, 128, 16], [8368, 528, 16, 16], [7424, 544, 128, 16], [8144, 544, 352, 16], [8544, 544, 32, 16], [7136, 544, 224, 32], [8128, 560, 16, 16], [8208, 560, 160, 16], [8384, 560, 192, 16], [7568, 544, 32, 48], [8272, 576, 48, 16], [7152, 576, 208, 32], [7488, 576, 32, 32], [8352, 576, 208, 32], [8288, 592, 16, 16], [8032, 688, 80, 16], [7136, 704, 80, 16], [7248, 704, 32, 16], [7408, 704, 96, 16], [7712, 704, 448, 16], [8272, 704, 112, 16], [8448, 704, 16, 16], [7136, 720, 144, 16], [7408, 720, 16, 16], [7440, 720, 64, 16], [7664, 720, 192, 16], [7872, 720, 304, 16], [8192, 720, 96, 16], [8304, 720, 272, 16], [7136, 736, 128, 16], [7712, 736, 128, 16], [7888, 736, 16, 16], [7920, 736, 96, 16], [8144, 736, 128, 16], [8320, 736, 16, 16], [7328, 736, 48, 32], [7664, 736, 32, 32], [8352, 736, 224, 32], [7136, 752, 112, 16], [7952, 752, 64, 16], [8144, 752, 112, 16]]) W.WALLS.push(r);
-    spot(7566, 470, 44, 'Wait on', 'the platform', ['Trains for everywhere, eventually. The board says so.']);
-
-    /* PINEFORESTBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('pineforestband', 8576, 288, 0, 0);
-    for (const r of [[8720, 288, 64, 16], [8816, 288, 32, 16], [8896, 288, 128, 16], [9120, 288, 32, 16], [9184, 288, 160, 16], [9360, 288, 656, 16], [8576, 288, 80, 32], [8736, 304, 112, 16], [8880, 304, 16, 16], [8912, 304, 128, 16], [9104, 304, 176, 16], [9360, 304, 64, 16], [9440, 304, 144, 16], [9616, 304, 320, 16], [9296, 304, 48, 32], [8576, 320, 16, 16], [8624, 320, 32, 16], [8736, 320, 96, 16], [8880, 320, 80, 16], [8976, 320, 16, 16], [9008, 320, 64, 16], [9104, 320, 160, 16], [9360, 320, 144, 16], [9536, 320, 16, 16], [9568, 320, 352, 16], [9952, 304, 64, 48], [8592, 336, 80, 16], [8736, 336, 64, 16], [8880, 336, 16, 16], [8912, 336, 48, 16], [8976, 336, 96, 16], [9120, 336, 32, 16], [9168, 336, 240, 16], [9424, 336, 32, 16], [9568, 336, 240, 16], [9856, 336, 80, 32], [8592, 352, 96, 16], [8736, 352, 80, 16], [8896, 352, 32, 16], [8944, 352, 64, 16], [9024, 352, 64, 16], [9120, 352, 160, 16], [9568, 352, 64, 16], [9760, 352, 48, 16], [9952, 352, 32, 16], [10000, 352, 16, 16], [9296, 352, 128, 32], [9648, 352, 64, 32], [8592, 368, 112, 16], [8768, 368, 48, 16], [8896, 368, 48, 16], [8976, 368, 16, 16], [9008, 368, 80, 16], [9136, 368, 16, 16], [9168, 368, 48, 16], [9232, 368, 48, 16], [9584, 368, 16, 16], [9744, 368, 80, 16], [9856, 368, 160, 16], [8576, 384, 112, 16], [8784, 384, 16, 16], [8928, 384, 48, 16], [8992, 384, 96, 16], [9120, 384, 80, 16], [9328, 384, 80, 16], [9664, 384, 352, 16], [9232, 384, 64, 32], [8944, 400, 48, 16], [9008, 400, 16, 16], [9040, 400, 48, 16], [9120, 400, 32, 16], [9168, 400, 48, 16], [9312, 400, 96, 16], [9680, 400, 96, 16], [9792, 400, 48, 16], [9856, 400, 80, 16], [9968, 400, 48, 16], [8576, 400, 128, 32], [8752, 416, 32, 16], [8944, 416, 64, 16], [9024, 416, 80, 16], [9216, 416, 112, 16], [9344, 416, 80, 16], [9664, 416, 80, 16], [9872, 416, 96, 16], [9760, 416, 80, 32], [8672, 432, 32, 16], [8720, 432, 80, 16], [8928, 432, 64, 16], [9008, 432, 96, 16], [9264, 432, 160, 16], [9632, 432, 112, 16], [9856, 432, 32, 16], [9904, 432, 64, 16], [8576, 432, 64, 32], [8672, 448, 64, 16], [8752, 448, 64, 16], [8944, 448, 64, 16], [9040, 448, 96, 16], [9280, 448, 144, 16], [9600, 448, 176, 16], [9792, 448, 64, 16], [9936, 448, 16, 16], [8576, 464, 80, 16], [8688, 464, 112, 16], [8928, 464, 80, 16], [9040, 464, 112, 16], [9280, 464, 48, 16], [9360, 464, 48, 16], [9584, 464, 48, 16], [9648, 464, 128, 16], [9792, 464, 96, 16], [8576, 480, 192, 16], [9584, 480, 96, 16], [9728, 480, 176, 16], [8880, 480, 144, 32], [9072, 480, 128, 32], [9296, 480, 128, 32], [8720, 496, 32, 16], [9600, 496, 64, 16], [9744, 496, 96, 16], [9856, 496, 32, 16], [8672, 576, 32, 16], [8656, 592, 80, 16], [8816, 592, 64, 16], [8912, 592, 336, 16], [9408, 592, 128, 16], [9552, 592, 224, 16], [9856, 592, 80, 32], [8672, 608, 64, 16], [8816, 608, 192, 16], [9024, 608, 16, 16], [9072, 608, 176, 16], [9408, 608, 192, 16], [9616, 608, 160, 16], [9984, 592, 32, 48], [8576, 624, 48, 16], [8656, 624, 16, 16], [8832, 624, 112, 16], [8976, 624, 32, 16], [9072, 624, 128, 16], [9216, 624, 32, 16], [9424, 624, 512, 16], [8688, 624, 48, 32], [8576, 640, 16, 16], [8608, 640, 64, 16], [8864, 640, 80, 16], [8976, 640, 48, 16], [9072, 640, 96, 16], [9184, 640, 64, 16], [9472, 640, 544, 16], [8592, 656, 64, 16], [8672, 656, 64, 16], [8768, 656, 32, 16], [8864, 656, 64, 16], [8960, 656, 16, 16], [8992, 656, 48, 16], [9056, 656, 272, 16], [9472, 656, 304, 16], [9808, 656, 32, 16], [9856, 656, 160, 16], [8768, 672, 48, 16], [8880, 672, 16, 16], [8912, 672, 256, 16], [9184, 672, 112, 16], [9312, 672, 32, 16], [9376, 672, 16, 16], [9472, 672, 208, 16], [9696, 672, 64, 16], [9824, 672, 192, 16], [8608, 672, 48, 32], [8672, 672, 80, 32], [8768, 688, 64, 16], [8928, 688, 48, 16], [8992, 688, 176, 16], [9200, 688, 208, 16], [9520, 688, 48, 16], [9584, 688, 176, 16], [9840, 688, 48, 16], [9904, 688, 112, 16], [8624, 704, 48, 16], [8688, 704, 80, 16], [8784, 704, 64, 16], [8928, 704, 144, 16], [9120, 704, 64, 16], [9200, 704, 64, 16], [9296, 704, 128, 16], [9536, 704, 128, 16], [9696, 704, 80, 16], [9920, 704, 16, 16], [9952, 704, 64, 16], [8608, 720, 176, 16], [8800, 720, 80, 16], [8928, 720, 32, 16], [9136, 720, 48, 16], [9296, 720, 64, 16], [9376, 720, 80, 16], [9568, 720, 96, 16], [9680, 720, 112, 16], [9920, 720, 96, 16], [8992, 720, 80, 32], [8704, 736, 80, 16], [8800, 736, 176, 16], [9280, 736, 80, 16], [9696, 736, 96, 16], [9936, 736, 16, 16], [9968, 736, 48, 16], [8624, 736, 32, 32], [9136, 736, 80, 32], [9392, 736, 96, 32], [9568, 736, 48, 32], [8704, 752, 224, 16], [8944, 752, 32, 16], [9024, 752, 48, 16], [9296, 752, 64, 16], [9712, 752, 16, 16], [9744, 752, 48, 16], [9984, 752, 32, 16]]) W.WALLS.push(r);
-    spot(9486, 508, 36, 'Visit', 'the forest cabin', ['One cabin, one path, and pines in every direction.']);
-    spot(9296, 618, 44, 'Walk', 'the forest road', ['A dirt road through deep pine shade.']);
-
-    /* BLACKFORESTBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('blackforestband', 10016, 288, 0, 0);
-    for (const r of [[10048,288,80,16],[10448,288,112,16],[10576,288,64,16],[10944,288,80,16],[10176,288,32,32],[10240,288,64,32],[10320,288,32,32],[10368,288,32,32],[10704,288,48,32],[10768,288,64,32],[10880,288,32,32],[11200,288,32,32],[11248,288,32,32],[11312,288,80,32],[10064,304,32,16],[10112,304,32,16],[10448,304,48,16],[10512,304,128,16],[11136,304,16,16],[10944,304,96,32],[10096,320,48,16],[10240,320,48,16],[10336,320,16,16],[10368,320,48,16],[10464,320,16,16],[10512,320,80,16],[10608,320,32,16],[10720,320,112,16],[10896,320,16,16],[11056,320,112,16],[11200,320,80,16],[11360,320,32,16],[11424,320,32,16],[10688,320,16,32],[10080,336,80,16],[10240,336,32,16],[10320,336,32,16],[10560,336,80,16],[10720,336,80,16],[10816,336,32,16],[10880,336,48,16],[10944,336,224,16],[11216,336,64,16],[10384,336,32,32],[10448,336,32,32],[10512,336,32,32],[11360,336,48,32],[10048,352,16,16],[10080,352,64,16],[10224,352,48,16],[10320,352,48,16],[10560,352,64,16],[10672,352,32,16],[10720,352,64,16],[10864,352,64,16],[10944,352,48,16],[11024,352,192,16],[11232,352,16,32],[11264,352,32,32],[10032,368,48,16],[10096,368,96,16],[10320,368,32,16],[10400,368,32,16],[10560,368,48,16],[10688,368,16,16],[10752,368,16,16],[10880,368,48,16],[10960,368,32,16],[11024,368,80,16],[11120,368,80,16],[11376,368,32,16],[10240,368,16,32],[10048,384,32,16],[10112,384,96,16],[10384,384,48,16],[10576,384,16,16],[10688,384,32,16],[10752,384,32,16],[10864,384,16,16],[10896,384,96,16],[11040,384,48,16],[11168,384,16,16],[11216,384,96,16],[11392,384,16,16],[10624,368,32,48],[10032,400,64,16],[10128,400,144,16],[10400,400,32,16],[10496,400,32,16],[10560,400,32,16],[10704,400,48,16],[10768,400,32,16],[10848,400,16,16],[10880,400,112,16],[11232,400,80,16],[11392,400,32,16],[10048,416,48,16],[10112,416,64,16],[10224,416,48,16],[10400,416,48,16],[10480,416,48,16],[10560,416,16,16],[10624,416,80,16],[10720,416,48,16],[10784,416,32,16],[10848,416,32,16],[10912,416,48,16],[11232,416,64,16],[11376,416,48,16],[10112,432,80,16],[10240,432,16,16],[10272,432,32,16],[10400,432,80,16],[10496,432,32,16],[10560,432,32,16],[10800,432,32,16],[10848,432,112,16],[11248,432,32,16],[10032,432,64,32],[10640,432,64,32],[10736,432,48,32],[11328,432,32,32],[11392,432,64,32],[10112,448,16,16],[10144,448,48,16],[10208,448,48,16],[10272,448,48,16],[10496,448,48,16],[10800,448,48,16],[10864,448,64,16],[10064,464,192,16],[10288,464,48,16],[10656,464,64,16],[10800,464,112,16],[11312,464,48,16],[11408,464,16,16],[11440,464,16,16],[10448,448,32,48],[10512,464,32,32],[10752,464,32,32],[10064,480,48,16],[10208,480,128,16],[10640,480,64,16],[10800,480,16,16],[10832,480,128,16],[11296,480,64,16],[11408,480,32,16],[10256,496,96,16],[10512,496,64,16],[10608,496,48,16],[10784,496,32,16],[10864,496,96,16],[11296,496,48,16],[10752,496,16,32],[10304,512,48,16],[10528,512,128,16],[10720,512,16,16],[10784,512,48,16],[10880,512,16,16],[10912,512,48,16],[10320,528,32,16],[10512,528,48,16],[10576,528,48,16],[10816,528,144,16],[10480,496,16,64],[10448,496,32,48],[10336,544,80,16],[10512,544,80,16],[10864,544,80,16],[10064,560,144,16],[10368,560,80,16],[10480,560,64,16],[10016,576,160,16],[10192,576,64,16],[10416,576,32,16],[11392,576,64,16],[10016,592,32,16],[10064,592,48,16],[10144,592,16,16],[10192,592,80,16],[11312,592,96,16],[11424,592,32,16],[10016,608,16,16],[10064,608,32,16],[10128,608,48,16],[10192,608,96,16],[11296,608,32,16],[11344,608,112,16],[10032,624,64,16],[10144,624,32,16],[10224,624,96,16],[10592,624,48,16],[10784,624,16,16],[10816,624,48,16],[10944,624,96,16],[11056,624,16,16],[11264,624,32,16],[11312,624,64,16],[11440,624,16,32],[10048,640,48,16],[10128,640,48,16],[10288,640,64,16],[10496,640,144,16],[10768,640,112,16],[10896,640,240,16],[11264,640,96,16],[10048,656,144,16],[10288,656,192,16],[10496,656,64,16],[10768,656,64,16],[10848,656,128,16],[11008,656,16,16],[11056,656,144,16],[11248,656,32,16],[11424,656,32,16],[10080,672,16,16],[10112,672,112,16],[10304,672,80,16],[10416,672,64,16],[10496,672,48,16],[10800,672,128,16],[10960,672,16,16],[11072,672,48,16],[11152,672,32,16],[11200,672,80,16],[11440,672,16,16],[10576,656,80,48],[11296,656,48,48],[10064,688,32,16],[10112,688,192,16],[10320,688,144,16],[10496,688,32,16],[10752,688,16,16],[10816,688,64,16],[10944,688,48,16],[11056,688,64,16],[11168,688,80,32],[10128,704,48,16],[10320,704,128,16],[10576,704,112,16],[10832,704,48,16],[10944,704,64,16],[11072,704,64,16],[11296,704,64,16],[11392,704,48,16],[10192,704,96,32],[10496,704,48,32],[10752,704,48,32],[10112,720,64,16],[10336,720,64,16],[10416,720,32,16],[10640,720,32,16],[10688,720,32,16],[10848,720,32,16],[10928,720,96,16],[11072,720,128,16],[11216,720,16,16],[11312,720,48,16],[10576,720,48,32],[10320,736,80,16],[10768,736,64,16],[10864,736,16,16],[11088,736,32,16],[11136,736,64,16],[11296,736,64,16],[11392,720,32,48],[10128,736,48,32],[10192,736,48,32],[10512,736,32,32],[10688,736,48,32],[10944,736,80,32],[10320,752,64,16],[10592,752,32,16],[10784,752,64,16],[11088,752,16,16],[11136,752,48,16],[11312,752,48,16]]) W.WALLS.push(r);
-    spot(10396, 500, 36, 'Cross', 'the stone bridge', ['A stone bridge over a cold green stream.']);
-    spot(10700, 650, 44, 'Walk', 'the black forest', ['Pines so close the road goes quiet.']);
-
-    /* ALPINEVILLAGEBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('alpinevillageband', 8576, 768, 0, 0);
-    for (const r of [[8656, 768, 16, 16], [9680, 768, 80, 16], [9776, 768, 16, 16], [8848, 768, 48, 32], [8640, 784, 48, 16], [8976, 784, 16, 16], [9584, 784, 128, 16], [9728, 784, 16, 16], [9760, 784, 48, 16], [8576, 784, 48, 32], [8656, 800, 32, 16], [8816, 800, 80, 16], [8944, 800, 64, 16], [9376, 800, 64, 16], [9568, 800, 256, 16], [9968, 800, 32, 16], [8576, 816, 16, 16], [8816, 816, 96, 16], [8928, 816, 80, 16], [9360, 816, 32, 16], [9424, 816, 32, 16], [9536, 816, 96, 16], [9744, 816, 64, 16], [9968, 816, 48, 16], [8656, 816, 48, 32], [8576, 832, 32, 16], [8624, 832, 16, 16], [8800, 832, 32, 16], [8848, 832, 64, 16], [8928, 832, 32, 16], [9328, 832, 144, 16], [9488, 832, 64, 16], [9584, 832, 16, 16], [9840, 832, 32, 32], [9920, 832, 96, 32], [8576, 848, 80, 16], [8672, 848, 48, 16], [8800, 848, 64, 16], [8928, 848, 48, 16], [9296, 848, 208, 16], [8576, 864, 64, 16], [8688, 864, 16, 16], [8784, 864, 80, 16], [8944, 864, 32, 16], [9296, 864, 64, 16], [9408, 864, 64, 16], [9616, 864, 128, 16], [9184, 864, 48, 32], [9888, 864, 80, 32], [9984, 864, 32, 32], [8608, 880, 32, 16], [8800, 880, 48, 16], [9312, 880, 16, 16], [9376, 880, 64, 16], [9520, 880, 64, 16], [8576, 880, 16, 32], [9616, 880, 144, 32], [8624, 896, 16, 16], [8992, 896, 48, 16], [9376, 896, 48, 16], [9504, 896, 96, 16], [9904, 896, 80, 16], [9088, 896, 48, 32], [8960, 912, 96, 16], [9456, 912, 144, 16], [9920, 912, 64, 16], [8576, 912, 80, 32], [8944, 928, 144, 16], [9312, 928, 48, 16], [9456, 928, 96, 16], [9824, 928, 64, 16], [8624, 944, 32, 16], [9168, 944, 64, 16], [9248, 944, 144, 16], [9472, 944, 32, 16], [9808, 944, 80, 16], [8864, 944, 224, 32], [9120, 960, 288, 16], [9824, 960, 64, 16], [9120, 976, 128, 16], [9344, 976, 48, 16], [8576, 1072, 32, 16], [8576, 1088, 48, 16], [9392, 1088, 16, 16], [9840, 1088, 64, 16], [8592, 1104, 32, 16], [8672, 1104, 32, 16], [8896, 1104, 80, 16], [9104, 1104, 80, 16], [9360, 1104, 80, 16], [9824, 1104, 80, 16], [9984, 1104, 16, 16], [8576, 1120, 48, 16], [9792, 1120, 96, 16], [9968, 1120, 32, 16], [8656, 1120, 48, 32], [8848, 1120, 160, 32], [9056, 1120, 160, 32], [9328, 1120, 144, 32], [8576, 1136, 32, 16], [8624, 1136, 16, 16], [8752, 1136, 16, 16], [9792, 1136, 80, 16], [9952, 1136, 32, 16], [8656, 1152, 32, 16], [8928, 1152, 48, 16], [8992, 1152, 16, 16], [9072, 1152, 128, 16], [9344, 1152, 128, 16], [9520, 1152, 80, 16], [9712, 1152, 48, 16], [9824, 1152, 16, 16], [8576, 1152, 64, 32], [8752, 1152, 32, 32], [9936, 1152, 48, 32], [8656, 1168, 48, 16], [9024, 1168, 16, 16], [8976, 1168, 16, 32], [9472, 1168, 144, 32], [9680, 1168, 112, 32], [8576, 1184, 48, 16], [8656, 1184, 32, 16], [8752, 1184, 96, 16], [9008, 1184, 48, 16], [9920, 1184, 80, 16], [8576, 1200, 64, 16], [8656, 1200, 64, 16], [8768, 1200, 80, 16], [9280, 1200, 32, 16], [9504, 1200, 96, 16], [9904, 1200, 32, 16], [9952, 1200, 48, 16], [8960, 1200, 112, 32], [8576, 1216, 128, 16], [8720, 1216, 16, 16], [8752, 1216, 48, 16], [9264, 1216, 80, 16], [8832, 1216, 48, 32], [9872, 1216, 64, 32], [8672, 1232, 16, 16], [8704, 1232, 80, 16], [8992, 1232, 16, 16], [9264, 1232, 64, 16]]) W.WALLS.push(r);
-    spot(9296, 1020, 48, 'Stroll', 'the village plaza', ['Chalets round a snowy plaza. Cocoa weather, permanently.']);
-    spot(8900, 900, 36, 'Look at', 'the snowy chalets', ['Flower boxes even in the snow. The village insists.']);
-
-    /* CASTLEWBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('castlewband', 8576, 1248, 0, 0);
-    for (const r of [[8768, 1248, 128, 16], [8960, 1248, 48, 16], [9536, 1248, 80, 16], [9680, 1248, 48, 16], [9760, 1248, 32, 16], [9872, 1248, 16, 16], [9952, 1248, 32, 16], [9056, 1248, 32, 32], [8768, 1264, 64, 16], [8848, 1264, 48, 16], [8928, 1264, 96, 16], [9248, 1264, 32, 16], [9520, 1264, 96, 16], [9664, 1264, 48, 16], [9760, 1264, 144, 16], [9952, 1264, 64, 16], [8624, 1280, 16, 16], [8784, 1280, 48, 16], [8848, 1280, 32, 16], [8912, 1280, 112, 16], [9216, 1280, 144, 16], [9744, 1280, 160, 16], [9968, 1280, 48, 16], [9504, 1280, 112, 32], [9648, 1280, 48, 32], [8576, 1296, 80, 16], [8768, 1296, 80, 16], [8880, 1296, 64, 16], [9200, 1296, 208, 16], [9744, 1296, 144, 16], [9952, 1296, 64, 16], [8576, 1312, 112, 16], [8752, 1312, 96, 16], [8864, 1312, 80, 16], [9040, 1312, 64, 16], [9184, 1312, 240, 16], [9664, 1312, 32, 16], [9760, 1312, 96, 16], [9952, 1312, 32, 16], [10000, 1312, 16, 16], [9520, 1312, 96, 32], [8576, 1328, 128, 16], [8736, 1328, 96, 16], [8848, 1328, 96, 16], [9040, 1328, 96, 16], [9168, 1328, 288, 16], [9664, 1328, 48, 16], [9760, 1328, 32, 16], [9936, 1328, 80, 16], [8640, 1344, 176, 16], [9168, 1344, 192, 16], [9392, 1344, 80, 16], [9600, 1344, 32, 16], [9680, 1344, 64, 16], [9920, 1344, 96, 16], [8832, 1344, 80, 32], [8640, 1360, 144, 16], [9312, 1360, 32, 16], [9424, 1360, 48, 16], [9584, 1360, 48, 16], [9696, 1360, 96, 16], [9936, 1360, 80, 16], [9008, 1344, 128, 48], [8640, 1376, 128, 16], [8800, 1376, 64, 16], [8880, 1376, 64, 16], [9600, 1376, 32, 16], [9680, 1376, 16, 16], [9744, 1376, 64, 16], [9824, 1376, 32, 16], [9952, 1376, 32, 16], [10000, 1376, 16, 16], [9184, 1360, 112, 48], [8624, 1392, 128, 16], [8768, 1392, 96, 16], [8912, 1392, 32, 16], [9008, 1392, 32, 16], [9056, 1392, 48, 16], [9120, 1392, 16, 16], [9568, 1392, 80, 16], [9808, 1392, 48, 16], [8576, 1408, 160, 16], [8752, 1408, 112, 16], [9104, 1408, 32, 16], [9184, 1408, 128, 16], [9840, 1408, 16, 16], [9984, 1392, 32, 48], [9568, 1408, 96, 32], [8576, 1424, 144, 16], [8736, 1424, 112, 16], [9120, 1424, 192, 16], [8576, 1440, 128, 16], [8720, 1440, 112, 16], [9104, 1440, 288, 16], [9584, 1440, 48, 16], [9904, 1440, 48, 16], [8800, 1456, 16, 16], [9088, 1456, 304, 16], [9792, 1456, 16, 16], [9920, 1456, 48, 32], [9808, 1472, 48, 16], [9104, 1472, 272, 32], [9808, 1488, 32, 16], [9856, 1488, 16, 16], [9936, 1488, 32, 16], [9168, 1504, 128, 16], [9808, 1504, 48, 16], [8864, 1504, 32, 32], [9936, 1504, 48, 32], [8608, 1536, 32, 16], [8704, 1536, 32, 16], [9296, 1536, 32, 32], [8576, 1552, 80, 16], [8672, 1552, 64, 16], [8576, 1568, 144, 16], [8576, 1584, 80, 16], [8720, 1584, 80, 16], [9808, 1584, 16, 16], [8576, 1600, 64, 16], [8720, 1600, 128, 16], [9424, 1600, 32, 16], [9952, 1536, 48, 96], [9792, 1600, 32, 32], [8576, 1616, 48, 16], [8752, 1616, 16, 16], [8784, 1616, 64, 16], [9568, 1616, 48, 16], [9424, 1616, 64, 32], [8576, 1632, 32, 16], [8816, 1632, 48, 16], [8928, 1632, 32, 16], [9024, 1632, 32, 16], [9568, 1632, 64, 16], [9952, 1632, 64, 16], [8848, 1648, 16, 16], [9584, 1648, 32, 16], [9936, 1648, 48, 16], [10000, 1648, 16, 16], [9120, 1632, 96, 48], [8912, 1648, 144, 32], [9280, 1648, 80, 32], [8848, 1664, 32, 16], [9920, 1664, 96, 16], [8800, 1680, 80, 16], [8944, 1680, 64, 16], [9248, 1680, 32, 16], [9296, 1680, 48, 16], [9408, 1680, 32, 16], [9664, 1680, 32, 16], [9888, 1680, 128, 16], [9408, 1696, 48, 16], [9472, 1696, 16, 16], [9504, 1696, 48, 16], [9568, 1696, 16, 16], [9872, 1696, 80, 16], [9968, 1696, 48, 16], [8768, 1696, 80, 32], [9008, 1696, 48, 32], [9248, 1696, 48, 32], [9664, 1696, 48, 32], [9408, 1712, 176, 16], [9824, 1712, 176, 16]]) W.WALLS.push(r);
-    spot(9236, 1560, 40, 'Stroll', 'the castle village', ['Red roofs under the castle hill. Everyone here works up there.']);
-    spot(9900, 1400, 36, 'Look at', 'the river', ['The river bends around the hill and hurries on.']);
-
-    /* CASTLEEBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('castleeband', 10016, 1248, 0, 0);
-    for (const r of [[10176, 1248, 80, 16], [10272, 1248, 80, 16], [10560, 1248, 16, 16], [10624, 1248, 32, 16], [10672, 1248, 16, 16], [11216, 1248, 48, 32], [11392, 1248, 64, 32], [10080, 1264, 32, 16], [10352, 1264, 32, 16], [10480, 1264, 16, 16], [10544, 1264, 160, 16], [10752, 1264, 64, 16], [10016, 1280, 96, 16], [10192, 1280, 16, 16], [10368, 1280, 48, 16], [10480, 1280, 320, 16], [10976, 1280, 48, 16], [11248, 1280, 128, 16], [10192, 1296, 64, 16], [10352, 1296, 64, 16], [10448, 1296, 400, 16], [10960, 1296, 64, 16], [11040, 1296, 16, 16], [11200, 1296, 208, 16], [10016, 1296, 112, 32], [10144, 1312, 16, 16], [10176, 1312, 160, 16], [10368, 1312, 16, 16], [10432, 1312, 160, 16], [10624, 1312, 288, 16], [10976, 1312, 64, 16], [11168, 1312, 256, 16], [10016, 1328, 16, 16], [10048, 1328, 80, 16], [10160, 1328, 32, 16], [10208, 1328, 32, 16], [10288, 1328, 48, 16], [10416, 1328, 128, 16], [10656, 1328, 240, 16], [10976, 1328, 48, 16], [11120, 1328, 304, 16], [10080, 1344, 96, 16], [10192, 1344, 48, 16], [10288, 1344, 16, 16], [10320, 1344, 32, 16], [10416, 1344, 64, 16], [10496, 1344, 32, 16], [10688, 1344, 16, 16], [10720, 1344, 16, 16], [10768, 1344, 16, 16], [10816, 1344, 48, 16], [10992, 1344, 32, 16], [11104, 1344, 304, 16], [10096, 1360, 144, 16], [10304, 1360, 32, 16], [10432, 1360, 32, 16], [11104, 1360, 288, 16], [11424, 1360, 32, 16], [10352, 1360, 48, 32], [10096, 1376, 64, 16], [10192, 1376, 48, 16], [10416, 1376, 48, 16], [11120, 1376, 256, 16], [11408, 1376, 48, 16], [10096, 1392, 48, 16], [10208, 1392, 16, 16], [10336, 1392, 80, 16], [11136, 1392, 176, 16], [11328, 1392, 32, 16], [11424, 1392, 32, 16], [10080, 1408, 96, 16], [10208, 1408, 32, 16], [10352, 1408, 32, 16], [11216, 1408, 112, 16], [11408, 1408, 48, 16], [10016, 1424, 160, 16], [10192, 1424, 32, 16], [10768, 1424, 32, 16], [11248, 1424, 32, 16], [11312, 1424, 16, 16], [10016, 1440, 256, 16], [10576, 1440, 64, 16], [10656, 1440, 16, 16], [11296, 1440, 48, 16], [10704, 1440, 80, 32], [10064, 1456, 96, 16], [10224, 1456, 64, 16], [10480, 1456, 208, 16], [10912, 1456, 32, 16], [11312, 1456, 32, 32], [10256, 1472, 32, 16], [10480, 1472, 288, 16], [10896, 1472, 48, 16], [10512, 1488, 48, 16], [10576, 1488, 176, 16], [10880, 1488, 48, 16], [10528, 1504, 64, 16], [10624, 1504, 16, 16], [10896, 1504, 16, 16], [10352, 1504, 32, 32], [11312, 1504, 32, 32], [11312, 1536, 48, 16], [11408, 1536, 16, 16], [10032, 1552, 32, 16], [10112, 1552, 48, 16], [11312, 1552, 128, 16], [10016, 1568, 144, 16], [11312, 1568, 144, 16], [10016, 1584, 96, 16], [10128, 1584, 32, 16], [11344, 1584, 48, 16], [11408, 1584, 48, 32], [10016, 1600, 16, 16], [10048, 1600, 48, 16], [11296, 1600, 96, 16], [10720, 1616, 48, 16], [11296, 1616, 32, 16], [11392, 1616, 64, 16], [10016, 1616, 96, 32], [10512, 1616, 48, 32], [10304, 1632, 32, 16], [10704, 1632, 32, 16], [11296, 1632, 16, 16], [11408, 1632, 48, 16], [10752, 1632, 32, 32], [10256, 1648, 16, 16], [10304, 1648, 48, 16], [11424, 1648, 16, 16], [10048, 1648, 64, 32], [10256, 1664, 48, 16], [10336, 1664, 32, 16], [10752, 1664, 48, 16], [10976, 1664, 32, 16], [11424, 1664, 32, 16], [10016, 1680, 48, 16], [10336, 1680, 48, 16], [10752, 1680, 64, 16], [10960, 1680, 96, 16], [11168, 1680, 48, 16], [10272, 1680, 32, 32], [10576, 1680, 32, 32], [10320, 1696, 80, 16], [10016, 1696, 32, 32], [10768, 1696, 64, 32], [10976, 1696, 80, 32], [11152, 1696, 64, 32], [10272, 1712, 112, 16]]) W.WALLS.push(r);
-    spot(10976, 1420, 40, 'Rest at', 'the castle lake', ['A still blue lake under the castle hill.']);
-    spot(10816, 1560, 44, 'Stand in', 'the round plaza', ['A perfect circle of cobbles at the end of the road.']);
-
-    /* OBSERVATORYBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('observatoryband', 11456, 768, 0, 0);
-    for (const r of [[11584, 768, 112, 16], [11712, 768, 144, 16], [11888, 768, 208, 16], [12112, 768, 112, 16], [12544, 768, 80, 16], [12656, 768, 224, 16], [12400, 768, 64, 32], [11456, 784, 16, 16], [11520, 784, 32, 16], [11664, 784, 32, 16], [11728, 784, 96, 16], [11984, 784, 16, 16], [12016, 784, 48, 16], [12112, 784, 16, 16], [12176, 784, 32, 16], [12544, 784, 128, 16], [12720, 784, 96, 16], [12848, 784, 32, 16], [11456, 800, 96, 16], [11632, 800, 16, 16], [11792, 800, 16, 16], [11840, 800, 16, 16], [11872, 800, 16, 16], [11904, 800, 16, 16], [11968, 800, 80, 16], [12112, 800, 32, 16], [12576, 800, 32, 16], [12624, 800, 32, 16], [12864, 800, 16, 16], [11632, 816, 32, 16], [11680, 816, 48, 16], [11744, 816, 80, 16], [11856, 816, 128, 16], [12000, 816, 64, 16], [12080, 816, 80, 16], [12592, 816, 64, 16], [12768, 816, 16, 16], [12800, 816, 96, 16], [11456, 816, 112, 32], [11584, 832, 16, 16], [11616, 832, 16, 16], [11648, 832, 16, 16], [11680, 832, 208, 16], [11920, 832, 96, 16], [12032, 832, 32, 16], [12080, 832, 96, 16], [12640, 832, 64, 16], [12752, 832, 144, 32], [11488, 848, 96, 16], [11600, 848, 336, 16], [11968, 848, 32, 16], [12016, 848, 16, 16], [12064, 848, 96, 16], [12656, 848, 48, 16], [11456, 848, 16, 32], [11504, 864, 16, 16], [11536, 864, 272, 16], [11824, 864, 208, 16], [12048, 864, 112, 16], [12656, 864, 80, 16], [12752, 864, 16, 16], [12800, 864, 16, 16], [12848, 864, 48, 16], [11552, 880, 64, 16], [11632, 880, 112, 16], [11776, 880, 16, 16], [11824, 880, 48, 16], [11920, 880, 112, 16], [12048, 880, 64, 16], [12128, 880, 16, 16], [12720, 880, 48, 16], [12784, 880, 32, 16], [12832, 880, 32, 16], [12880, 880, 16, 16], [11456, 880, 64, 32], [11568, 896, 16, 16], [11600, 896, 32, 16], [11648, 896, 192, 16], [11952, 896, 80, 16], [12064, 896, 96, 16], [12768, 896, 16, 16], [12800, 896, 16, 16], [12848, 896, 48, 32], [11456, 912, 160, 16], [11632, 912, 16, 16], [11664, 912, 48, 16], [11760, 912, 64, 16], [11968, 912, 64, 16], [12096, 912, 64, 16], [11456, 928, 48, 16], [11520, 928, 80, 16], [11776, 928, 16, 16], [11952, 928, 32, 16], [12000, 928, 48, 16], [11632, 928, 64, 32], [11456, 944, 16, 16], [11488, 944, 96, 16], [11936, 944, 32, 16], [12016, 944, 48, 16], [11456, 960, 112, 16], [11616, 960, 64, 16], [11920, 960, 48, 16], [12016, 960, 32, 16], [11600, 976, 64, 16], [11728, 976, 16, 16], [11872, 976, 80, 16], [12816, 976, 32, 16], [11456, 976, 80, 32], [11568, 992, 32, 16], [11616, 992, 32, 16], [11712, 992, 48, 16], [11872, 992, 32, 16], [12800, 992, 48, 16], [11456, 1008, 32, 16], [11504, 1008, 96, 16], [11632, 1008, 16, 16], [11696, 1008, 32, 32], [11744, 1008, 16, 32], [12800, 1008, 32, 32], [11456, 1024, 96, 16], [11568, 1024, 48, 16], [11840, 1024, 32, 16], [11712, 1040, 32, 16], [11760, 1040, 16, 16], [11824, 1040, 48, 16], [12064, 1040, 48, 16], [12800, 1040, 16, 32], [11728, 1056, 32, 16], [11824, 1056, 32, 16], [12000, 1056, 80, 16], [12096, 1056, 80, 16], [11984, 1072, 64, 16], [12064, 1072, 112, 16], [12768, 1072, 64, 16], [11984, 1088, 48, 16], [12096, 1088, 64, 16], [12768, 1088, 48, 32], [11968, 1104, 16, 16], [12000, 1104, 32, 16], [12080, 1104, 32, 16], [12128, 1104, 32, 16], [12288, 1104, 48, 16], [12464, 1104, 48, 16], [12736, 1104, 16, 16], [11488, 1120, 16, 16], [11520, 1120, 32, 16], [11952, 1120, 16, 16], [11984, 1120, 96, 16], [12096, 1120, 32, 16], [12272, 1120, 48, 16], [12448, 1120, 64, 16], [12720, 1120, 64, 16], [11568, 1120, 32, 32], [11456, 1136, 96, 16], [12016, 1136, 80, 16], [12208, 1136, 32, 16], [12288, 1136, 48, 16], [12448, 1136, 32, 16], [12720, 1136, 32, 16], [11936, 1136, 64, 32], [11456, 1152, 80, 16], [11552, 1152, 80, 16], [12016, 1152, 32, 16], [12208, 1152, 48, 16], [12304, 1152, 48, 16], [12624, 1152, 32, 16], [12064, 1152, 32, 32], [11488, 1168, 32, 16], [11584, 1168, 64, 16], [11856, 1168, 32, 16], [11904, 1168, 96, 16], [12208, 1168, 32, 16], [12288, 1168, 64, 16], [12576, 1168, 80, 16], [11744, 1168, 32, 32], [11504, 1184, 32, 16], [11568, 1184, 48, 16], [11632, 1184, 16, 16], [11840, 1184, 96, 16], [11952, 1184, 48, 16], [12224, 1184, 16, 16], [12304, 1184, 48, 16], [12560, 1184, 48, 16], [12624, 1184, 48, 16], [11488, 1200, 48, 16], [11568, 1200, 32, 16], [11632, 1200, 48, 16], [11808, 1200, 96, 16], [11936, 1200, 48, 16], [12160, 1200, 16, 16], [12224, 1200, 32, 16], [12288, 1200, 96, 16], [12560, 1200, 64, 16], [12640, 1200, 32, 16], [11504, 1216, 32, 16], [11568, 1216, 128, 16], [11808, 1216, 48, 16], [11872, 1216, 32, 16], [12288, 1216, 80, 16], [12528, 1216, 80, 16], [11952, 1216, 32, 32], [12208, 1216, 48, 32], [12656, 1216, 48, 32], [11504, 1232, 112, 16], [11632, 1232, 64, 16], [11808, 1232, 96, 16], [12288, 1232, 64, 16], [12528, 1232, 16, 16], [12576, 1232, 16, 16]]) W.WALLS.push(r);
-    spot(11800, 1000, 40, 'Climb', 'the mountain road', ['Switchbacks up through the pines. The air gets better ideas up here.']);
-    spot(12400, 1100, 44, 'Stand on', 'the summit plaza', ['A round plaza at the top of the world, or near enough.']);
-
-    /* GENEVABAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('genevaband', 10016, 1728, 0, 0);
-    for (const r of [[10112, 1728, 48, 16], [10112, 1744, 80, 16], [10256, 1744, 64, 16], [11280, 1744, 32, 32], [11424, 1728, 32, 64], [10112, 1760, 208, 32], [10640, 1760, 64, 48], [10112, 1792, 192, 16], [11408, 1792, 48, 16], [10384, 1792, 32, 32], [10112, 1808, 64, 16], [10208, 1808, 80, 16], [11408, 1808, 32, 16], [11200, 1808, 64, 32], [10112, 1824, 16, 16], [10224, 1824, 64, 16], [10112, 1840, 32, 16], [10240, 1840, 48, 16], [10960, 1856, 32, 16], [10016, 1728, 48, 160], [10112, 1856, 176, 32], [10960, 1872, 64, 16], [10016, 2000, 48, 16], [11424, 2000, 32, 48], [10016, 2016, 80, 64], [11408, 2048, 48, 48], [10016, 2080, 112, 32], [10720, 2096, 16, 16], [10016, 2112, 48, 16], [10368, 2112, 416, 16], [10832, 2112, 144, 16], [11040, 2112, 144, 16], [10320, 2128, 464, 16], [10816, 2128, 160, 16], [11216, 2128, 80, 16], [10192, 2144, 80, 16], [10304, 2144, 688, 16], [11216, 2144, 208, 16], [11040, 2128, 112, 48], [10128, 2160, 848, 16], [11216, 2160, 240, 32], [10064, 2176, 1088, 16], [10032, 2192, 1424, 16]]) W.WALLS.push(r);
-    spot(11186, 1898, 40, 'Toss a coin in', 'the fountain', ['The fountain plaza. Every coin goes to the lake festival.']);
-    spot(11186, 2158, 36, 'Walk', 'the lake pier', ['A short pier and a long view. The Alps sit at the end of the lake.']);
-    spot(10416, 1928, 40, 'Look at', 'the grand hotels', ['Balconies, awnings, and a century of lake summers.']);
-
-    /* PISABAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('pisaband', 11456, 1728, 0, 0);
-    for (const r of [[11792, 1728, 32, 16], [12080, 1728, 320, 16], [12464, 1728, 96, 16], [12608, 1728, 128, 16], [11616, 1728, 32, 32], [11856, 1728, 128, 32], [11744, 1744, 80, 16], [12080, 1744, 256, 16], [12352, 1744, 16, 16], [12384, 1744, 16, 16], [12464, 1744, 112, 16], [12608, 1744, 144, 32], [11728, 1760, 48, 16], [11792, 1760, 32, 16], [11840, 1760, 64, 16], [12144, 1760, 192, 16], [12368, 1760, 208, 16], [11456, 1728, 32, 64], [11696, 1776, 112, 16], [11856, 1776, 32, 16], [12080, 1776, 144, 16], [12240, 1776, 96, 16], [12352, 1776, 48, 16], [12416, 1776, 160, 16], [12608, 1776, 160, 16], [11520, 1792, 16, 16], [11552, 1792, 16, 16], [11664, 1792, 112, 16], [11824, 1792, 16, 16], [11936, 1792, 32, 16], [12080, 1792, 112, 16], [12224, 1792, 96, 16], [12352, 1792, 224, 16], [12608, 1792, 64, 16], [12720, 1792, 48, 16], [11456, 1792, 16, 32], [11536, 1808, 32, 16], [11664, 1808, 96, 16], [11776, 1808, 80, 16], [11904, 1808, 16, 16], [11952, 1808, 16, 16], [12112, 1808, 208, 16], [12336, 1808, 112, 16], [12608, 1808, 128, 16], [12800, 1808, 48, 16], [11456, 1824, 32, 16], [11872, 1824, 96, 16], [12128, 1824, 176, 16], [12320, 1824, 128, 16], [12624, 1824, 128, 16], [11552, 1824, 16, 32], [11632, 1824, 160, 32], [12816, 1824, 48, 32], [11456, 1840, 64, 16], [11872, 1840, 80, 16], [12112, 1840, 64, 16], [12192, 1840, 112, 16], [12320, 1840, 80, 16], [12656, 1840, 16, 16], [12688, 1840, 64, 16], [12784, 1840, 16, 16], [11616, 1856, 176, 16], [11872, 1856, 32, 16], [11936, 1856, 32, 16], [12080, 1856, 304, 16], [12704, 1856, 80, 16], [12800, 1856, 16, 16], [12832, 1856, 48, 16], [11808, 1824, 32, 64], [11456, 1856, 128, 32], [11600, 1872, 64, 16], [11712, 1872, 80, 16], [11872, 1872, 48, 16], [11952, 1872, 16, 16], [12080, 1872, 256, 16], [12720, 1872, 112, 16], [12848, 1872, 32, 16], [11456, 1888, 160, 16], [11632, 1888, 32, 16], [11808, 1888, 112, 16], [11968, 1888, 48, 16], [12064, 1888, 16, 16], [12096, 1888, 256, 16], [12720, 1888, 48, 16], [12800, 1888, 32, 16], [11456, 1904, 112, 16], [11616, 1904, 32, 16], [11824, 1904, 32, 16], [11872, 1904, 48, 16], [11936, 1904, 368, 16], [12320, 1904, 32, 16], [12736, 1904, 48, 16], [12800, 1904, 16, 16], [11824, 1920, 400, 16], [12240, 1920, 32, 16], [12736, 1920, 64, 16], [11808, 1936, 448, 16], [11824, 1952, 48, 16], [11888, 1952, 48, 16], [12064, 1952, 64, 16], [12176, 1952, 16, 16], [12208, 1952, 48, 16], [12736, 1936, 48, 64], [11568, 1984, 64, 16], [12832, 1984, 32, 32], [11568, 2000, 112, 16], [12736, 2000, 32, 16], [12720, 2016, 64, 16], [11536, 2016, 144, 32], [11712, 2032, 32, 16], [11872, 2032, 112, 16], [12048, 2032, 112, 16], [12272, 2032, 80, 16], [12704, 2032, 80, 16], [12832, 2016, 48, 48], [12048, 2048, 176, 16], [12272, 2048, 112, 16], [12688, 2048, 80, 16], [11856, 2048, 128, 32], [12048, 2064, 192, 16], [12256, 2064, 144, 16], [12416, 2064, 16, 16], [12688, 2064, 64, 16], [12816, 2064, 32, 16], [11456, 2016, 64, 80], [11536, 2048, 32, 48], [11696, 2048, 64, 48], [11856, 2080, 64, 16], [11936, 2080, 48, 16], [12048, 2080, 32, 16], [12128, 2080, 112, 16], [12272, 2080, 208, 16], [12640, 2080, 96, 16], [12816, 2080, 16, 16], [11456, 2096, 128, 16], [11600, 2096, 64, 16], [12384, 2096, 112, 16], [12592, 2096, 144, 16], [12384, 2112, 96, 16], [12560, 2112, 144, 16], [11456, 2112, 208, 32], [11680, 2128, 16, 16], [11840, 2128, 32, 16], [12256, 2128, 16, 16], [12416, 2128, 64, 16], [12560, 2128, 96, 16], [11456, 2144, 160, 16], [11648, 2144, 64, 16], [11760, 2144, 48, 16], [11840, 2144, 64, 16], [12128, 2144, 32, 16], [12208, 2144, 80, 16], [12704, 2144, 48, 16], [11456, 2160, 96, 16], [11680, 2160, 16, 16], [11744, 2160, 64, 16], [11840, 2160, 80, 16], [12128, 2160, 192, 16], [12352, 2160, 32, 16], [12656, 2160, 96, 16], [11456, 2176, 80, 16], [11696, 2176, 112, 16], [11872, 2176, 48, 16], [12160, 2176, 160, 16], [12336, 2176, 16, 16], [12368, 2176, 48, 16], [12544, 2176, 48, 16], [12624, 2176, 128, 16], [11456, 2192, 64, 16], [11712, 2192, 96, 16], [12160, 2192, 256, 16], [12544, 2192, 176, 16]]) W.WALLS.push(r);
-    spot(12400, 1980, 44, 'Walk', 'the old amphitheater', ['A ring of old houses where the games used to be.']);
-    spot(11800, 2050, 40, 'Stroll', 'the village street', ['Stone houses, red roofs, and washing over the lane.']);
-
-    /* BEACHESBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('beachesband', 10016, 3168, 0, 0);
-    for (const r of [[10016, 3168, 64, 16], [10352, 3168, 192, 16], [10784, 3168, 192, 16], [11072, 3168, 112, 16], [10144, 3168, 96, 32], [11296, 3168, 160, 32], [10016, 3184, 48, 16], [10080, 3184, 16, 16], [10352, 3184, 144, 16], [10512, 3184, 32, 16], [10784, 3184, 144, 16], [11072, 3184, 128, 16], [10944, 3184, 32, 32], [10160, 3200, 96, 16], [10480, 3200, 64, 16], [10800, 3200, 80, 16], [11136, 3200, 64, 32], [11264, 3200, 192, 32], [10192, 3216, 32, 16], [10480, 3216, 32, 16], [11008, 3200, 112, 48], [10240, 3216, 32, 32], [11152, 3232, 16, 16], [11280, 3232, 144, 16], [11440, 3232, 16, 16], [10528, 3248, 16, 16], [10576, 3248, 16, 16], [11376, 3248, 64, 16], [11008, 3248, 32, 32], [11152, 3264, 16, 16], [11200, 3264, 16, 16], [11232, 3264, 16, 16], [11376, 3264, 80, 16], [10016, 3200, 80, 96], [10128, 3280, 16, 16], [10208, 3280, 16, 16], [10528, 3280, 16, 16], [10624, 3280, 16, 16], [11408, 3280, 48, 16], [10016, 3296, 48, 16], [11392, 3296, 16, 16], [11424, 3296, 32, 16], [10128, 3312, 32, 16], [10208, 3312, 16, 16], [10960, 3312, 16, 16], [11392, 3312, 64, 16], [11312, 3312, 16, 32], [10352, 3328, 16, 16], [11024, 3328, 16, 16], [11408, 3328, 32, 16], [11408, 3456, 48, 32], [10896, 3488, 16, 16], [11184, 3488, 16, 16], [10784, 3568, 32, 16], [10928, 3568, 32, 16], [10032, 3584, 16, 16], [10080, 3584, 288, 16], [10464, 3584, 912, 16], [10016, 3600, 352, 16], [10464, 3600, 944, 16], [10016, 3616, 1440, 32]]) W.WALLS.push(r);
-    spot(10736, 3468, 44, 'Stroll', 'the promenade', ['Villas, palms, and the whole Mediterranean showing off.']);
-    spot(10416, 3568, 40, 'Swim at', 'the golden beach', ['Umbrellas up. The water is exactly as blue as promised.']);
-
-    /* LIGHTHOUSEBAND section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('lighthouseband', 12896, 3168, 0, 0);
-    for (const r of [[12896, 3168, 48, 16], [13328, 3168, 160, 16], [13024, 3168, 96, 32], [13824, 3168, 32, 32], [13904, 3168, 80, 32], [14064, 3168, 272, 32], [13328, 3184, 96, 16], [13440, 3184, 48, 16], [12896, 3184, 64, 32], [13072, 3200, 80, 16], [13472, 3200, 16, 16], [13616, 3200, 80, 16], [14112, 3200, 224, 16], [13728, 3200, 32, 32], [13104, 3216, 96, 16], [13424, 3216, 16, 16], [13456, 3216, 32, 16], [13600, 3216, 96, 16], [13120, 3232, 32, 16], [13168, 3232, 32, 16], [13392, 3232, 96, 16], [13552, 3232, 80, 16], [14128, 3216, 208, 48], [13168, 3248, 48, 16], [13392, 3248, 208, 16], [13616, 3248, 32, 16], [13184, 3264, 16, 16], [13296, 3264, 48, 16], [13424, 3264, 32, 16], [13472, 3264, 80, 16], [14160, 3264, 176, 16], [12896, 3216, 80, 80], [13296, 3280, 64, 16], [13456, 3280, 96, 16], [14176, 3280, 160, 16], [13312, 3296, 128, 16], [13456, 3296, 48, 16], [14192, 3296, 144, 16], [13296, 3312, 16, 16], [13344, 3312, 128, 16], [14208, 3312, 128, 16], [13296, 3328, 32, 16], [13360, 3328, 80, 16], [14224, 3328, 112, 16], [13360, 3344, 64, 16], [14240, 3344, 96, 16], [13376, 3360, 48, 16], [14128, 3360, 48, 16], [14224, 3360, 112, 16], [14144, 3376, 32, 16], [14256, 3376, 80, 16], [14288, 3392, 48, 32], [13440, 3440, 16, 16], [14304, 3424, 32, 48], [13280, 3456, 32, 32], [13088, 3488, 80, 16], [13024, 3504, 160, 16], [13072, 3520, 128, 16], [14320, 3472, 16, 96], [13088, 3536, 128, 32], [12976, 3568, 16, 16], [13728, 3568, 96, 16], [14304, 3568, 32, 16], [12960, 3584, 48, 16], [13680, 3584, 224, 16], [14288, 3584, 48, 16], [13088, 3568, 96, 48], [12896, 3600, 16, 16], [12944, 3600, 64, 16], [13312, 3600, 80, 16], [13648, 3600, 304, 16], [14192, 3600, 16, 16], [14256, 3600, 80, 16], [12896, 3616, 112, 16], [13088, 3616, 336, 16], [13488, 3616, 16, 16], [13584, 3616, 400, 16], [14144, 3616, 192, 16], [12896, 3632, 1440, 16]]) W.WALLS.push(r);
-    spot(13900, 3470, 44, 'Stand on', 'the point plaza', ['A round plaza on the rocks, sea on three sides.']);
-    spot(13050, 3600, 36, 'Watch', 'the fishing boats', ['A little harbour tucked into the rocks.']);
-
-    /* GAPNORTHFIELDS section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('gapnorthfields', 11456, 288, 0, 0);
-    for (const r of [[11824, 288, 208, 16], [12096, 288, 48, 16], [12160, 288, 32, 16], [12720, 288, 48, 16], [12784, 288, 112, 16], [11536, 288, 112, 32], [12336, 288, 32, 32], [11824, 304, 48, 16], [11888, 304, 144, 16], [12096, 304, 96, 16], [12832, 304, 64, 16], [11520, 320, 128, 16], [11920, 320, 128, 16], [12128, 320, 64, 16], [12672, 320, 32, 16], [12768, 320, 32, 16], [11824, 320, 32, 32], [12336, 320, 48, 32], [11520, 336, 112, 16], [11904, 336, 96, 16], [12128, 336, 80, 16], [12672, 336, 64, 16], [12784, 336, 48, 16], [12880, 336, 16, 32], [11824, 352, 16, 16], [11888, 352, 64, 16], [11968, 352, 16, 16], [12160, 352, 96, 16], [12352, 352, 64, 16], [12624, 352, 16, 16], [12704, 352, 160, 16], [11504, 352, 128, 32], [12176, 368, 112, 16], [12752, 368, 144, 16], [11856, 368, 48, 32], [11472, 384, 144, 16], [12176, 384, 16, 16], [12224, 384, 16, 16], [12832, 384, 64, 16], [12368, 368, 48, 48], [11456, 400, 160, 16], [12656, 400, 16, 16], [11808, 368, 32, 64], [11456, 416, 144, 16], [12384, 416, 32, 16], [11856, 400, 32, 48], [11456, 432, 160, 16], [11664, 432, 32, 16], [11712, 432, 32, 16], [11792, 432, 48, 16], [12416, 432, 16, 16], [12480, 432, 16, 16], [12672, 432, 16, 32], [11584, 448, 32, 16], [11664, 448, 80, 16], [12400, 448, 48, 16], [12464, 448, 48, 16], [11456, 448, 112, 32], [11856, 448, 48, 32], [12080, 448, 32, 32], [12544, 448, 32, 32], [12608, 448, 32, 32], [12736, 448, 32, 32], [12800, 448, 32, 32], [12864, 448, 32, 32], [11696, 464, 16, 16], [11728, 464, 16, 16], [12400, 464, 64, 16], [12480, 464, 48, 16], [12656, 464, 32, 16], [11456, 480, 80, 16], [12400, 480, 32, 16], [12464, 480, 32, 16], [12528, 480, 32, 16], [12848, 576, 16, 16], [11456, 576, 64, 32], [11760, 592, 48, 16], [12832, 592, 32, 16], [11456, 608, 16, 16], [11744, 608, 64, 16], [12832, 608, 64, 16], [11456, 624, 48, 16], [11536, 624, 64, 16], [11616, 624, 80, 16], [11984, 624, 80, 16], [12160, 624, 16, 16], [12192, 624, 16, 16], [12256, 624, 32, 16], [12320, 624, 64, 16], [12432, 624, 16, 16], [12464, 624, 32, 16], [12528, 624, 16, 16], [12560, 624, 32, 16], [12640, 624, 32, 16], [12704, 624, 64, 16], [12816, 624, 80, 16], [11712, 624, 32, 32], [11904, 624, 48, 32], [12000, 640, 48, 16], [12176, 640, 16, 16], [12544, 640, 160, 16], [12720, 640, 80, 16], [12816, 640, 64, 16], [12096, 640, 32, 32], [12208, 640, 144, 32], [11920, 656, 16, 16], [12000, 656, 64, 16], [12144, 656, 48, 16], [12544, 656, 272, 16], [12832, 656, 48, 16], [11696, 656, 48, 32], [12016, 672, 32, 16], [12224, 672, 144, 16], [12560, 672, 176, 16], [12752, 672, 80, 16], [12848, 672, 32, 16], [11680, 688, 48, 16], [11744, 688, 16, 16], [12576, 688, 176, 16], [12768, 688, 80, 16], [12864, 688, 16, 16], [12224, 688, 160, 32], [11680, 704, 80, 16], [12576, 704, 192, 16], [12784, 704, 80, 16], [12080, 672, 48, 64], [12144, 672, 64, 64], [11728, 720, 16, 16], [12016, 720, 16, 16], [12240, 720, 144, 16], [12592, 720, 288, 16], [12080, 736, 64, 16], [12160, 736, 32, 16], [12608, 736, 288, 16], [11664, 720, 48, 48], [12000, 736, 48, 32], [12240, 736, 160, 32], [12096, 752, 48, 16], [12160, 752, 48, 16], [12608, 752, 208, 16], [12832, 752, 64, 16]]) W.WALLS.push(r);
-    spot(11966, 398, 36, 'Step up to', 'the village church', ['A small church among the wheat and tulips.']);
-    spot(11836, 518, 36, 'Cross', 'the canal bridge', ['Canals cut the fields into ribbons of colour.']);
-
-    /* GAPEASTMOUNTAINS section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('gapeastmountains', 12896, 288, 0, 0);
-    for (const r of [[13008, 288, 16, 16], [13440, 288, 16, 16], [13568, 288, 32, 16], [13888, 288, 16, 16], [13936, 288, 64, 16], [14192, 288, 16, 16], [14240, 288, 32, 16], [12896, 288, 48, 32], [13168, 288, 16, 32], [13264, 288, 32, 32], [13328, 288, 16, 32], [13376, 288, 16, 32], [13808, 288, 48, 32], [12992, 304, 16, 16], [13088, 304, 16, 16], [13232, 304, 16, 16], [13456, 304, 16, 16], [13536, 304, 64, 16], [13920, 304, 16, 16], [14000, 304, 32, 16], [14176, 304, 32, 16], [14224, 304, 32, 16], [13968, 304, 16, 32], [14288, 304, 32, 32], [12928, 320, 80, 16], [13056, 320, 80, 16], [13392, 320, 16, 16], [13424, 320, 64, 16], [13504, 320, 80, 16], [13824, 320, 64, 16], [14176, 320, 64, 16], [12928, 336, 32, 16], [12976, 336, 32, 16], [13040, 336, 16, 16], [13072, 336, 48, 16], [13408, 336, 32, 16], [13456, 336, 32, 16], [13504, 336, 48, 16], [13840, 336, 32, 16], [13888, 336, 112, 16], [14016, 336, 16, 16], [14256, 336, 80, 16], [12960, 352, 32, 16], [13024, 352, 16, 16], [13056, 352, 48, 16], [13488, 352, 16, 16], [13680, 352, 16, 16], [13856, 352, 128, 16], [14000, 352, 48, 16], [14272, 352, 32, 16], [14320, 352, 16, 16], [12976, 368, 16, 16], [13184, 368, 64, 16], [13328, 368, 80, 16], [13872, 368, 16, 16], [13904, 368, 64, 16], [14016, 368, 16, 16], [14256, 368, 48, 16], [13648, 368, 32, 32], [13200, 384, 48, 16], [13280, 384, 144, 16], [13440, 384, 16, 16], [14256, 384, 80, 16], [13216, 400, 32, 16], [13280, 400, 208, 16], [13632, 400, 32, 16], [14272, 400, 64, 16], [12912, 416, 16, 16], [13312, 416, 176, 16], [13632, 416, 16, 16], [14288, 416, 48, 16], [12896, 432, 64, 16], [13312, 432, 144, 16], [13616, 432, 32, 32], [14304, 432, 32, 32], [12928, 448, 32, 16], [13312, 448, 64, 16], [13408, 448, 16, 16], [13712, 448, 48, 16], [13344, 464, 32, 16], [13600, 464, 32, 16], [13712, 464, 32, 16], [13424, 480, 16, 16], [13440, 496, 16, 16], [13024, 576, 16, 32], [13152, 576, 16, 32], [13568, 576, 32, 32], [12944, 592, 16, 16], [13264, 592, 16, 16], [14272, 592, 16, 16], [13088, 576, 32, 48], [12944, 608, 32, 16], [13568, 608, 48, 16], [14240, 608, 64, 16], [13808, 624, 48, 16], [14256, 624, 32, 16], [13792, 640, 16, 16], [13824, 640, 32, 16], [13376, 656, 16, 16], [13584, 656, 16, 16], [13616, 656, 16, 16], [13808, 656, 16, 16], [13024, 672, 32, 16], [13360, 672, 48, 16], [13584, 672, 48, 16], [13024, 688, 48, 16], [13376, 688, 32, 16], [13584, 688, 16, 16], [13616, 688, 16, 16], [14048, 688, 16, 16], [13872, 688, 32, 32], [13008, 704, 64, 16], [13616, 704, 32, 16], [14048, 704, 32, 32], [13008, 720, 32, 16], [12896, 720, 32, 32], [13616, 736, 16, 16], [13664, 736, 48, 16], [14256, 736, 16, 16], [14000, 736, 32, 32], [13632, 752, 96, 16], [14256, 752, 32, 16]]) W.WALLS.push(r);
-    spot(13876, 548, 40, 'Look at', 'the waterfall', ['The falls drop through the gorge under the road.']);
-    spot(13806, 388, 36, 'Rest at', 'the mountain lake', ['A blue bowl of water under the peaks.']);
-    spot(14226, 368, 32, 'Climb to', 'the old tower', ['One tower left, watching the pass.']);
-
-    /* GAPEASTVINEYARDS section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('gapeastvineyards', 12896, 1248, 0, 0);
-    for (const r of [[13120, 1248, 16, 16], [13408, 1248, 16, 16], [13440, 1248, 32, 16], [14192, 1248, 16, 16], [13088, 1264, 64, 16], [13408, 1264, 112, 16], [13712, 1264, 16, 16], [13984, 1264, 32, 16], [14048, 1264, 16, 16], [14144, 1264, 80, 16], [14288, 1264, 48, 16], [13216, 1264, 32, 32], [13088, 1280, 48, 16], [13488, 1280, 32, 32], [13680, 1280, 112, 32], [13088, 1296, 32, 16], [12912, 1312, 16, 16], [13648, 1312, 16, 16], [13712, 1312, 16, 16], [12896, 1328, 48, 16], [13648, 1328, 48, 16], [14288, 1328, 16, 32], [12912, 1344, 16, 16], [13648, 1344, 32, 16], [14192, 1344, 32, 32], [13632, 1360, 16, 16], [13760, 1360, 32, 16], [13808, 1360, 32, 16], [13600, 1376, 32, 16], [13760, 1376, 80, 16], [12944, 1392, 48, 16], [13600, 1392, 16, 16], [14256, 1408, 48, 16], [12960, 1408, 32, 32], [14256, 1424, 32, 16], [13584, 1504, 16, 16], [13568, 1520, 48, 32], [13648, 1536, 32, 16], [13568, 1552, 32, 32], [13648, 1552, 48, 32], [14272, 1568, 48, 16], [13552, 1584, 32, 16], [13664, 1584, 32, 16], [14080, 1584, 48, 32], [14240, 1584, 32, 32], [13312, 1600, 16, 16], [12896, 1600, 32, 32], [13792, 1616, 16, 16], [13520, 1600, 48, 48], [13536, 1648, 64, 16], [13792, 1632, 32, 48], [13584, 1664, 32, 16], [13040, 1664, 32, 32], [13600, 1680, 48, 32], [13600, 1712, 64, 16]]) W.WALLS.push(r);
-    spot(13226, 1508, 36, 'Cross', 'the river bridge', ['A stone bridge where the river cuts the vineyards.']);
-    spot(13196, 1548, 44, 'Walk', 'the vineyard rows', ['Terraced vines above the river, farmhouses below.']);
-    spot(13556, 1408, 36, 'Step up to', 'the hill church', ['A blue dome over the vines.']);
-
-    /* GAPSOUTHERNPLAINS section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('gapsouthernplains', 12896, 2448, 0, 0);
-    for (const r of [[13616, 2448, 16, 16], [14192, 2448, 16, 16], [13552, 2464, 32, 16], [13856, 2464, 16, 16], [13904, 2464, 32, 16], [14128, 2464, 16, 16], [14256, 2464, 80, 16], [14208, 2560, 32, 16], [14208, 2576, 48, 16], [14224, 2592, 32, 16], [14112, 2608, 16, 16], [12928, 2864, 48, 32], [12896, 2896, 48, 16], [12896, 2912, 32, 16]]) W.WALLS.push(r);
-    spot(13676, 2798, 44, 'Wander', 'the sunflower field', ['Sunflowers to the horizon, all facing the same way.']);
-    spot(13996, 2798, 40, 'Walk', 'the wheat fields', ['Gold wheat, cypress lines, and a long quiet road.']);
-
-    /* GAPWESTCOAST section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('gapwestcoast', 8576, 3168, 0, 0);
-    for (const r of [[8576, 3168, 64, 16], [8752, 3168, 320, 16], [9792, 3168, 32, 16], [9856, 3168, 32, 32], [8752, 3184, 336, 16], [9776, 3184, 48, 16], [9312, 3168, 32, 48], [8576, 3184, 48, 32], [8864, 3200, 224, 16], [9200, 3200, 16, 16], [9408, 3200, 48, 16], [9600, 3200, 16, 16], [9776, 3200, 128, 16], [8576, 3216, 64, 16], [8896, 3216, 16, 16], [8928, 3216, 128, 16], [9168, 3216, 64, 16], [9408, 3216, 240, 16], [9760, 3216, 96, 16], [9872, 3216, 48, 16], [8576, 3232, 80, 16], [9152, 3232, 48, 16], [9472, 3232, 176, 16], [9760, 3232, 160, 16], [8880, 3232, 176, 32], [9152, 3248, 32, 16], [9488, 3248, 80, 16], [9776, 3248, 80, 16], [9872, 3248, 48, 16], [8576, 3248, 112, 32], [8912, 3264, 160, 16], [9856, 3264, 32, 16], [9952, 3264, 48, 16], [8576, 3280, 80, 16], [8944, 3280, 128, 16], [9376, 3280, 32, 16], [9952, 3280, 64, 16], [8832, 3280, 48, 32], [9776, 3296, 16, 16], [9968, 3296, 32, 16], [9616, 3280, 32, 48], [8576, 3296, 48, 32], [9072, 3312, 48, 32], [9968, 3312, 48, 32], [8576, 3328, 64, 32], [9072, 3344, 32, 16], [8576, 3360, 16, 16], [9392, 3440, 32, 32], [9984, 3440, 32, 32], [9472, 3456, 112, 16], [9744, 3456, 32, 16], [8576, 3472, 32, 16], [9440, 3472, 144, 16], [9728, 3472, 48, 16], [8576, 3488, 64, 16], [9072, 3488, 32, 16], [9440, 3488, 112, 16], [9744, 3488, 32, 16], [8576, 3504, 48, 16], [8752, 3504, 48, 16], [9056, 3504, 96, 16], [9456, 3504, 64, 16], [8720, 3520, 64, 16], [9072, 3520, 112, 16], [9472, 3520, 32, 16], [9984, 3520, 32, 16], [8672, 3536, 16, 16], [9008, 3536, 16, 16], [9072, 3536, 48, 16], [9136, 3536, 48, 16], [9968, 3536, 48, 16], [8736, 3536, 48, 32], [9072, 3552, 16, 16], [9104, 3552, 80, 16], [9968, 3552, 16, 16], [10000, 3552, 16, 16], [8736, 3568, 64, 16], [9056, 3568, 16, 16], [9152, 3568, 48, 16], [8576, 3520, 32, 80], [9680, 3568, 32, 32], [8736, 3584, 128, 16], [8992, 3584, 80, 16], [9168, 3584, 32, 16], [9984, 3568, 32, 48], [8576, 3600, 48, 16], [8736, 3600, 160, 16], [8976, 3600, 80, 16], [9600, 3600, 112, 16], [8576, 3616, 80, 16], [8736, 3616, 144, 16], [8960, 3616, 80, 16], [9200, 3616, 32, 32], [9328, 3616, 16, 32], [9600, 3616, 64, 32], [9776, 3616, 48, 32], [8576, 3632, 304, 16], [8960, 3632, 32, 16], [9008, 3632, 16, 16]]) W.WALLS.push(r);
-    spot(9236, 3388, 36, 'Look at', 'the windmill', ['One mill over the wheat, turning slow.']);
-    spot(8696, 3588, 40, 'Watch', 'the fishing harbour', ['A stone inlet, two boats, and the whole Atlantic.']);
-
-    /* GAPSOUTHCOAST section painting (ChatGPT, Dave approved Dec 1 2026) */
-    prop('gapsouthcoast', 11456, 3168, 0, 0);
-    for (const r of [[11888, 3168, 80, 16], [12496, 3168, 16, 16], [12528, 3168, 48, 16], [12672, 3168, 32, 16], [11456, 3168, 64, 32], [11600, 3168, 48, 32], [11776, 3184, 16, 16], [11872, 3184, 96, 16], [12448, 3184, 16, 16], [12480, 3184, 96, 16], [12656, 3184, 48, 16], [12720, 3184, 32, 16], [11680, 3200, 112, 16], [11872, 3200, 16, 16], [11904, 3200, 16, 16], [12432, 3200, 64, 16], [12656, 3200, 112, 16], [11648, 3216, 64, 16], [11728, 3216, 16, 16], [11856, 3216, 80, 16], [12032, 3216, 16, 16], [12128, 3216, 16, 16], [12704, 3216, 96, 16], [12640, 3216, 32, 32], [11648, 3232, 48, 16], [11856, 3232, 64, 16], [12000, 3232, 48, 16], [12112, 3232, 64, 16], [12736, 3232, 64, 16], [12432, 3216, 32, 48], [11680, 3248, 32, 16], [11840, 3248, 16, 16], [11872, 3248, 16, 16], [11968, 3248, 96, 16], [12128, 3248, 80, 16], [12272, 3248, 48, 16], [12368, 3248, 32, 16], [12768, 3248, 80, 16], [11968, 3264, 48, 16], [12032, 3264, 16, 16], [12144, 3264, 16, 16], [12176, 3264, 32, 16], [12272, 3264, 32, 16], [12752, 3264, 16, 16], [12800, 3264, 80, 16], [11968, 3280, 32, 16], [12304, 3280, 48, 16], [12832, 3280, 48, 16], [11456, 3200, 32, 112], [12144, 3280, 32, 32], [11936, 3296, 64, 16], [12304, 3296, 32, 16], [12208, 3296, 32, 32], [11920, 3312, 64, 16], [11920, 3328, 16, 16], [11792, 3408, 16, 16], [11776, 3424, 48, 16], [11776, 3440, 16, 16], [11808, 3440, 16, 16], [12240, 3440, 16, 16], [11760, 3456, 48, 16], [11952, 3456, 32, 16], [12208, 3456, 48, 16], [12416, 3456, 48, 32], [11792, 3472, 48, 16], [12128, 3472, 16, 16], [12208, 3472, 32, 16], [12304, 3472, 32, 16], [11920, 3472, 64, 32], [11824, 3488, 16, 16], [12304, 3488, 64, 16], [12864, 3488, 16, 16], [11568, 3504, 32, 16], [11952, 3504, 16, 16], [12336, 3504, 32, 16], [12864, 3504, 32, 32], [11552, 3520, 96, 32], [12704, 3536, 64, 16], [12848, 3536, 48, 32], [11456, 3552, 16, 16], [11488, 3552, 192, 16], [12112, 3552, 48, 16], [12656, 3552, 144, 16], [12096, 3568, 80, 16], [11456, 3568, 208, 32], [11696, 3584, 32, 16], [11984, 3584, 16, 16], [12064, 3584, 80, 16], [12640, 3568, 256, 48], [11840, 3600, 16, 16], [11872, 3600, 16, 16], [11984, 3600, 144, 16], [12320, 3600, 64, 16], [11456, 3600, 256, 32], [11824, 3616, 112, 16], [11968, 3616, 176, 16], [12208, 3616, 208, 16], [12480, 3616, 416, 16], [11456, 3632, 1440, 16]]) W.WALLS.push(r);
-    spot(11756, 3548, 40, 'Watch', 'the fishing harbour', ['Boats in a rocky cove, gulls on every post.']);
-    spot(12606, 3568, 40, 'Walk', 'the cliff beach', ['A pocket of sand between the cliffs.']);
-    /* density fill, towns, farms, coasts, folk, animals (generated) */
-    const F = window.E2EuroFill;
-    if (F) {
-      for (const d of F.decals || []) { if (inPaint(d[1], d[2])) continue; dec(d[0], d[1], d[2], d[3], d[4], d[5] || undefined); }
-      for (const p of F.props || []) { if (inPaint(p[1], p[2])) continue; prop(p[0], p[1], p[2], p[3] || 0, p[4] || 0, p.length > 5 ? p[5] : undefined); }
-      W.TOWNSFOLK = W.TOWNSFOLK || [];
-      W.CRITTERS = W.CRITTERS || [];
-      for (const n of F.folk || []) { if (n && inPaint(n.x || 0, n.y || 0)) continue; W.TOWNSFOLK.push(n); }
-      for (const c of F.critters || []) { if (c && inPaint(c.x || 0, c.y || 0)) continue; W.CRITTERS.push(c); }
+    function storefront(id, title, subject, message, cafe = false) {
+      const key = 'inside-' + id;
+      R[key] = {
+        name: title, style: 'library', w: 20, h: 13, dx: 160,
+        props: [['plant', 22, 146, 1], ['plant', 276, 146, 1], ['rug', 138, 150, 0],
+          ['shelf', 28, 26, 1], ['shelf', 260, 26, 1], ['chand', 150, 8, 0],
+          [cafe ? 'table' : 'studyDesk', 64, 106, 1], [cafe ? 'table' : 'studyDesk', 222, 106, 1],
+          [cafe ? 'chalkboard' : 'shelf', 140, 26, 1], ['lectern', 150, 68, 1]],
+        npcs: [], spots: [[160, 98, 34, 'Read', subject, 'me', [message]]]
+      };
+      const items = R[key].props;
+      if (cafe) {
+        items.push(['table', 64, 54, 1], ['table', 222, 54, 1], ['plant', 106, 40, 1], ['plant', 188, 40, 1]);
+      } else if (id === 'euro-station' || id === 'euro-harbour-inn') {
+        items.push(['bench', 42, 70, 1], ['bench', 240, 70, 1], ['globe', 110, 44, 1]);
+      } else {
+        items.push(['shelf', 62, 26, 1], ['shelf', 226, 26, 1], ['shelf', 28, 76, 1], ['shelf', 260, 76, 1]);
+      }
+      return key;
     }
 
-    // Join the Berlin boulevard to the eastern vineyard road. Keep the rest of
-    // the painting's collision, but clear the common road across their seam.
-    prop('berlinVineyardJoin', 12816, 1249);
-    const road = { x: 12816, y: 1478, w: 160, h: 30 };
-    const clipped = [];
-    for (const [x, y, w, h] of W.WALLS) {
-      const x0 = Math.max(x, road.x), y0 = Math.max(y, road.y);
-      const x1 = Math.min(x + w, road.x + road.w), y1 = Math.min(y + h, road.y + road.h);
-      if (x0 >= x1 || y0 >= y1) { clipped.push([x, y, w, h]); continue; }
-      if (y < y0) clipped.push([x, y, w, y0 - y]);
-      if (y1 < y + h) clipped.push([x, y1, w, y + h - y1]);
-      if (x < x0) clipped.push([x, y0, x0 - x, y1 - y0]);
-      if (x1 < x + w) clipped.push([x1, y0, x + w - x1, y1 - y0]);
+    // id, atlas position, sprite, dimensions, optional room and sign, shop dialogue
+    const buildings = [
+      ["station","station","station",231,133,null,"Euroville Station","the departures board","Board the Express outside by the station sign. For the ferry, head south past the mills and turn west at the harbour.",false],
+      ["mill-1",[144,277],"windmill",144,231],
+      ["mill-2","dutch","windmill",144,231],
+      ["mill-3",[266,272],"windmill",144,231],
+      ["mill-4",[313,279],"windmill",144,231],
+      ["bigben","london","bigben",108,231,"bigben","Big Ben"],
+      ["bridge",[460,507],"towerbridge",231,116],
+      ["castle-w","castle_w","castle-west",231,166,"eurocastle","the castle hall"],
+      ["eiffel","paris","eiffel",110,231,"eiffel","the Eiffel Tower"],
+      ["provence-villa","provence","villa",231,170],
+      ["sagrada","barcelona","sagrada",186,231,"sagradain","the Sagrada Familia"],
+      ["chalet-1","alpine_village","chalet",231,168,"chaletin","the fondue chalet"],
+      ["tunnel-1","tunnel","tunnel",231,145],
+      ["castle-e","castle_e","castle-west",231,166],
+      ["colosseum","rome","colosseum",231,175,"colosseum","the Colosseum"],
+      ["pantheon","pantheon","pantheon",231,207,"pantheon","the Pantheon"],
+      ["villa-1","tuscany","villa",231,170],
+      ["pisa","pisa","pisa",87,231,"pisain","the Leaning Tower"],
+      ["brandenburg","berlin","brandenburg",231,183],
+      ["observatory","observatory","observatory",160,231,"euroobs","the Observatory"],
+      ["lighthouse","lighthouse","lighthouse",94,231],
+      ["pier-beach",[638,835],"pier",231,101],
+      ["viaduct-1",[755,138],"viaduct",231,81],
+      ["viaduct-2",[846,427],"viaduct",231,81],
+      ["viaduct-3",[879,687],"viaduct",231,81],
+      ["shop-librairie",[103,597],"shop-librairie",267,197,null,"Bookshop","the counter card","Librairie shelves, floor to ceiling. The stairs creak on purpose.",false],
+      ["shop-boulangerie",[229,599],"shop-boulangerie",220,222,null,"Boulangerie","the counter card","Warm bread, a striped awning, and a very serious baker.",false],
+      ["shop-boutique",[303,599],"shop-boutique",203,222,null,"Boutique","the counter card","Atelier in the window. The mannequins have better coats than you.",false],
+      ["shop-crepe",[357,645],"shop-crepe",213,172,null,"Crêpe stand","the counter card","Butter, sugar, maybe Nutella. The line is the point.",true],
+      ["shop-pub",[422,413],"shop-pub",226,222,null,"Crown","the counter card","A proper pub. The sign swings, the windows glow.",true],
+      ["shop-teashop",[536,447],"shop-teashop",267,204,"teashopin","Steep & Co."],
+      ["prop-phonebox",[397,461],"prop-phonebox",48,98],
+      ["prop-phonebox-2",[499,460],"prop-phonebox",48,98],
+      ["harbour-house",[213,466],"villa",186,162,"harborhouse","the harbour house"],
+      ["shop-cheese",[139,210],"shop-cheese",161,222,null,"Cheese shop","the counter card","Kaas. Wheels in the window, a smell you can follow.",false],
+      ["shop-bikes",[322,219],"shop-bikes",265,222,"bikeshop","the bike workshop"],
+      ["shop-pizzeria",[661,748],"shop-pizzeria",232,222,null,"Pizzeria Roma","the counter card","The oven is older than the waiter, and twice as proud.",false],
+      ["shop-gelateria",[744,750],"shop-gelateria",255,222,null,"Gelateria","the counter card","A row of colours. The pistachio is not messing around.",true],
+      ["shop-trattoria",[827,747],"shop-trattoria",245,222,null,"Trattoria Nonna","the counter card","Vines on the wall, sauce in the air, a table if you ask nicely.",true],
+      ["shop-winery",[945,523],"shop-winery",245,222,null,"Enoteca","the counter card","Barrels, a chalk menu, and a very patient cat.",false],
+      ["shop-masks",[1287,452],"shop-masks",188,222,null,"Mask shop","the counter card","Maschere. A gold one stares back at you.",false],
+      ["shop-glass",[1441,454],"shop-glass",254,222,null,"Glass shop","the counter card","Vetro. Vases like trapped water and light.",false],
+      ["shop-bakery-de",[949,273],"shop-bakery-de",233,222,null,"Bakery","the counter card","Bäckerei. Pretzels in the window, rye in the oven.",false],
+      ["shop-currywurst",[1024,378],"shop-currywurst",213,164,null,"Currywurst stand","the counter card","A yellow kiosk, a paper tray, no need for a speech.",false],
+      ["shop-beergarden",[1090,278],"shop-beergarden",267,177,null,"Beer garden","the counter card","Biergarten benches, a shade of trees, a very large mug.",false],
+      ["shop-tapas",[385,765],"shop-tapas",241,222,null,"Tapas bar","the counter card","Ham in the window, tiles on the wall, a stool if you are lucky.",true],
+      ["shop-chocolate",[481,104],"shop-chocolate",267,210,null,"Chocolate shop","the counter card","Chocolat. Snow on the roof, cocoa in the doorway.",false],
+      ["shop-ski",[556,94],"shop-ski",267,201,null,"Ski shop","the counter card","Ski Hire. The window is mostly skis, honestly.",false],
+      ["shop-fondue",[661,150],"shop-fondue",267,177,null,"Fondue chalet","the counter card","String lights, melted cheese, and a very happy cowbell.",true],
+      ["shop-taverna",[1270,197],"shop-taverna",267,209,null,"Taverna","the counter card","White walls, a blue door, and the smell of the sea in the grill.",true],
+      ["shop-souvenir",[1336,193],"shop-souvenir",220,222,null,"Souvenir shop","the counter card","Plates, postcards, and a little blue-eye charm for luck.",false],
+      ["shop-lavender",[448,606],"shop-lavender",267,206,null,"Lavender shop","the counter card","Lavande soap, bundles, and a field that goes on forever.",false],
+      ["shop-lakeside",[750,427],"shop-lakeside",234,222,null,"Café Lac","the counter card","A pavilion by the water. The swans are regulars.",false],
+      ["castle-bf","black_forest","castle-swan",231,180],
+      ["temple","greek","greek",231,158],
+      ["venice","venice","venice",231,160,null,"Canal House","the glassmaker’s notes","The glass workshop is east along the canal.",false],
+      ["campanile",[1390,487],"campanile",80,231],
+      ["harbour-clock",[222,357],"campanile",80,231],
+      ["harbour-cafe",[148,373],"cafe",184,138,null,"Quayside Café","the menu","Today’s special is lemon cake with a pot of breakfast tea.",true],
+      ["harbour-market",[272,374],"house-terrace",222,154,null,"Harbour Market","the market board","Tulips from the mills and fresh bread from Paris arrived this morning.",false],
+      ["harbour-inn",[148,460],"shop-lakeside",187,162,null,"Harbour Inn","the guestbook","“We walked south to Paris and came back in time for sunset.”",false],
+      ["paris-cafe",[291,655],"shop-cafe-paris",196,142,null,"Café Lumière","the menu","Hot chocolate and a warm croissant, served all day.",true],
+      ["mercado",[565,781],"shop-mercado",204,156,null,"Mercado","the stall directory","Fresh fruit at the west counter, olives to the east.",false],
+      ["chalet-west",[501,158],"house-chalet",178,147],
+      ["chalet-east",[608,160],"house-chalet",178,147]
+    ];
+    const feet = {};
+    for (const [name,pos,sprite,w,h,room,label,subject,message,cafe] of buildings) {
+      const id = 'euro-'+name;
+      const [x,y] = feet[name] = resolve(pos);
+      const enter = room || (label ? storefront(id,label,subject,message,cafe) : undefined);
+      const bridge = name.includes('viaduct') || name==='bridge' || name==='pier-beach';
+      const solids = bridge ? [] : [[Math.round(w*.16),h-30,Math.round(w*.68),28]];
+      W.BUILDINGS.push({id,x:x-(w>>1),y:y-h,w,h,img:'euro-'+sprite+'.webp?v=1',solids,enter,label,door:enter?w>>1:null});
+      pave(x-(w>>1)-8,y-38,w+16,bridge?68:92,bridge?'cobble':'plaza');
     }
-    W.WALLS.splice(0, W.WALLS.length, ...clipped);
-    W.WALKABLE.push(road);
-
+    const places = [
+      ["euro-harbor","Harbour Town","harbor",400],
+      ["euroville","Euroville","station",220],
+      ["euro-station","Euroville Express Station","station",90],
+      ["euro-airfield","Airfield","airfield",130],
+      ["euro-paris","Paris · Eiffel Tower","paris",340],
+      ["euro-london","London · Big Ben","london",460],
+      ["euro-rome","Rome · Colosseum","rome",300],
+      ["euro-venice","Venice · Canals","venice",320],
+      ["euro-alps","Swiss Alps","alps",220],
+      ["euro-dutch","Dutch Tulip Fields","dutch",480],
+      ["euro-barcelona","Barcelona · Sagrada Familia","barcelona",460],
+      ["euro-tuscany","Tuscany & Pisa","pisa",140],
+      ["euro-tuscany-town","Tuscany","tuscany",280],
+      ["euro-berlin","Berlin · Brandenburg Gate","berlin",280],
+      ["euro-observatory","Northern Lights Observatory","observatory",90],
+      ["euro-geneva","Lake Geneva","geneva",340],
+      ["euro-beaches","Golden Beaches","beaches",180],
+      ["euro-lighthouse","Island Lighthouse","lighthouse",80],
+      ["euro-greek","Temple of the Cape","greek",520],
+      ["euro-provence","Provence Vineyards","provence",280],
+      ["euro-village","Alpine Village","alpine_village",360],
+      ["euro-pine","Pine Forest","pine_forest",80],
+      ["euro-tunnel","Alpine Tunnel","tunnel",80],
+      ["euro-blackforest","Black Forest Castle","black_forest",90],
+      ["euro-castle-w","Countryside Castle","castle_w",80],
+      ["euro-castle-e","Eastern Castle","castle_e",80],
+      ["euro-pantheon","The Pantheon","pantheon",80]
+    ];
+    for (const [id,title,key,r] of places) W.PLACES.push([id,title,...Z[key],r]);
+    // Preserve vehicle indices for multiplayer and saved rides.
+    const vehicles = [
+      ["Sailboat Geneva 1","sailboat","#c9a26a","#f4ead2",[655,420]],
+      ["Sailboat Geneva 2","sailboat","#c9a26a","#f4ead2",[709,491]],
+      ["Sailboat Geneva 3","sailboat","#c9a26a","#f4ead2",[839,493]],
+      ["Sailboat Med 1","sailboat","#c9a26a","#f4ead2",[659,868]],
+      ["Sailboat Med 2","sailboat","#c9a26a","#f4ead2",[738,873]],
+      ["Sailboat Med 3","sailboat","#c9a26a","#f4ead2",[825,873]],
+      ["Sailboat Med 4","sailboat","#c9a26a","#f4ead2",[418,869]],
+      ["Sailboat Thames 1","sailboat","#c9a26a","#f4ead2",[60,424]],
+      ["Sailboat Thames 2","sailboat","#c9a26a","#f4ead2",[85,401]],
+      ["Sailboat Harbour","sailboat","#c9a26a","#f4ead2",[65,387]],
+      ["Sailboat Barcelona","sailboat","#c9a26a","#f4ead2",[309,849]],
+      ["Sailboat Aegean 1","sailboat","#c9a26a","#f4ead2",[1302,759]],
+      ["Sailboat Aegean 2","sailboat","#c9a26a","#f4ead2",[1420,733]],
+      ["Sailboat Harbour 2","sailboat","#c9a26a","#f4ead2",[45,473]],
+      ["Euroville Ferry","ferry","#3f7fbf","",5060,1705],
+      ["Euroville Plane","plane","#2f6fe0","#ffd23f",[267,147]],
+      ["Euroville Plane 2","plane","#3fae5a","#ffffff",[280,147]],
+      ["Euroville Plane 3","plane","#f2b93b","#121c3c",[293,147]],
+      ["Euroville Plane 4","plane","#8a5ad8","#ffffff",[306,147]],
+      ["Euroville Plane 5","plane","#e0604f","#ffffff",[319,147]],
+      ["Euroville Plane 6","plane","#d8232a","#ffffff",[332,147]],
+      ["Paris Hatch","hatch","#e0604f","#f8e4b1",[190,666]],
+      ["Rome Scooter","buggy","#2f9a7a","#121c3c",[680,701]],
+      ["Venice Boat","boat","#d8232a","#ffffff",[1320,524]],
+      ["Pirate Ship","pirate","#2b2b33","#d8cfc0",[1066,836]],
+      ["Monster Truck","monster","#c23b2e","#f2c230",1790,1470],
+      ["Monster Truck","monster","#2e5fc2","#d8dee9",2150,1260],
+      ["Monster Truck","monster","#3f9e4d","#f2c230",2050,1620],
+      ["Monster Truck","monster","#7a4fc2","#d8dee9",2900,2050],
+      ["Monster Truck","monster","#e07b28","#2b2b33",4150,1330],
+      ["London Scooter","scooter","#7fd1b9","#2b2b33",[386,463]],
+      ["Paris Scooter","scooter","#f2e3c1","#c23b2e",[264,662]],
+      ["Dutch Scooter","scooter","#d94f3d","#f6f6f2",[205,300]],
+      ["Rome Scooter","scooter","#7fb6d9","#2b2b33",[794,703]],
+      ["Barcelona Scooter","scooter","#f28c6b","#f6f6f2",[526,802]],
+      ["Venice Scooter","scooter","#f2c230","#2b2b33",[1409,509]],
+      ["Euro Express","train","#c8384a","#2f6fe0","station"],
+      ["Jet Ski","jetski","#d94f3d","#f6f6f2",3750,980],
+      ["Jet Ski","jetski","#2e5fc2","#f6f6f2",3900,1040],
+      ["Jet Ski","jetski","#f2c230","#2b2b33",4050,960],
+      ["Jet Ski","jetski","#3f9e4d","#f6f6f2",2100,2440],
+      ["Jet Ski","jetski","#7a4fc2","#f6f6f2",2400,2480],
+      ["Jet Ski","jetski","#e07b28","#2b2b33",2700,2440],
+      ["Jet Ski","jetski","#2aa7a0","#f6f6f2",350,2470],
+      ["Jet Ski","jetski","#e56aa0","#f6f6f2",560,2530]
+    ];
+    for(const row of vehicles) W.VEHICLES.push(row.length===5 ? [...row.slice(0,4),...resolve(row[4])] : row);
+    const interactions = [
+      ["shop-teashop","Look at","the tea shop",["Steep & Co. Teapots in the window, scones in the air."]],
+      ["prop-phonebox","Look at","the red phone box",["It still works. Maybe. The paint definitely works."]],
+      ["shop-bikes","Look at","the bike shop",["Fiets. A workshop that smells like oil and spring."]],
+      ["station","Read","the Euroville welcome board",["Start a little tour of Euroville: ride the Euro Express, visit Paris and London, then come home by ferry.","The train loops through the continent. Catch it at any station when it stops."]],
+      ["station","Read","the station board",["Euroville Express. Welcome to the continent.","Twenty-five wonders, all on one island."]],
+      ["eiffel","Look up at","the Eiffel Tower",["Iron lace all the way up. Paris, obviously."]],
+      ["bigben","Look at","Big Ben",["The clock is right twice a day. Maybe more."]],
+      ["bridge","Walk","Tower Bridge",["The high walkway looks out over the water."]],
+      ["colosseum","Walk the","Colosseum",["Arches on arches. Bring water."]],
+      ["pantheon","Visit","the Pantheon",["A dome, a door, and a circle of light."]],
+      ["venice","Watch","the gondolas",["The canals smell like adventure and a little like lagoon."]],
+      ["observatory","Visit","the Observatory",["On clear nights the sky here goes green and violet."]],
+      ["sagrada","Look at","the Sagrada Familia",["Towers like sandcastles that learned architecture."]],
+      ["pisa","Look at","the Leaning Tower",["It is really leaning. Nobody is pretending."]],
+      ["brandenburg","Stand under","the Brandenburg Gate",["Walk through the columns. The quadriga is up top."]],
+      ["lighthouse","Visit","the island lighthouse",["A little light at the edge of the Mediterranean."]],
+      ["temple","Visit","the temple ruins",["White marble and a hill breeze."]],
+      ["castle-bf","Look at","the Black Forest castle",["Blue roofs over pale stone, just like the stories."]],
+      ["castle-w","Look at","the countryside castle",["Towers, banners, and a very serious gate."]],
+      ["castle-e","Look at","the eastern castle",["A twin keep watching the vineyards."]],
+      ["mill-2","Wander","the tulip fields",["Four mills, a sea of colour."]],
+      ["chalet-1","Stroll","Alpine Village",["Chalets, flower boxes, and a smell of pine."]],
+      ["tunnel-1","Look into","the Alpine Tunnel",["The Express disappears into the mountain."]],
+      ["geneva","Watch","Lake Geneva",["Sailboats and a jet of water in the middle."]],
+      ["beaches","Walk","the Golden Beaches",["Palms, umbrellas, and the Mediterranean."]],
+      ["provence-villa","Wander","the vineyards",["Lavender and vines, all the way to the sea."]],
+      ["fountain","Toss a coin in","the harbour fountain",["A silver coin slips between the tiles. Make a wish!"]],
+      ["harbour-clock","Read","the harbour clock",["North for the station, east for Big Ben, south for Paris."]]
+    ];
+    const [fx,fy]=point(217,397);
+    prop('fountain',fx-24,fy-38,40,16);
+    feet.fountain=[fx,fy];
+    for(const [target,label,what,lines] of interactions) {
+      const [x,y]=feet[target] || Z[target];
+      const dx=what==='the Euroville welcome board' ? -100 : target==='station'?100 : feet[target] && target!=='fountain' ? -38 : 0;
+      if(what==='the Euroville welcome board') prop('euroWaySign',x+dx-32,y+4);
+      spot(x+dx,y+24,34,label,what,lines);
+    }
+    spot(Z.alps[0]+8,Z.alps[1]+36,48,'Go','Skiing',['The lift is running. Watch out for the yeti!'],'ski_open');
+    prop('euroWaySign',GATE[0]-20,GATE[1]-32,20,8);
+    spot(...GATE,36,'Read','the Euroville sign',['Take the ferry east to Euroville or fly from the airfield.']);
+    for(const d of [FERRY_E2,FERRY_EURO]) {
+      const east=d===FERRY_EURO;
+      W.PLACES.push([east?'ferry-euro':'ferry-e2',east?'Euroville Ferry':'E2 Ferry Dock',...d.stand,90]);
+      const [x,y,w,h]=d.pier;
+      W.DECALS.push({t:'dock',x,y,w,h});
+      W.WALKABLE.push({x:d.walk[0],y:d.walk[1],w:d.walk[2],h:d.walk[3]});
+      prop('ferrySign',...d.sign);
+      for(const p of [d.stand,d.moor,d.sign,[x+w/2,y+h/2]]) spot(...p,74,'Take the ferry',east?'to E2':'to Euroville',['The ferry is free. All aboard!'],east?'ferry_to_e2':'ferry_to_euro');
+    }
+    for (const key of LOOP) {
+      const [x,y]=platform(key);
+      pave(x-74,y-10,148,51);
+    }
+    for (const [t,u,v,w,h] of [
+      ['tulips',152,167,56,42],['tulips',250,168,42,42],['lavender',416,633,128,47],
+      ['lavender',558,529,75,40],['vineyard',758,558,135,44],['vineyard',1004,545,107,40],
+      ['vineyard',1255,268,120,46],['vineyard',1380,330,105,50],['wheat',1260,568,116,36],
+      ['wheat',1354,646,106,44],['farmland',323,193,56,54]
+    ]) {
+      const [x,y]=point(u,v),[a,b]=point(u+w,v+h);
+      W.DECALS.push({t,x,y,w:a-x,h:b-y});
+    }
+    for(const key of ['station','harbor','paris','london','rome','berlin','venice','barcelona','greek','tuscany','alpine_village','provence','pisa']) {
+      const [x,y]=Z[key];
+      for(const dir of [-1,1]) {
+        prop('lamp',x+dir*93-5,y+(key==='station'?43:16),6,4);
+        prop('flowers',x+dir*110,y+46);
+      }
+      prop('bench',x+42,y+62,26,6);
+    }
+    for(const u of [352,388,444,537,580,700,781,855]) prop('palm',...point(u,812));
+    for(const [u,v] of [[339,802],[522,808],[721,794],[802,801]]) prop('umbrella',...point(u,v));
+    const homes=['shop-crepe','paris-cafe','bigben','bridge','mill-1','station','sagrada','mercado',
+      'colosseum','pantheon','venice','campanile','brandenburg','castle-bf','chalet-1','shop-lavender',
+      'villa-1','temple','lighthouse','beaches','shop-lakeside','castle-e','observatory','pisa','castle-w','shop-cheese'];
+    (window.E2EuroFill?.folk || []).forEach((n,i)=>{
+      const p=feet[homes[i]] || Z[homes[i]];
+      if(!p) return;
+      const x=p[0]-58,y=p[1]+32;
+      W.TOWNSFOLK.push({...n,home:[x,y],street:[x-24,x+24]});
+    });
   }
 
-
   function inEuro(x, y) {
-    // West edge is the harbour mouth (Dec 1 2026 move): the tile block now
-    // starts at x 4832, west of the E2 ferry pier, so the region test uses
-    // 7192 to keep the E2 cape and its dock on the E2 side.
-    return x >= 7192 && y >= Y0 && x < X0 + TW * T && y < Y0 + TH * T;
+    return x >= X0 && y >= Y0 && x < X0 + TW * T && y < Y0 + TH * T;
   }
 
   function goto(which) {
@@ -923,8 +543,8 @@ window.E2Euro = (() => {
       if (P) { P.dir = w === 'ferry-e2' ? 2 : 1; P.car = null; P.ride = null; P.mount = null; P.train = false; }
       return [x, y];
     }
-    const key = ({ euroville: 'station', paris: 'paris', rome: 'rome', london: 'london',
-      venice: 'venice', alps: 'alpine_village', berlin: 'berlin', barcelona: 'barcelona',
+    const key = Object.hasOwn(Z,w) ? w : ({ euroville: 'station', paris: 'paris', rome: 'rome', london: 'london',
+      venice: 'venice', alps: 'alps', berlin: 'berlin', barcelona: 'barcelona',
       pisa: 'pisa', dutch: 'dutch', windmills: 'dutch', station: 'station',
       geneva: 'geneva', observatory: 'observatory', greek: 'greek',
       lighthouse: 'lighthouse', eurolight: 'lighthouse', beaches: 'beaches', castle: 'castle_w',
@@ -1079,10 +699,35 @@ window.E2Euro = (() => {
   const xt = { dist: 0, speed: 0, dwell: 0, stop: 0, riding: false, path: null, cum: null, total: 0 };
   function bindTrain(c) {
     xtrain = c;
-    xt.path = LOOP.map(k => Z[k]);
+    // Separate track bends from passenger stops so the train skirts the bay and towns.
+    const via = {
+      station:[[91,144],[70,208],[92,275],[118,298]],
+      dutch:[[215,299],[237,293],[278,293],[360,269],[429,209],[482,174]],
+      alpine_village:[[632,177],[690,166],[721,130],[721,89]],
+      tunnel:[[804,89],[847,144],[926,153],[1020,143]],
+      observatory:[[1152,158],[1191,233],[1133,318]],
+      berlin:[[1039,324],[1119,340],[1196,341],[1212,441],[1250,482],[1324,489]],
+      venice:[[1315,528],[1213,527],[1179,560],[1172,630]],
+      pisa:[[1087,632],[1012,643]],
+      tuscany:[[878,643],[854,694],[822,694],[708,694]],
+      rome:[[666,690],[619,693],[532,699],[523,798]],
+      barcelona:[[444,798],[441,709],[563,684]],
+      provence:[[468,620],[402,676],[290,684],[231,660]],
+      paris:[[124,660],[110,624],[65,624],[65,526],[287,521],[285,456]],
+      london:[[338,455],[337,301],[368,270],[380,247],[389,179],[355,142]]
+    };
+    xt.stations = LOOP.map(platform);
+    xt.path = [];
+    const stops = [];
+    LOOP.forEach((name,i) => {
+      stops.push(xt.path.length);
+      xt.path.push(xt.stations[i], ...via[name].map(p=>point(...p)));
+    });
+    stops.push(xt.path.length);
     xt.path.push(xt.path[0]);
     xt.cum = [0];
     for (let i = 1; i < xt.path.length; i++) xt.cum.push(xt.cum[i - 1] + Math.hypot(xt.path[i][0] - xt.path[i - 1][0], xt.path[i][1] - xt.path[i - 1][1]));
+    xt.arrivals = stops.map(i => xt.cum[i]);
     xt.total = xt.cum[xt.cum.length - 1];
     xt.dist = 0; xt.stop = 0; xt.dwell = 3;
     const p = trainPoint(0);
@@ -1099,7 +744,7 @@ window.E2Euro = (() => {
   function trainTick(dt) {
     if (!xtrain || !xt.path) return;
     const game = window.E2Game, P = game && game.P;
-    const nextStopDist = xt.cum[(xt.stop + 1) % LOOP.length === 0 ? LOOP.length : xt.stop + 1];
+    const nextStopDist = xt.arrivals[xt.stop + 1];
     let target = 0;
     if (xt.dwell > 0) {
       xt.dwell -= dt;
@@ -1130,7 +775,7 @@ window.E2Euro = (() => {
   function trainRiding() { return xt.riding; }
   function trainBoardAt(x, y) {
     if (!xtrain || xt.dwell <= 0 || xt.riding) return null;
-    const s = xt.path[xt.stop];
+    const s = xt.stations[xt.stop];
     if (Math.hypot(x - s[0], y - s[1]) < 78) return { snd: 'eurotrain', label: 'Board the', what: 'Euro Express', lines: ['The Euro Express loops all of Euroville. All aboard.'], li: 0, room: null, name: 'me' };
     return null;
   }
@@ -1151,13 +796,45 @@ window.E2Euro = (() => {
     if (!xt.riding || !P) return;
     if (xt.dwell <= 0) { if (game.banner) game.banner('The Euro Express is moving', 'Wait for the next stop', 1500); return; }
     xt.riding = false;
-    const s = xt.path[xt.stop];
-    P.x = s[0]; P.y = s[1] + 14; P.dir = 0; P.mv = false;
+    const s = xt.stations[xt.stop];
+    const landing = game.freeSpot?.(s[0], s[1] + 32) || [s[0], s[1] + 32];
+    P.x = landing[0]; P.y = landing[1]; P.dir = 0; P.mv = false;
     if (game.banner) game.banner(STOP_NAMES[LOOP[xt.stop]], 'You have arrived', 1600);
     try { if (window.sfx && sfx.out) sfx.out(); } catch (e) {}
   }
 
-  function drawRail() {}
+  function drawRail(g, cam, vw, vh) {
+    if (!xt.path) return;
+    g.save();
+    g.beginPath();
+    for (let i=1;i<xt.path.length;i++) {
+      const [x,y]=xt.path[i-1], [a,b]=xt.path[i];
+      if (Math.max(x,a)<cam.x-8 || Math.max(y,b)<cam.y-8 || Math.min(x,a)>cam.x+vw+8 || Math.min(y,b)>cam.y+vh+8) continue;
+      g.moveTo(x-cam.x,y-cam.y);
+      g.lineTo(a-cam.x,b-cam.y);
+    }
+    g.lineJoin='round';
+    for (const [width,color,dash] of [[9,'#aa9173',[]],[10,'#70503a',[2,5]],[6,'#49434a',[]],[4,'#d3be99',[]]]) {
+      g.setLineDash(dash);
+      g.lineWidth=width;
+      g.strokeStyle=color;
+      g.stroke();
+    }
+    g.setLineDash([]);
+    g.font = 'bold 8px sans-serif';
+    g.textAlign = 'center';
+    for (let i = 0; i < LOOP.length; i++) {
+      const x = Math.round(xt.stations[i][0] - cam.x), y = Math.round(xt.stations[i][1] - cam.y);
+      if (x < -80 || x > vw + 80 || y < -50 || y > vh + 20) continue;
+      g.fillStyle = '#b68b47';
+      for (let dx = -70; dx < 70; dx += 10) g.fillRect(x + dx, y + 8, 6, 2);
+      g.fillStyle = '#193952';
+      g.fillRect(x - 68, y + 15, 60, 14);
+      g.fillStyle = xt.stop === i && xt.dwell > 0 ? '#ffdb72' : '#ffffff';
+      g.fillText('EXPRESS', x - 38, y + 25);
+    }
+    g.restore();
+  }
 
   function drawClouds(g, cam, vw, vh, clock) {
     const [ax, ay] = GATE, [bx, by] = Z.station;
@@ -1224,7 +901,7 @@ window.E2Euro = (() => {
 
   if (window.E2World) install();
 
-  return { TX0, TY0, TW, TH, X0, Y0, Z, GATE, LOOP, inEuro, goto, draw, drawRail, drawClouds, drawAurora, drawJet, install, FLIGHT,
+  return { terrain, TX0, TY0, TW, TH, X0, Y0, Z, GATE, LOOP, inEuro, goto, draw, drawRail, drawClouds, drawAurora, drawJet, install, FLIGHT,
     FERRY_E2, FERRY_EURO, FERRY_PATH, bindFerry, startFerry, ferryTick, ferrySkip, ferryActive, ferryBoardAt, ferryNoSwim,
     bindTrain, trainTick, trainRideTick, trainRiding, trainBoardAt, boardTrain, alightTrain };
 })();
