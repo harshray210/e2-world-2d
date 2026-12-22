@@ -70,17 +70,17 @@ window.E2Frost = (() => {
   const CENTRE = {
     dock: [2520, 6180], harbour: [2900, 5980], town: [2880, 4920], hotel: [4280, 5020],
     pinewood: [4550, 5920], lake: [5600, 6020], cave: [6100, 5920], peaks: [5720, 4880],
-    igloo: [1550, 5920], penguin: [1780, 5020], lighthouse: [1960, 4720],
+    igloo: [1550, 5920], penguin: [1780, 5045], lighthouse: [1960, 4655],
   };
   const PATHS = [
     [CENTRE.dock, CENTRE.harbour], [CENTRE.harbour, [2880, 5450]], [[2880, 5450], CENTRE.town],
-    [CENTRE.town, [3600, 4950]], [[3600, 4950], CENTRE.hotel],
-    [CENTRE.hotel, [4550, 5450]], [[4550, 5450], CENTRE.pinewood],
-    [CENTRE.pinewood, [5200, 6050]], [[5200, 6050], CENTRE.lake], [CENTRE.lake, CENTRE.cave],
+    [CENTRE.town, [3250, 4870]], [[3250, 4870], [3600, 4950]], [[3600, 4950], [4020, 5090]], [[4020, 5090], CENTRE.hotel],
+    [CENTRE.hotel, [4400, 5200]], [[4400, 5200], [4450, 5600]], [[4450, 5600], CENTRE.pinewood],
+    [CENTRE.pinewood, [4800, 6140]], [[4800, 6140], [5200, 6050]], [[5200, 6050], CENTRE.lake], [CENTRE.lake, [5950, 6060]], [[5950, 6060], CENTRE.cave],
     [CENTRE.cave, [6050, 5400]], [[6050, 5400], CENTRE.peaks],
     [CENTRE.peaks, [5450, 5120]], [[5450, 5120], [5200, 5450]], [[5200, 5450], [5300, 5800]], // chairlift base -> lake sled hill
     [CENTRE.town, [2200, 5450]], [[2200, 5450], CENTRE.igloo],
-    [CENTRE.igloo, CENTRE.harbour], [CENTRE.igloo, CENTRE.penguin],
+    [CENTRE.igloo, [1950, 6140]], [[1950, 6140], [2450, 6120]], [[2450, 6120], CENTRE.harbour], [CENTRE.igloo, CENTRE.penguin],
     [CENTRE.penguin, CENTRE.lighthouse], [CENTRE.penguin, CENTRE.town],
     [[5150, 5780], [5350, 5980]], // sled hill run-out
   ];
@@ -128,12 +128,15 @@ window.E2Frost = (() => {
       // off from the town path; the shore east of the planks is snow land.
       if (x > 2430 && x < 3180 && y > 5780 && y < 6380 && g[i] <= K.LAKE) g[i] = K.SNOW;
       if (x > 1280 && x < 1900 && y > 4920 && y < 5350 && g[i] <= K.LAKE) g[i] = K.SNOW; // penguin dock shore
+      // Frozen sea-ice crossing Igloo Village -> harbour (the direct road
+      // was interrupted by sea tiles: "some roads aren't letting me go").
+      if ((segDist(x, y, [1650, 6060], [2450, 6080]) < 44 || segDist(x, y, [2450, 6080], [2900, 5980]) < 44) && g[i] <= K.LAKE && x > 1600) g[i] = K.SNOW;
       for (const [a, b] of PATHS) if (segDist(x, y, a, b) < 30 && g[i] > K.LAKE) g[i] = K.PATH;
     }
     // Harbour dock channel stays boat water right up to the planks.
     for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
       const x = X0 + tx * T + 8, y = Y0 + ty * T + 8;
-      if (x > 2050 && x < 2430 && y > 5980 && y < 6420) g[ty * TW + tx] = K.OCEAN;
+      if (x > 2050 && x < 2430 && y > 5980 && y < 6420 && !(y > 6010 && y < 6130)) g[ty * TW + tx] = K.OCEAN; // ice crossing band stays frozen
     }
     return { grid: g, band };
   }
@@ -184,7 +187,7 @@ window.E2Frost = (() => {
         [1270, 460, 310, 180, 'penguin cottage west'], [1410, 555, 310, 180, 'penguin cottage east'],
         [880, 750, 280, 160, 'dock hut'], [1170, 215, 26, 26, 'flag pole base'],
         [1030, 140, 330, 18, 'cliff fence north'], [820, 560, 190, 90, 'black shore rocks'],
-        [1620, 760, 150, 80, 'crates by the shore path'],
+        
       ],
       doors: [],
       spots: [
@@ -225,8 +228,8 @@ window.E2Frost = (() => {
     },
     peaks: {
       solids: [
-        [1270, 290, 270, 180, 'observatory'], [470, 290, 540, 310, 'glacier cliff face'],
-        [1010, 390, 34, 90, 'chairlift tower west'], [1440, 270, 34, 80, 'chairlift tower east'],
+        [1270, 290, 270, 180, 'observatory'], [470, 290, 400, 310, 'glacier cliff face'],
+        [1010, 390, 34, 90, 'chairlift tower west'], [1552, 300, 34, 70, 'chairlift tower east'],
         [240, 520, 180, 130, 'peaks boulders west'], [1650, 520, 200, 140, 'peaks boulders east'],
         [700, 640, 60, 170, 'peaks pine'], [1560, 640, 60, 180, 'peaks pine east'],
       ],
@@ -240,9 +243,9 @@ window.E2Frost = (() => {
       solids: [
         [320, 290, 290, 210, 'igloo west'], [610, 330, 310, 220, 'igloo east (enterable)'],
         [350, 140, 250, 180, 'igloo north-west'], [550, 70, 290, 200, 'igloo north'],
-        [1170, 220, 530, 310, 'research station'], [350, 550, 390, 200, 'husky kennel fence'],
-        [710, 490, 230, 130, 'cargo sled'], [1070, 290, 34, 130, 'weather mast'],
-        [1310, 510, 170, 90, 'snowmobile'], [1620, 430, 180, 130, 'fuel barrels'],
+        [1170, 220, 530, 310, 'research station'], [350, 480, 390, 150, 'husky kennel fence'],
+        [725, 445, 200, 90, 'cargo sled'], [1070, 290, 34, 130, 'weather mast'],
+        [1310, 510, 170, 90, 'snowmobile'], [1580, 430, 120, 80, 'fuel barrels'],
       ],
       doors: [[760, 560, 'frost-igloo', 'Igloo Home'], [1320, 545, 'frost-station', 'Aurora Research Station']],
       spots: [
@@ -282,8 +285,8 @@ window.E2Frost = (() => {
         [690, 20, 230, 150, 'lake cottage west'], [890, 30, 250, 160, 'lake cottage centre'],
         [1070, 80, 270, 180, 'lake cottage east'], [1410, 170, 190, 430, 'ice cave cliff west'],
         [1710, 170, 320, 430, 'ice cave cliff east'], [1590, 170, 170, 170, 'ice cave cliff top'],
-        [870, 210, 210, 140, 'ice sculptures'], [660, 800, 130, 60, 'lake bench'],
-        [180, 480, 70, 240, 'lake pine west'], [1820, 620, 70, 240, 'lake pine east'],
+        [870, 210, 210, 140, 'ice sculptures'], [675, 785, 90, 50, 'lake bench'],
+        [180, 480, 70, 240, 'lake pine west'], [1682, 678, 36, 36, 'lake pine east trunk'],
       ],
       doors: [[1660, 480, 'frost-cave', CHRISTMAS ? "Santa's Grotto" : 'Crystal Ice Cave']],
       spots: [
@@ -293,25 +296,160 @@ window.E2Frost = (() => {
     },
   };
 
+
+  /* Extra painted props (user playtest: walk-through small trees/blocks).
+     Base footprints only, ref px, from inspecting each district painting. */
+  const EXTRA_SOLIDS = {
+    town: [
+      [150, 600, 44, 44, 'small pine trunk SW'], [270, 680, 44, 44, 'small pine trunk SW2'],
+      [400, 780, 44, 44, 'small pine trunk pond'], [620, 860, 44, 44, 'small pine trunk south'],
+      [1730, 620, 44, 44, 'small pine trunk SE'], [1860, 560, 44, 44, 'small pine trunk east'],
+      [260, 150, 44, 44, 'pine trunk NW'], [1720, 110, 44, 44, 'pine trunk NE'],
+      [600, 540, 30, 30, 'street lamp base west'], [1500, 540, 30, 30, 'street lamp base east'],
+      [1060, 730, 30, 30, 'street lamp base bridge'], [340, 600, 30, 30, 'lamp base pond path'],
+      [640, 480, 70, 50, 'barrels by red stall'], [1280, 580, 70, 50, 'barrels by striped stall'],
+      [540, 420, 80, 50, 'crates by bakery'], [680, 320, 90, 50, 'woodpile by bakery'],
+      [620, 630, 110, 60, 'market cart by pond'], [500, 750, 190, 26, 'pond fence west'],
+      [740, 720, 170, 26, 'pond fence east'], [1210, 840, 110, 60, 'river rocks'],
+      [830, 290, 36, 36, 'signpost base square'], [1620, 760, 90, 50, 'dock crates east'],
+      [420, 560, 80, 50, 'bush planter SW cottage'], [1560, 470, 90, 50, 'woodpile east cottage'],
+    ],
+    harbour: [
+      [600, 270, 44, 44, 'pine trunk north-west'], [740, 190, 44, 44, 'pine trunk north'],
+      [880, 150, 44, 44, 'pine trunk north-east'], [1220, 530, 40, 40, 'small pine by store'],
+      [1560, 730, 44, 44, 'pine trunk south-east'], [1700, 610, 44, 44, 'pine trunk east'],
+      [860, 350, 30, 30, 'lamp post base west'], [1000, 150, 30, 30, 'lamp post base north'],
+      [1100, 210, 30, 30, 'lamp post base north-east'], [740, 400, 36, 36, 'signpost base harbour'],
+      [600, 730, 90, 60, 'dock crates'], [680, 840, 80, 50, 'dock barrels'],
+      [1270, 540, 70, 50, 'barrels by store'], [1540, 450, 110, 60, 'woodpile east'],
+      [1220, 800, 120, 60, 'shore rocks south'], [1400, 860, 120, 60, 'shore rocks south-east'],
+      [1100, 880, 100, 50, 'shore rocks dock'], [740, 310, 150, 26, 'fence north path'],
+      [1460, 410, 190, 26, 'fence east yard'], [420, 430, 130, 60, 'shore boulders west'],
+      [1620, 300, 90, 50, 'crates north-east'], [980, 640, 60, 40, 'small pine arch east'],
+    ],
+    pinewood: [
+      [160, 480, 44, 44, 'pine trunk west'], [280, 400, 44, 44, 'pine trunk west2'],
+      [360, 300, 44, 44, 'pine trunk north-west'], [560, 420, 44, 44, 'pine trunk river west'],
+      [760, 300, 44, 44, 'pine trunk river north'], [1240, 700, 44, 44, 'pine trunk south-east'],
+      [1420, 820, 44, 44, 'pine trunk south'], [1760, 760, 44, 44, 'pine trunk far south-east'],
+      [1860, 560, 44, 44, 'pine trunk far east'], [300, 760, 44, 44, 'small pine trunk SW'],
+      [310, 500, 60, 44, 'tree stump west'], [660, 630, 60, 44, 'tree stump centre'],
+      [740, 610, 60, 44, 'tree stump centre2'], [1160, 340, 110, 50, 'log pile cabin west'],
+      [1220, 420, 120, 54, 'logs cabin south'], [1010, 360, 190, 26, 'fence cabin path'],
+      [1220, 520, 34, 34, 'lantern post base'], [800, 740, 34, 34, 'lantern post base south'],
+      [1310, 540, 100, 54, 'boulders east path'], [600, 840, 110, 54, 'rocks south bank'],
+      [340, 810, 150, 40, 'fallen log SW'], [980, 640, 90, 44, 'bridge rocks'],
+      [1500, 300, 70, 50, 'barrel by cabin'], [860, 180, 90, 50, 'rocks north bank'],
+    ],
+    hotel: [
+      [160, 400, 44, 44, 'pine trunk west'], [240, 620, 44, 44, 'pine trunk south-west'],
+      [1540, 160, 44, 44, 'pine trunk north-east'], [1740, 500, 44, 44, 'pine trunk east'],
+      [1860, 600, 44, 44, 'pine trunk far east'], [1700, 860, 44, 44, 'pine trunk south-east'],
+      [1220, 450, 30, 30, 'lamp base hot spring'], [960, 600, 30, 30, 'lamp base lodge steps'],
+      [740, 760, 30, 30, 'lamp base south path'], [600, 680, 80, 50, 'crates lodge west'],
+      [400, 620, 80, 50, 'crates lodge SW'], [1100, 540, 110, 54, 'planter lodge east'],
+      [1460, 800, 130, 60, 'flower planter south'], [220, 280, 100, 54, 'rocks west'],
+      [400, 220, 90, 50, 'boulder north-west'], [1280, 700, 90, 50, 'ice blocks fountain'],
+      [880, 840, 110, 50, 'sled south'], [300, 820, 120, 54, 'cliff rocks south-west'],
+      [1580, 640, 80, 50, 'bench glass igloo'], [700, 470, 60, 44, 'small pine lodge door'],
+    ],
+
+    penguin: [
+      [942,152,90,18,'cliff fence west segment'],[1362,138,108,18,'cliff fence east segment'],
+      [1062,178,68,38,'boulder flag point'],[908,228,66,36,'boulder west snowfield'],
+      [1028,340,24,24,'lamp west path'],[1218,368,24,24,'signpost centre path'],
+      [1453,448,24,24,'lamp east path'],[1173,592,24,24,'lamp west of cottages'],
+      [1115,655,95,70,'black rocks east cove'],[1348,740,24,24,'lamp south of cottages'],
+      [1388,725,48,40,'crate south of cottages'],[1460,750,60,45,'shore crate west'],
+      [1525,758,70,45,'shore chest east'],[1622,782,26,28,'lifebuoy post'],
+      [1320,815,90,55,'black rocks south shore'],[1152,855,88,42,'rowing boat at dock'],
+      [1052,932,70,36,'small boat south of dock'],
+    ],
+    peaks: [
+      [1587,502,36,36,'pine east of observatory trunk'],[1147,602,36,36,'pine below observatory trunk'],
+      [782,702,36,36,'pine viewpoint trunk'],[972,682,36,36,'pine centre path trunk'],
+      [1052,692,36,36,'small pine centre path trunk'],[645,668,110,18,'viewpoint fence SW'],
+      [563,692,24,24,'lamp frozen pond path'],[913,682,24,24,'lamp centre path'],
+      [1033,772,24,24,'lamp south path'],[1155,768,75,48,'boulder east of south path'],
+      [1290,575,120,65,'rock cluster below observatory'],[358,792,36,36,'pine SW trunk'],
+      [1432,812,36,36,'pine east-mid trunk'],[1717,792,36,36,'pine east trunk'],
+      [1233,842,24,24,'lamp SE path'],[1298,877,24,24,'signpost SE path'],
+      [883,877,24,24,'lamp south-west path'],[728,922,36,36,'pine south trunk'],
+      [1013,952,24,24,'lamp south centre path'],[1592,972,40,40,'pine SE trunk'],
+    ],
+    igloo: [
+      [812,98,68,28,'bench NE of north igloo'],[568,198,62,26,'bench west of north igloo'],
+      [282,302,90,28,'fish drying rack'],[658,288,62,26,'bench north path'],
+      [798,338,52,40,'barrels east of east igloo'],[338,428,62,40,'barrels south of west igloo'],
+      [432,445,24,24,'lamp west igloo door'],[858,402,56,32,'fire pit stones'],
+      [1098,278,72,48,'tarp cargo west of station'],[1132,350,44,42,'generator west of station'],
+      [1118,452,22,22,'flag pole station path'],[410,492,90,55,'dog house NW kennel'],
+      [545,485,85,52,'dog house NE kennel'],[858,598,40,36,'barrel fishing hole'],
+      [888,638,40,30,'crate fishing hole'],[765,700,75,55,'fishing gear sled'],
+      [858,735,36,34,'barrel SW fishing hole'],[1228,545,56,38,'crate east fishing hole'],
+      [1580,600,130,48,'rocks SE shore'],
+    ],
+    lake: [
+      [268,62,80,42,'sled NW hilltop'],[368,90,44,32,'small sled hilltop'],
+      [147,222,36,36,'pine NW trunk'],[482,108,36,36,'pine sled hill trunk'],
+      [647,128,36,36,'pine north trunk'],[1365,88,110,48,'lookout platform cave top'],
+      [1832,262,36,36,'pine NE trunk'],[558,192,92,18,'fence sled hill bottom'],
+      [1098,252,62,38,'ice swan east'],[1148,305,52,42,'crystal cluster east shore'],
+      [1312,352,36,36,'pine cave slope trunk'],[440,282,80,18,'fence west path'],
+      [378,375,24,24,'lamp west path'],[265,392,90,52,'boulders west path'],
+      [458,630,44,34,'crate dock path'],[503,665,24,24,'lamp dock path'],
+      [643,630,82,42,'rowing boat at dock'],[568,688,82,50,'crates dock south'],
+      [258,695,72,44,'barrels SW by pine'],[798,845,72,38,'log pile south shore'],
+      [878,863,24,24,'lamp south shore'],[628,910,66,34,'log pile SW path'],
+      [1105,912,170,20,'fence SE shore west'],[1290,855,130,20,'fence SE shore east'],
+      [1408,833,26,24,'lamp SE shore'],[1750,742,85,52,'boulder SE path'],
+      [1622,952,40,40,'pine SE trunk'],
+    ],
+  };
+  for (const id in EXTRA_SOLIDS) PANEL_DATA[id].solids.push(...EXTRA_SOLIDS[id]);
+
+  /* Base-footprint rule (E2 style): a solid blocks only where the object
+     meets the ground. Painted buildings are tall isometric art — blocking
+     the whole painting sealed yards and roads around houses (user report).
+     So building rects shrink to their wall base, trees to their trunk,
+     stalls/props to their base; cliffs/fences keep their footprint. */
+  function baseRect(s) {
+    let [x, y, w, h, label] = s;
+    const L = (label || '').toLowerCase();
+    if (/pine|tree/.test(L) && w > 60) { // painted tree/cluster -> trunk base
+      return [Math.round(x + w / 2 - 20), y + h - 46, 40, 46, label];
+    }
+    if (/fence|arch post|mast|pole|bench/.test(L)) return s.slice();
+    if (/cliff|glacier/.test(L)) return [x, Math.round(y + h * 0.45), w, Math.round(h * 0.55), label];
+    if (/cottage|house|lodge|hotel|station|cabin|igloo|hut|hall|bakery|stall|pergola|kennel|tower|observatory|workshop|shed/.test(L)) {
+      return [Math.round(x + w * 0.06), Math.round(y + h * 0.52), Math.round(w * 0.88), Math.round(h * 0.48), label];
+    }
+    if (/boat|snowmobile|cargo sled/.test(L)) {
+      return [Math.round(x + w * 0.05), Math.round(y + h * 0.3), Math.round(w * 0.9), Math.round(h * 0.7), label];
+    }
+    if (h > 130) return [x, Math.round(y + h * 0.45), w, Math.round(h * 0.55), label];
+    return s.slice();
+  }
+
   /* ---------- custom sprites (drawn y-sorted; solids via a hidden scene) ---------- */
   // [assetKey, x, y(bottom), w, h, solidW, solidH, label, christmasOnly]
   const SPRITES = [
-    ['welcome-arch', 2900, 6030, 170, 150, 0, 0, 'welcome arch (painted posts already solid)', 0],
-    ['signpost', 2880, 5480, 44, 64, 10, 10, 'signpost town junction', 0],
-    ['signpost', 3600, 4980, 44, 64, 10, 10, 'signpost hotel road', 0],
-    ['signpost', 5200, 6080, 44, 64, 10, 10, 'signpost lake road', 0],
-    ['signpost', 2200, 5480, 44, 64, 10, 10, 'signpost igloo road', 0],
+    ['welcome-arch', 2900, 6030, 170, 150, 0, 0, 'welcome arch', 0],
+    ['signpost', 2916, 5480, 44, 64, 10, 10, 'signpost town junction', 0],
+    ['signpost', 3636, 4980, 44, 64, 10, 10, 'signpost hotel road', 0],
+    ['signpost', 5236, 6080, 44, 64, 10, 10, 'signpost lake road', 0],
+    ['signpost', 2236, 5480, 44, 64, 10, 10, 'signpost igloo road', 0],
     ['signpost', 2840, 2430, 44, 64, 0, 0, 'signpost E2 marina (no solid, existing dock)', 0],
     ['snowman', 2720, 5100, 52, 66, 26, 18, 'town snowman', 0],
     ['snowman', 4700, 6120, 52, 66, 26, 18, 'pinewood snowman', 0],
     ['sled', 5180, 5800, 64, 44, 0, 0, 'sled hill sled', 0],
     ['ice-sculpture-swan', 5350, 5880, 62, 72, 34, 20, 'lake ice swan', 0],
-    ['street-lamp', 2880, 5250, 30, 76, 10, 12, 'street lamp town road', 0],
-    ['street-lamp', 2880, 5700, 30, 76, 10, 12, 'street lamp harbour road', 0],
-    ['street-lamp', 3950, 5000, 30, 76, 10, 12, 'street lamp hotel road', 0],
-    ['street-lamp', 4550, 5600, 30, 76, 10, 12, 'street lamp pinewood road', 0],
-    ['street-lamp', 5600, 6280, 30, 76, 10, 12, 'street lamp lake south', 0],
-    ['street-lamp', 1900, 5650, 30, 76, 10, 12, 'street lamp igloo road', 0],
+    ['street-lamp', 2918, 5250, 30, 76, 10, 12, 'street lamp town road', 0],
+    ['street-lamp', 2918, 5700, 30, 76, 10, 12, 'street lamp harbour road', 0],
+    ['street-lamp', 3988, 5000, 30, 76, 10, 12, 'street lamp hotel road', 0],
+    ['street-lamp', 4588, 5600, 30, 76, 10, 12, 'street lamp pinewood road', 0],
+    ['street-lamp', 5638, 6280, 30, 76, 10, 12, 'street lamp lake south', 0],
+    ['street-lamp', 1938, 5650, 30, 76, 10, 12, 'street lamp igloo road', 0],
     ['pine-tree', 1300, 4700, 84, 140, 16, 18, 'pine penguin north', 0],
     ['pine-tree', 3350, 4700, 84, 140, 16, 18, 'pine town east', 0],
     ['pine-tree', 4900, 4800, 84, 140, 16, 18, 'pine hotel east', 0],
@@ -327,25 +465,35 @@ window.E2Frost = (() => {
     ['market-stall', 3180, 5150, 110, 96, 84, 44, 'Christmas market stall 2', 1],
     ['nutcracker', 4200, 5080, 44, 92, 24, 20, 'nutcracker hotel door west', 1],
     ['nutcracker', 4360, 5080, 44, 92, 24, 20, 'nutcracker hotel door east', 1],
-    ['candy-cane-lamp', 2880, 5050, 40, 84, 12, 14, 'candy cane lamp square', 1],
-    ['candy-cane-lamp', 2900, 6050, 40, 84, 12, 14, 'candy cane lamp harbour', 1],
+    ['candy-cane-lamp', 2922, 5050, 40, 84, 12, 14, 'candy cane lamp square', 1],
+    ['candy-cane-lamp', 2942, 6050, 40, 84, 12, 14, 'candy cane lamp harbour', 1],
     ['present-pile', 2830, 5120, 76, 56, 52, 30, 'presents under the tree', 1],
-    ['santa-grotto-arch', 6100, 5980, 150, 128, 0, 0, 'grotto arch (cliff already solid)', 1],
+    ['santa-grotto-arch', 6100, 5980, 150, 128, 0, 0, 'grotto arch', 1],
     ['toy-workshop', 3320, 6050, 150, 138, 112, 62, 'toy workshop shed', 1],
     ['snowman', 3000, 4950, 52, 66, 26, 18, 'Christmas snowman square', 1],
     ['snowman', 5450, 6250, 52, 66, 26, 18, 'Christmas snowman lake', 1],
   ];
   const activeSprites = () => SPRITES.filter(s => !s[8] || CHRISTMAS);
+  // Arch posts are real solids (player used to walk INTO the pillar and
+  // vanish). Two post bases per arch; the opening between stays walkable.
+  const ARCH_POSTS = [
+    { x: 2838, y: 6030, w: 30, h: 34, label: 'welcome arch post west (sprite)', christmas: false },
+    { x: 2962, y: 6030, w: 30, h: 34, label: 'welcome arch post east (sprite)', christmas: false },
+    { x: 6046, y: 5980, w: 28, h: 32, label: 'grotto arch post west (sprite)', christmas: true },
+    { x: 6154, y: 5980, w: 28, h: 32, label: 'grotto arch post east (sprite)', christmas: true },
+  ];
+
 
   // Labelled audit of EVERY solid rect we add (world px), for verification.
   const AUDIT = [];
-  for (const id in PANEL_DATA) for (const [x, y, w, h, label] of PANEL_DATA[id].solids) {
+  for (const id in PANEL_DATA) for (const [x, y, w, h, label] of PANEL_DATA[id].solids.map(baseRect)) {
     const [wx, wy] = at(id, x, y);
     AUDIT.push({ label: id + ': ' + label, x: wx, y: wy, w: Math.round(w * PK), h: Math.round(h * PK), panel: id });
   }
   for (const s of SPRITES) if (s[5]) AUDIT.push({
     label: 'sprite: ' + s[7], x: Math.round(s[1] - s[5] / 2), y: s[2] - s[6], w: s[5], h: s[6], christmas: !!s[8],
   });
+  for (const a of ARCH_POSTS) AUDIT.push({ label: a.label, x: a.x - a.w / 2, y: a.y - a.h, w: a.w, h: a.h, christmas: a.christmas });
   const activeAudit = () => AUDIT.filter(a => !a.christmas || CHRISTMAS);
   function solidAt(x, y) {
     for (const a of activeAudit()) if (x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h) return a;
@@ -360,7 +508,7 @@ window.E2Frost = (() => {
     ['frost-harbour', 'Frosthaven Harbour', 2620, 6100, 200, 1],
     ['frost-town', 'Frosthaven Town', 2880, 4920, 300, 1],
     ['frost-hotel-place', 'Aurora Grand Lodge', 4280, 5000, 300, 1],
-    ['frost-penguin', 'Penguin Point', 1780, 5020, 300, 1],
+    ['frost-penguin', 'Penguin Point', 1780, 5045, 300, 1],
     ['frost-igloo-place', 'Igloo Village', 1550, 5920, 300, 1],
     ['frost-pinewood', 'Pinewood', 4550, 5920, 320, 1],
     ['frost-lake', 'Mirror Lake', 5600, 6020, 340, 1],
@@ -379,7 +527,7 @@ window.E2Frost = (() => {
     { id: 'frost-researcher2', name: 'Kenji', home: [1650, 6120], street: [1540, 1760], look: look('#f0c4a0', '#17130f', '#3f8f8a', '#26324a'), job: 'I measure ice thickness and count seals for the station.', fact: 'Mirror Lake ice is thick enough for a whole village dance.', lines: ['Ice is a metre thick at the lake. Skate away.', 'Seal count today: fourteen. One waved. Probably.'] },
     { id: 'frost-fisherman', name: 'Finn', home: [2650, 6050], street: [2540, 2760], look: look('#d9a066', '#4a2f1d', '#38618c', '#4a3626'), job: 'I fish the harbour and mend nets by the dock.', fact: 'The ferry captain owes me three fish and a story.', lines: ['Ferry just in? Mind the ice on the planks.', 'Best fishing is through a hole, with hot cocoa.'] },
     { id: 'frost-musher', name: 'Siku the Musher', home: [1360, 6120], street: [1290, 1450], look: look('#a0663a', '#17130f', '#7a3fa0', '#2e3448'), job: 'I run the husky sled team from Igloo Village.', fact: 'My lead dog, Nanook, knows every trail by smell.', lines: ['Want a ride? The team is harnessed and howling.', 'Huskies run best when it is cold enough to squeak.'] },
-    { id: 'frost-woodcutter', name: 'Bjorn', home: [4650, 6000], street: [4540, 4760], look: look('#e8b48c', '#8a3324', '#2e7d4f', '#5a4632'), job: 'I cut pinewood timber and keep the trails clear.', fact: 'Every cabin on the island has some of my wood in it.', lines: ['Pinewood smells like Christmas all year.', 'Mind the reindeer. They own the valley, I just work here.'] },
+    { id: 'frost-woodcutter', name: 'Bjorn', home: [4620, 6080], street: [4520, 4720], look: look('#e8b48c', '#8a3324', '#2e7d4f', '#5a4632'), job: 'I cut pinewood timber and keep the trails clear.', fact: 'Every cabin on the island has some of my wood in it.', lines: ['Pinewood smells like Christmas all year.', 'Mind the reindeer. They own the valley, I just work here.'] },
     { id: 'frost-skier', name: 'Freya', home: [5450, 5180], street: [5350, 5550], look: look('#ffd9b3', '#e3c565', '#e56aa0', '#26324a'), job: 'I teach skiing on Aurora Peaks and race the gates.', fact: 'The chairlift view is the best seat on the island.', lines: ['Gates are set on the slope. Beat my time if you can.', 'Powder day! Every day is powder day here.'] },
     { id: 'frost-sculptor', name: 'Yuki', home: [5450, 5900], street: [5350, 5550], look: look('#f0c8a0', '#2a1c12', '#5b8c3e', '#33526e'), job: 'I carve the ice sculptures by Mirror Lake.', fact: 'The swan took three days and one very cold chisel.', lines: ['Ice is just water that agreed to pose.', 'The lake reflects the aurora better than any mirror I own.'] },
     { id: 'frost-busker', name: 'Milo the Busker', home: [2850, 4980], street: [2740, 2930], look: look('#b07a4e', '#17130f', '#e8b93b', '#7a2e3a'), job: 'I play fiddle in the square for buns and applause.', fact: 'I know forty winter songs and one summer song, for emergencies.', lines: ['A tune for the traveller? The square has great echo.', 'The clock tower chimes in my key. Mostly.'] },
@@ -613,14 +761,16 @@ window.E2Frost = (() => {
       W.SCENES.push({
         id: 'frost-' + id, img: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
         x: PANELS[id][0], y: PANELS[id][1], w: PW, h: PH, ref: REF.slice(), nodecal: true,
-        solids: d.solids.map(s => s.slice(0, 4)), doors: d.doors, spots: d.spots,
+        solids: d.solids.map(s => baseRect(s).slice(0, 4)), doors: d.doors, spots: d.spots,
       });
     }
     // Custom-sprite solids ride a transparent scene (grounds draw skips it:
     // no image). applyTiles runs after the SCENES tile pass, so this rect
     // cannot grass-over the coast/lake tile truth.
     const propSolids = activeSprites().filter(s => s[5] && s[1] >= X0 && s[1] < X1)
-      .map(s => [Math.round(s[1] - s[5] / 2) - X0, s[2] - s[6] - Y0, s[5], s[6]]);
+      .map(s => [Math.round(s[1] - s[5] / 2) - X0, s[2] - s[6] - Y0, s[5], s[6]])
+      .concat(ARCH_POSTS.filter(a => !a.christmas || CHRISTMAS)
+        .map(a => [Math.round(a.x - a.w / 2) - X0, a.y - a.h - Y0, a.w, a.h]));
     W.SCENES.push({ id: 'frost-props', img: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', /* 1px transparent: solids only, draws nothing */ x: X0, y: Y0, w: TW * T, h: TH * T,
       ref: [TW * T, TH * T], nodecal: true, solids: propSolids, doors: [], spots: [] });
     for (const p of PLACES) W.PLACES.push(p.slice());
@@ -667,7 +817,7 @@ window.E2Frost = (() => {
 
   /* ---------- activities / spot routing ---------- */
   let snowball = null, skiRun = null, flash = 0, bellCool = 0;
-  const santa = { mode: 'wait', t: 45, x: 0, y: 0, landed: false, giftGiven: false, drops: [] };
+  const santa = { mode: 'wait', t: 45, x: 0, y: 0, vx: 115, dir: 1, landed: false, giftGiven: false, drops: [] }; // sprite faces LEFT: flip when flying east
   let fireworks = [];
   function startRide(kind, path, dur, done) {
     const g = game(), P = g && g.P; if (!P || ride || ferryRide) return;
@@ -754,8 +904,29 @@ window.E2Frost = (() => {
   }
 
   /* ---------- per-frame tick (additive hook in update) ---------- */
-  const animals = ANIMALS.map(a => ({ key: a[0], hx: a[1], hy: a[2], x: a[1], y: a[2], tx: a[1], ty: a[2],
-    range: a[3], speed: a[4], h: a[5], name: a[6], t: Math.random() * 3, flip: false }));
+  // Waypoint loops on roads / paths / open clearings per animal (never
+  // through trees, houses, logs or water). [x,y] loops, walked in order
+  // with pauses; leg phase advances with distance travelled.
+  const ANIMAL_PATHS = {
+    penguin: [[1580, 5180], [1700, 5140], [1800, 5200], [1700, 5270], [1590, 5260]],
+    'penguin-chick': [[1640, 5200], [1720, 5180], [1740, 5250], [1660, 5270]],
+    seal: [[1420, 5320], [1520, 5360], [1460, 5420]],
+    reindeer: [[4580, 6060], [4720, 6100], [4860, 6060], [4900, 5980], [4760, 6010], [4620, 5990]],
+    'arctic-fox': [[4050, 6120], [4250, 6080], [4400, 6140], [4250, 6200]],
+    'snow-hare': [[3180, 5320], [3320, 5280], [3400, 5380], [3260, 5420]],
+    'polar-bear': [[5050, 4560], [5250, 4520], [5400, 4580], [5220, 4630]],
+    'husky-dog': [[1320, 6040], [1440, 6000], [1520, 6060], [1420, 6120]],
+    robin: [[2880, 4840], [2980, 4900], [2900, 4970], [2800, 4910]],
+    'snowy-owl': [[3350, 4650]],
+    'whale-tail': [[1050, 4750]],
+  };
+  const animals = ANIMALS.map((a, i) => {
+    const path = ANIMAL_PATHS[a[0]] || [[a[1], a[2]]];
+    const start = path[i % path.length];
+    return { key: a[0], hx: a[1], hy: a[2], x: start[0], y: start[1], tx: start[0], ty: start[1],
+      range: a[3], speed: a[4], h: a[5], name: a[6], t: Math.random() * 3, flip: false,
+      path, wp: (i + 1) % path.length, phase: Math.random() * 6, moving: false, pause: Math.random() * 2 };
+  });
   let iceVel = { x: 0, y: 0 }, clockT = 0;
   function tick(dt) {
     const g = game(), P = g && g.P; if (!P) return false;
@@ -802,39 +973,55 @@ window.E2Frost = (() => {
       santa.t -= dt;
       if (santa.mode === 'wait' && santa.t <= 0) {
         santa.mode = Math.random() < 0.5 ? 'fly' : 'land'; santa.t = santa.mode === 'fly' ? 16 : 30;
-        santa.x = P.x - 900; santa.y = P.y - 260; santa.landed = false; santa.giftGiven = false;
+        santa.dir = Math.random() < 0.5 ? 1 : -1; // alternate flyby direction
+        santa.vx = 115 * santa.dir;
+        const anchorX = santa.mode === 'land' ? 5600 : P.x;
+        santa.x = anchorX - 900 * santa.dir; santa.y = (santa.mode === 'land' ? 6020 : P.y) - 260;
+        santa.landed = false; santa.giftGiven = false;
         banner('🔔 Sleigh bells…', santa.mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 3000);
         jingle([1319, 1174, 1047, 1174]);
-      } else if (santa.mode === 'fly') {
-        santa.x += 115 * dt; santa.y += Math.sin(clockT * 2) * 12 * dt;
-        if (Math.random() < dt * 0.35) santa.drops.push({ x: santa.x, y: santa.y + 30 });
-        if (santa.t <= 0) { santa.mode = 'wait'; santa.t = 75 + Math.random() * 55; }
+      } else if (santa.mode === 'fly' || santa.mode === 'depart') {
+        santa.x += santa.vx * dt; santa.y += Math.sin(clockT * 2) * 12 * dt - (santa.mode === 'depart' ? 26 * dt : 0);
+        if (santa.mode === 'fly' && Math.random() < dt * 0.35) santa.drops.push({ x: santa.x, y: santa.y + 30 });
+        if (santa.t <= 0) { santa.mode = 'wait'; santa.t = 75 + Math.random() * 55; santa.landed = false; }
       } else if (santa.mode === 'land') {
         const tx = 5600, ty = 6020;
-        santa.x += (tx - santa.x) * Math.min(1, dt * 0.55); santa.y += (ty - santa.y) * Math.min(1, dt * 0.55);
-        if (Math.hypot(santa.x - tx, santa.y - ty) < 24) santa.landed = true;
-        if (santa.t <= 0) { santa.mode = 'wait'; santa.t = 90 + Math.random() * 60; santa.landed = false; }
+        const dx = tx - santa.x, dy = ty - santa.y;
+        if (Math.abs(dx) > 4) santa.dir = dx > 0 ? 1 : -1; // nose toward travel
+        santa.vx = 115 * santa.dir;
+        santa.x += dx * Math.min(1, dt * 0.55); santa.y += dy * Math.min(1, dt * 0.55);
+        if (Math.hypot(dx, dy) < 24) santa.landed = true;
+        if (santa.t <= 0) { // take off forward, same heading, climb away
+          santa.mode = 'depart'; santa.t = 9; santa.landed = false;
+          banner('🔔 Away he goes!', 'Santa takes off from Mirror Lake', 2400);
+        }
       }
       santa.drops = santa.drops.filter(d => {
         if (Math.hypot(P.x - d.x, P.y - d.y) < 30) { jingle([1047, 1319]); banner('🎁 A present from the sleigh!', 'Caught mid-festival', 2400); return false; }
         return true;
       });
     }
-    // Ambient animals wander on walkable tile truth only.
+    // Ambient animals walk their road/clearing waypoint loops: legs cycle
+    // with distance, body bobs, facing flips with travel direction, pauses
+    // to graze. A waypoint leg is only taken if the ground ahead is
+    // walkable (tile truth + solids), so they never cross trees/houses/logs.
     for (const a of animals) {
-      if (a.key === 'whale-tail') continue;
-      a.t -= dt;
-      const dx = a.tx - a.x, dy = a.ty - a.y, l = Math.hypot(dx, dy);
-      if (l < 3 || a.t < -5) {
-        a.t = 2 + Math.random() * 4;
-        for (let tries = 0; tries < 8; tries++) {
-          const nx = a.hx + (Math.random() * 2 - 1) * a.range, ny = a.hy + (Math.random() * 2 - 1) * a.range * 0.7;
-          if (walkableAt(nx, ny)) { a.tx = nx; a.ty = ny; break; }
-        }
-      } else {
-        const nx = a.x + dx / l * a.speed * dt, ny = a.y + dy / l * a.speed * dt;
-        if (walkableAt(nx, ny)) { a.flip = dx < 0; a.x = nx; a.y = ny; } else a.t = 0;
-      }
+      if (a.key === 'whale-tail' || a.key === 'snowy-owl') { a.moving = false; continue; }
+      if (a.pause > 0) { a.pause -= dt; a.moving = false; continue; }
+      const tgt = a.path[a.wp % a.path.length];
+      // small per-animal offset so herd members don't stack on one point
+      const tx = tgt[0] + ((a.hx % 47) - 23), ty = tgt[1] + ((a.hy % 31) - 15);
+      const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy);
+      if (l < 6) { a.wp++; a.pause = 1.2 + Math.random() * 3; a.moving = false; continue; }
+      const step = Math.min(l, a.speed * dt);
+      const nx = a.x + dx / l * step, ny = a.y + dy / l * step;
+      // probe ahead at feet + body width so bodies don't clip props
+      const px = a.x + dx / l * (step + 10), py = a.y + dy / l * (step + 10);
+      if (walkableAt(nx, ny) && walkableAt(px, py)) {
+        a.x = nx; a.y = ny; a.moving = true;
+        a.phase += step * 0.14; // leg cycle tied to ground covered: no sliding
+        if (Math.abs(dx) > 4) a.flip = dx > 0; // animal sprites face left
+      } else { a.wp++; a.pause = 0.6; a.moving = false; }
     }
     // Skating slide on Mirror Lake ice.
     const onIce = Math.hypot((P.x - 5620) / 470, (P.y - 6000) / 300) < 1 && !P.car && !ride && !ferryRide;
@@ -893,13 +1080,53 @@ window.E2Frost = (() => {
     const im = imgCache[key];
     return im && im.complete && im.naturalWidth > 0 ? im : null;
   }
-  function drawSprite(g, cam, key, x, yBottom, w, h, flip) {
+  function drawSprite(g, cam, key, x, yBottom, w, h, flip, alpha) {
     const im = spriteImg(key); if (!im) return;
     g.imageSmoothingEnabled = true;
+    if (alpha !== undefined && alpha < 1) { g.save(); g.globalAlpha = alpha; }
     if (flip) { g.save(); g.translate(x - cam.x, 0); g.scale(-1, 1);
       g.drawImage(im, -w / 2, yBottom - h - cam.y, w, h); g.restore(); }
     else g.drawImage(im, x - w / 2 - cam.x, yBottom - h - cam.y, w, h);
+    if (alpha !== undefined && alpha < 1) g.restore();
     g.imageSmoothingEnabled = false;
+  }
+  // Tall dressing (arches, giant tree, pines, lamps) fades when the player
+  // walks behind it, so the player never vanishes inside a pillar/tree.
+  function tallFade(x, yBottom, w, h) {
+    const P = game() && game().P; if (!P || h < 70) return 1;
+    const behind = P.y < yBottom && P.y > yBottom - h && Math.abs(P.x - x) < w / 2;
+    return behind ? 0.45 : 1;
+  }
+  function drawAnimal(g, cam, a, clock) {
+    // Walk-cycle frame from leg phase (assets sprite-<key>-f0..f3 if packed,
+    // else the single sprite with procedural leg-swing shear + bob).
+    const fr = a.moving ? Math.floor(a.phase) % 4 : 0;
+    let key = a.key, im = spriteImg(a.key + '-f' + fr);
+    if (im) key = a.key + '-f' + fr; else im = spriteImg(a.key);
+    if (!im) return;
+    const aspect = im.naturalWidth / im.naturalHeight;
+    const h = a.h, w = h * aspect;
+    const bob = a.key === 'whale-tail' ? Math.sin(clock * 1.4) * 5
+      : a.moving ? Math.abs(Math.sin(a.phase * Math.PI / 2)) * 2.2 : Math.sin(clock * 2 + a.hx) * 0.5;
+    // contact shadow grounds the animal (no sticker float)
+    g.fillStyle = 'rgba(30,45,75,.28)';
+    g.beginPath(); g.ellipse(a.x - cam.x, a.y - cam.y + 1, w * 0.36, Math.max(2.5, h * 0.07), 0, 0, 7); g.fill();
+    if (im === spriteImg(a.key) && a.moving && a.key !== 'robin') {
+      // procedural leg swing: shear the lower third alternately
+      const swing = Math.sin(a.phase * Math.PI / 2) * 3;
+      g.imageSmoothingEnabled = true;
+      g.save();
+      g.translate(a.x - cam.x, a.y - bob - cam.y);
+      if (a.flip) g.scale(-1, 1);
+      const legH = h * 0.34;
+      g.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight * 0.66, -w / 2, -h, w, h - legH);
+      g.save(); g.transform(1, 0, swing / legH, 1, 0, 0);
+      g.drawImage(im, 0, im.naturalHeight * 0.66, im.naturalWidth, im.naturalHeight * 0.34, -w / 2, -legH, w, legH);
+      g.restore(); g.restore();
+      g.imageSmoothingEnabled = false;
+    } else {
+      drawSprite(g, cam, key, a.x, a.y - bob, w, h, a.flip);
+    }
   }
   // Y-sorted custom layer: called from game.js draw() before list.sort.
   function drawList(list, g, cam, VW, VH, clock, room) {
@@ -907,15 +1134,13 @@ window.E2Frost = (() => {
     const near = (x, y) => x > cam.x - 220 && x < cam.x + VW + 220 && y > cam.y - 260 && y < cam.y + VH + 220;
     for (const s of activeSprites()) {
       if (!near(s[1], s[2])) continue;
-      list.push({ y: s[2], draw: () => drawSprite(g, cam, s[0], s[1], s[2], s[3], s[4], false) });
+      list.push({ y: s[2], draw: () => drawSprite(g, cam, s[0], s[1], s[2], s[3], s[4], false, tallFade(s[1], s[2], s[3], s[4])) });
     }
     if (state.snowman && near(2650, 5180))
       list.push({ y: 5180, draw: () => drawSprite(g, cam, 'snowman', 2650, 5180, 52, 66, false) });
     for (const a of animals) {
       if (!near(a.x, a.y)) continue;
-      const bob = a.key === 'whale-tail' ? Math.sin(clock * 1.4) * 5 : Math.abs(Math.sin(clock * 6 + a.hx)) * 2;
-      const w = a.h * 0.9;
-      list.push({ y: a.y, draw: () => drawSprite(g, cam, a.key, a.x, a.y - bob, w, a.h, a.flip) });
+      list.push({ y: a.y, draw: () => drawAnimal(g, cam, a, clock) });
     }
     SHARDS.forEach((s, i) => {
       if (state.shards.includes(i) || !near(s[0], s[1])) return;
@@ -932,7 +1157,7 @@ window.E2Frost = (() => {
     for (const d of santa.drops) if (near(d.x, d.y))
       list.push({ y: d.y, draw: () => drawSprite(g, cam, 'present-pile', d.x, d.y, 40, 30, false) });
     if (CHRISTMAS && santa.mode !== 'wait' && near(santa.x, santa.y))
-      list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, 150, 52, false) });
+      list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, 168, 58, santa.dir > 0) });
     if (ride && ride.kind === 'husky') {
       const P = game().P;
       list.push({ y: P.y - 1, draw: () => drawSprite(g, cam, 'husky-sled', P.x, P.y + 8, 92, 52, P.dir === 1) });
@@ -1019,6 +1244,8 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, state: () => state,
+    debug: () => ({ animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed } }),
+    forceSanta: (mode, dir) => { santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; },
     TX0, TY0, TW, TH, X0, Y0, X1, Y1,
   };
 })();

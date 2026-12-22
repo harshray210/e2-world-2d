@@ -31,7 +31,10 @@ is acceptable. Tiles are written at runtime by `E2Frost.applyTiles`
 into only that ocean rectangle; `world.js`/`art.js`/`euroville.js`/
 `map.json` are untouched, no existing coordinate shifts, zero WALLS
 rects, every solid labelled with its visible painted footprint
-(`E2Frost.AUDIT`, 116 Christmas-on / 102 off).
+(`E2Frost.AUDIT`, 292 Christmas-on / 276 off). Solids are BASE
+footprints only (building wall base, tree trunk, prop base) so yards
+and roads around houses stay walkable; ~180 painted props (small pines,
+barrels, crates, fences, lamps, rocks, logs) audited per district.
 
 ## Files
 - New: `frosthaven.js`, `frosthaven-assets-1..4.js`, this file.
@@ -42,8 +45,8 @@ rects, every solid labelled with its visible painted footprint
   truth — with the 8 district paintings vignette-masked and composited
   in, then sliced into 8 seamless `ground-0..7` chunks). No rectangular
   panel/block edges anywhere; district solids/doors/spots unchanged.
-- Assets ship as base64 data URLs in `frosthaven-assets-1..4.js` (58 assets:
-  8 ground chunks, 41 sprites, 6 interiors,
+- Assets ship as base64 data URLs in `frosthaven-assets-1..4.js` (94 assets:
+  8 ground chunks, 41 sprites + 36 animal walk-cycle frames, 6 interiors,
   seamless painted minimap island, 2 music tracks) because this push route is text-only.
   With git access the team can extract them to real `.webp`/`.mp3`
   files later; the loader already falls back to file paths.
@@ -65,6 +68,15 @@ rects, every solid labelled with its visible painted footprint
   6 interiors, ferry round trip + skip, talk, shard, snowball,
   chairlift, Santa flyby, music zones, minimap + double-click teleport,
   mobile viewport, Christmas-off visuals.
+- Gameplay-fix pass (user playtest): base-footprint solids island-wide,
+  arch post solids + tall-sprite fade behind arches/trees, Santa sleigh
+  flies deer-first forward in both directions (+ landing/takeoff),
+  animals walk road/clearing waypoint loops with 4-frame leg cycles,
+  contact shadows and correct aspect/depth. Verified by keyboard
+  walk-test (`verify/walk-test.js`): road walks between districts,
+  around houses, into props (blocked at base), arch behind/in-front,
+  Santa both directions, reindeer mid-walk — screenshots in
+  `verify/shots/walk-*.png`.
 - Still needs team eyes: real `map.json` dims/southern-ocean + marina
   moor clearance on the live map, multiplayer presence, audible music,
   full 28s ferry, solid-vs-painting nudges from real screenshots.
