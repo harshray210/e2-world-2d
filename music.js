@@ -33,6 +33,9 @@
     // needed before live (see frosthaven.js header); original fallback swaps here.
     frost: (window.E2FrostAssets && window.E2FrostAssets['music-frost']) || 'music/nes-frosthaven.mp3',
     frostx: (window.E2FrostAssets && window.E2FrostAssets['music-frostx']) || 'music/nes-frosthaven-xmas.mp3',
+    // Christmas zone songs (FROST_MUSIC in frosthaven.js): left/middle/right thirds.
+    'frostx-carol': (window.E2FrostAssets && window.E2FrostAssets['music-frostx-carol']) || 'music/nes-frosthaven-carol.mp3',
+    'frostx-snowman': (window.E2FrostAssets && window.E2FrostAssets['music-frostx-snowman']) || 'music/nes-frosthaven-snowman.mp3',
     rtown: 'music/rpgchip03_town.mp3',
     rpavane: 'music/rpgchip05_pavane.mp3',
     rfountain: 'music/rpgchip10_fountain_of_the_fairies.mp3',

@@ -38,7 +38,7 @@ market exits stay walkable; bridge decks are open corridors. ~180 painted props 
 barrels, crates, fences, lamps, rocks, logs) audited per district.
 
 ## Files
-- New: `frosthaven.js`, `frosthaven-assets-1..5.js`, this file.
+- New: `frosthaven.js`, `frosthaven-assets-1..6.js`, this file.
 - Edited (additive guarded hooks + `?v=` bumps only): `index.html`,
   `game.js`, `music.js`, `net.js`, `talk.js`.
 - Ground is ONE continuous painting of the whole island (terrain base
@@ -46,19 +46,43 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
   truth — with the 8 district paintings vignette-masked and composited
   in, then sliced into 8 seamless `ground-0..7` chunks). No rectangular
   panel/block edges anywhere; district solids/doors/spots unchanged.
-- Assets ship as base64 data URLs in `frosthaven-assets-1..5.js` (95 assets:
+- Assets ship as base64 data URLs in `frosthaven-assets-1..6.js` (97 assets:
   8 ground chunks, 41 sprites + 36 animal walk-cycle frames, 7 interiors (incl. lighthouse),
-  seamless painted minimap island, 2 music tracks) because this push route is text-only.
+  seamless painted minimap island, 4 music tracks) because this push route is text-only.
   With git access the team can extract them to real `.webp`/`.mp3`
   files later; the loader already falls back to file paths.
 
 ## Music + rights flag
 - `music-frost`: original NES-chiptune snow theme (permanent).
-- `music-frostx`: **"Last Christmas" instrumental Mario/NES edit** as
-  requested — original synthesis, no original recording/sample, but the
-  composition is copyrighted. **Needs Dave/Harsh approval before any
-  live/public release**; fallback is an original same-feel track
-  (swap the `music-frostx` asset only).
+- Christmas event = THREE zone songs, island x-range divided in thirds
+  (config: `FROST_MUSIC` at the top of `frosthaven.js`):
+  left x<2645 `music-frostx-carol` **Carol of the Bells** (traditional
+  Shchedryk melody, piano-style voicing, no vocals — NOT the Lindsey
+  Stirling version); middle 2645<=x<4523 `music-frostx` **"Last
+  Christmas" instrumental Mario/NES edit**; right x>=4523
+  `music-frostx-snowman` **Sia "Snowman" instrumental**. All NES-palette
+  synth renders, seamless loops, -14 LUFS, crossfade via music.js at
+  volume 0.32. Interiors keep the last outdoor zone's song.
+- Santa flyby sound (Christmas only): sleigh bells + ONE synthesized
+  "ho ho ho" per flyby, layered over the music (music never cuts or
+  ducks), volume follows Santa's distance — fades in on approach, out
+  as he leaves sight. Respects the game sound setting.
+- Rights: "Last Christmas" and "Snowman" are copyrighted compositions.
+  These are original syntheses — no original recordings/samples — but
+  the melodies still **need Dave/Harsh approval before any live/public
+  release**; fallback is swapping the track assets in `FROST_MUSIC`.
+  Carol of the Bells' traditional melody is public domain.
+
+## How to switch Christmas music off / back to normal (for AI editors)
+ONE line: in `frosthaven.js` set `const CHRISTMAS_DEFAULT = false;`
+(it is at the top, marked "THE Christmas switch"), bump the
+`frosthaven.js?v=` number in `index.html`, reload. Result: permanent
+default theme (`music-frost`) everywhere on the island, no zone songs,
+no Santa sound, whole Christmas layer gone. Set it back to `true` to
+restore. Test without editing: append `?frostxmas=0` (off) or
+`?frostxmas=1` (on) to the URL. To change which song plays where, edit
+only the `FROST_MUSIC.zones` list in `frosthaven.js` (track keys live
+in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
 
 ## Verification done (local)
 - `node --check` all touched JS; BFS reachability dock→every
