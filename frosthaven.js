@@ -249,7 +249,13 @@ window.E2Frost = (() => {
       // Round 20: NW of the tower the painting is sky/cloud, not ground —
       // player stood above-left of the lamp. That plateau is not walkable
       // (LAKE + no-swim below); south stairs/door approach stays open.
-      if (inE(x, y, [1640, 4590, 275, 185])) g[i] = K.LAKE;
+      if (inE(x, y, [1620, 4550, 270, 160])) g[i] = K.LAKE;
+      // Round 25: that ellipse overlapped the painted keeper terrace +
+      // stairs top (player swam head-only on the terrace below the
+      // lighthouse). Terrace/stairs are ground: walk full-body. Sky
+      // plateau north-west stays blocked; sea west/south stays swim.
+      if (inE(x, y, [1960, 4770, 235, 115]) && g[i] <= K.LAKE) g[i] = K.ROCK;
+      if (segDist(x, y, [1850, 4760], [1660, 4950]) < 58 && g[i] <= K.LAKE) g[i] = K.SNOW;
     }
     // Harbour dock channel stays boat water right up to the planks.
     for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
@@ -472,6 +478,10 @@ window.E2Frost = (() => {
     ],
 
     penguin: [
+      // Round 25: NW sky/cloud plateau above-left of lamp is not ground.
+      // LAKE+no-swim was walkable; this solid actually blocks it.
+      // World x1400..1845 y4340..4670; terrace/stairs south stay open.
+      [919,-204,647,480,'cliff fence NW sky plateau'],
       [942,152,90,18,'cliff fence west segment'],[1362,138,108,18,'cliff fence east segment'],
       [1062,178,68,38,'boulder flag point'],[908,228,66,36,'boulder west snowfield'],
       [1028,340,24,24,'lamp west path'],[1218,368,24,24,'signpost centre path'],
@@ -1227,7 +1237,7 @@ window.E2Frost = (() => {
     const pond = ((x - 3080) / 210) ** 2 + ((y - 5150) / 125) ** 2 <= 1 ||
       ((x - 3400) / 320) ** 2 + ((y - 5200) / 165) ** 2 <= 1 ||
       ((x - 3200) / 240) ** 2 + ((y - 5015) / 58) ** 2 <= 1;
-    const nwPlateau = ((x - 1640) / 285) ** 2 + ((y - 4590) / 195) ** 2 <= 1;
+    const nwPlateau = ((x - 1620) / 280) ** 2 + ((y - 4550) / 170) ** 2 <= 1;
     return zone(FERRY_E2) || zone(FERRY_FROST) || pond || nwPlateau; // pond bridge-only; NW lighthouse plateau is sky, not ground
   }
 
@@ -1499,6 +1509,228 @@ window.E2Frost = (() => {
   // and the arrow vanishes the moment any of the sleigh enters the view.
   const santaArrow = { visible: false, angle: 0, onScreen: false, banner: false };
   let fireworks = [];
+
+  /* ---------- snowball fight (round 25: real throwing) ----------
+     Noor & Elias play at the arena ALL the time (ambient throws at each
+     other, dodges, splats) so the place reads instantly. Press E at the
+     arena prompt to join: player throws arcing snowballs at people
+     around (auto-aim nearest, they can dodge), NPCs wind up and throw
+     back at the player (inaccuracy: moving dodges). Leaving the arena
+     ends the player's match; the duo keeps playing. Permanent winter
+     activity: works Christmas on or off. */
+  const SB_ARENA = [2760, 5180], SB_KIDS = ['frost-kid1', 'frost-kid2'];
+  const sb = { balls: [], parts: [], marks: [], cool: {}, wind: {}, invuln: {},
+    hintCool: 0, btn: null, thrown: 0, npcThrown: 0, ambientThrown: 0 };
+  const sbNpc = id => { const g = game(); return g && g.npcs ? g.npcs().find(n => n.id === id && !n.room) : null; };
+  function sbPeople(P) { // joined-match participants: kids + folk around
+    const g = game(); if (!g || !g.npcs) return [];
+    return g.npcs().filter(n => !n.room && /^frost-/.test(n.id || '') &&
+      Math.hypot(n.x - SB_ARENA[0], n.y - SB_ARENA[1]) < 440 &&
+      Math.hypot(n.x - P.x, n.y - P.y) < 350)
+      .sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)).slice(0, 6);
+  }
+  function sbFace(n, tx, ty) { const dx = tx - n.x, dy = ty - n.y;
+    n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); }
+  function sbSplat(x, y, big) {
+    for (let i = 0; i < (big ? 26 : 15); i++) { const a = Math.random() * 6.283, v = 24 + Math.random() * 78;
+      sb.parts.push({ x, y, z: 14 + Math.random() * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.55,
+        vz: 40 + Math.random() * 90, t: 0.55 + Math.random() * 0.4 }); }
+  }
+  function sbLaunch(from, sx, sy, target, tx, ty) {
+    const dist = Math.hypot(tx - sx, ty - sy);
+    const ball = { from, target, sx, sy, tx, ty, x: sx, y: sy, z: 18, t: 0,
+      dur: Math.max(0.34, Math.min(0.95, dist / 360)), dodge: false };
+    // NPC targets sometimes dodge: sidestep, ball keeps the old point.
+    const tn = target !== 'player' && target !== 'ground' ? sbNpc(target) : null;
+    if (tn && Math.random() < 0.34) {
+      ball.dodge = true;
+      const dx = tx - sx, dy = ty - sy, l = Math.hypot(dx, dy) || 1, side = Math.random() < 0.5 ? 1 : -1;
+      tn.tx = tn.x + (-dy / l) * 42 * side; tn.ty = tn.y + (dx / l) * 42 * side; tn.t = 0.1;
+    }
+    sb.balls.push(ball);
+    if (from === 'player') sb.thrown++; else if (snowball) sb.npcThrown++; else sb.ambientThrown++;
+    tone(620 + Math.random() * 240, 0.07, 'sine', 0.025);
+    return ball;
+  }
+  function sbNpcThrow(n, P) {
+    // Joined: mostly at the player, sometimes at the other kid.
+    // Ambient: at the other kid. Player aim leads + inaccuracy.
+    let target = null, tx = 0, ty = 0;
+    const other = sbNpc(SB_KIDS.find(id => id !== n.id));
+    if (snowball && (SB_KIDS.includes(n.id) ? Math.random() < 0.78 : true)) {
+      target = 'player';
+      const lead = P.mv ? 0.22 : 0, dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]], d = dirs[P.dir] || [0, 0];
+      const inacc = 8 + Math.random() * 30, ang = Math.random() * 6.283;
+      tx = P.x + d[0] * 128 * lead + Math.cos(ang) * inacc;
+      ty = P.y + d[1] * 128 * lead + Math.sin(ang) * inacc * 0.7;
+    } else if (other) { target = other.id; tx = other.x; ty = other.y; }
+    else return;
+    sbFace(n, tx, ty);
+    sbLaunch(n.id, n.x, n.y - 16, target, tx, ty);
+  }
+  function sbThrowPlayer() {
+    const g = game(), P = g && g.P;
+    if (!snowball || !P || snowball.cool > 0 || snowball.reload > 0) return false;
+    const people = sbPeople(P).filter(n => !(sb.invuln[n.id] > 0));
+    snowball.cool = 0.42; snowball.ammo--;
+    if (snowball.ammo <= 0) snowball.reload = 1.15;
+    if (people.length) { const n = people[0]; sbLaunch('player', P.x, P.y - 16, n.id, n.x, n.y); }
+    else { const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]], d = dirs[P.dir] || [0, 1];
+      sbLaunch('player', P.x, P.y - 16, 'ground', P.x + d[0] * 190, P.y + d[1] * 190); }
+    sbSyncBtn(); return true;
+  }
+  function sbStart() {
+    snowball = { t: 30, score: 0, them: 0, ammo: 6, cool: 0, reload: 0 };
+    sb.cool = { 'frost-kid1': 1.1, 'frost-kid2': 1.9 }; sb.wind = {};
+    banner('❄ Snowball fight!', 'E / F throws — Noor, Elias & friends throw back. Move to dodge!', 3200);
+    jingle([784, 988]); sbSyncBtn();
+    const sp = root.E2World && root.E2World.SPOTS.find(q => q.snd === 'frost_snowball');
+    if (sp) { sp.label = 'Throw snowballs in'; sp.what = 'the arena'; }
+  }
+  function sbEnd(why) {
+    if (!snowball) return;
+    const s = snowball; snowball = null;
+    sb.balls = sb.balls.filter(b => b.from !== 'player' && b.target !== 'player');
+    if (!state.best.snowball || s.score > state.best.snowball) { state.best.snowball = s.score; save(); }
+    banner('Snowball fight: You ' + s.score + ' — ' + s.them + ' them',
+      s.score > s.them ? 'Champion! Noor is impressed.' :
+      s.score === s.them ? 'A draw. Sir Chills declares a rematch.' : 'Noor remains undefeated. Rematch?', 3400);
+    if (s.score > s.them) jingle([659, 784, 1047]);
+    const sp = root.E2World && root.E2World.SPOTS.find(q => q.snd === 'frost_snowball');
+    if (sp) { sp.label = 'Play'; sp.what = 'snowball arena'; }
+    sbSyncBtn();
+  }
+  function sbSyncBtn() {
+    try {
+      const doc = root.document; if (!doc || !doc.body) return;
+      if (!sb.btn) {
+        sb.btn = doc.createElement('button'); sb.btn.type = 'button';
+        sb.btn.style.cssText = 'position:fixed;right:18px;bottom:96px;z-index:60;display:none;' +
+          'padding:12px 18px;border-radius:999px;border:2px solid rgba(255,255,255,.75);cursor:pointer;' +
+          'background:rgba(20,52,86,.88);color:#fff;font:700 15px system-ui,sans-serif;' +
+          'box-shadow:0 4px 16px rgba(0,0,0,.35);touch-action:manipulation';
+        sb.btn.addEventListener('pointerdown', e => { e.preventDefault(); sbThrowPlayer(); });
+        doc.body.appendChild(sb.btn);
+      }
+      sb.btn.style.display = snowball ? 'block' : 'none';
+      if (snowball) sb.btn.textContent = snowball.reload > 0 ? '❄ Making snowballs…' :
+        '❄ Throw (' + snowball.ammo + ')';
+    } catch (e) { /* button is a bonus; E/F still throw */ }
+  }
+  try { // E/F throw anywhere in the arena while joined (prompt E also
+        // routes here via spot(); the 0.42s cooldown prevents doubles)
+    if (root.document) root.document.addEventListener('keydown', e => {
+      if (!snowball || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const k = (e.key || '').toLowerCase();
+      if (k === 'e' || k === 'f') sbThrowPlayer();
+    });
+  } catch (e) {}
+  function tickSnowball(dt, P, g) {
+    const room = g.room && g.room();
+    const arenaDist = Math.hypot(P.x - SB_ARENA[0], P.y - SB_ARENA[1]);
+    if (sb.hintCool > 0) sb.hintCool -= dt;
+    if (!snowball && !room && arenaDist < 200 && arenaDist > 70 && sb.hintCool <= 0) {
+      sb.hintCool = 45;
+      banner('❄ Snowball arena', 'Noor & Elias are playing — press E at the arena to join in', 2800);
+    }
+    if (snowball) {
+      snowball.t -= dt;
+      if (snowball.cool > 0) snowball.cool -= dt;
+      if (snowball.reload > 0) { snowball.reload -= dt;
+        if (snowball.reload <= 0) { snowball.ammo = 6; sbSyncBtn(); } }
+      if (snowball.t <= 0 || room || P.car || arenaDist > 470) sbEnd();
+    }
+    // Who throws: joined = kids + people around; ambient = the duo only,
+    // all the time, so the arena is recognisable from afar.
+    const throwers = snowball ? sbPeople(P)
+      : SB_KIDS.map(sbNpc).filter(Boolean);
+    for (const n of throwers) {
+      if (sb.invuln[n.id] > 0) continue;
+      if (sb.wind[n.id] > 0) { sb.wind[n.id] -= dt;
+        if (sb.wind[n.id] <= 0) sbNpcThrow(n, P); continue; }
+      sb.cool[n.id] = (sb.cool[n.id] === undefined ? 0.6 + Math.random() * 1.6 : sb.cool[n.id]) - dt;
+      if (sb.cool[n.id] > 0) continue;
+      const foe = snowball ? P : sbNpc(SB_KIDS.find(id => id !== n.id));
+      const fd = foe ? Math.hypot(foe.x - n.x, foe.y - n.y) : 999;
+      if (fd < 55 || fd > 370) { sb.cool[n.id] = 0.5; continue; }
+      sb.wind[n.id] = 0.45; // visible wind-up, snowball in hand
+      sb.cool[n.id] = snowball ? 1.7 + Math.random() * 1.3 : 1.5 + Math.random() * 1.4;
+      if (foe) sbFace(n, foe.x, foe.y);
+    }
+    for (const id in sb.invuln) if (sb.invuln[id] > 0) sb.invuln[id] -= dt;
+    // Projectiles: parametric arc, tracks a non-dodging NPC target.
+    sb.balls = sb.balls.filter(ball => {
+      ball.t += dt / ball.dur;
+      const tn = ball.target !== 'player' && ball.target !== 'ground' ? sbNpc(ball.target) : null;
+      if (tn && !ball.dodge) { ball.tx = tn.x; ball.ty = tn.y; }
+      const u = Math.min(1, ball.t);
+      ball.x = ball.sx + (ball.tx - ball.sx) * u;
+      ball.y = ball.sy + (ball.ty - ball.sy) * u;
+      ball.z = 18 + Math.sin(u * Math.PI) * 46 - u * 10;
+      if (Math.random() < 0.75) sb.parts.push({ x: ball.x, y: ball.y, z: ball.z,
+        vx: 0, vy: 0, vz: -12, t: 0.3 });
+      if (ball.t < 1) return true;
+      // Arrival: hit if the target is actually there.
+      if (ball.target === 'player') {
+        if (snowball && Math.hypot(P.x - ball.tx, P.y - ball.ty) < 30) {
+          snowball.them++; sbSplat(P.x, P.y - 12, true);
+          sb.marks.push({ id: 'player', t: 1.3 });
+          tone(300, 0.12, 'square', 0.05);
+        } else sbSplat(ball.tx, ball.ty, false);
+      } else if (tn && Math.hypot(tn.x - ball.tx, tn.y - ball.ty) < 30) {
+        sbSplat(tn.x, tn.y - 12, true);
+        sb.marks.push({ id: tn.id, t: 1.3 });
+        sb.invuln[tn.id] = 0.9;
+        tn.tx = tn.x + (Math.random() - 0.5) * 70; tn.ty = tn.y + (Math.random() - 0.5) * 50; tn.t = 0.1;
+        tone(520 + Math.random() * 200, 0.1, 'square', 0.045);
+        if (ball.from === 'player' && snowball) snowball.score++;
+      } else sbSplat(ball.tx, ball.ty, false);
+      return false;
+    });
+    for (const pt of sb.parts) { pt.t -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      pt.z += pt.vz * dt; pt.vz -= 260 * dt; if (pt.z < 0) { pt.z = 0; pt.vz = 0; } }
+    sb.parts = sb.parts.filter(pt => pt.t > 0);
+    for (const m of sb.marks) m.t -= dt;
+    sb.marks = sb.marks.filter(m => m.t > 0);
+  }
+  function drawSnowballs(g, cam, clock) {
+    const P = game() && game().P;
+    // Wind-up: snowball raised in hand + aim line of dots.
+    for (const id in sb.wind) {
+      if (!(sb.wind[id] > 0)) continue;
+      const n = sbNpc(id); if (!n) continue;
+      const x = n.x - cam.x, y = n.y - cam.y, lift = (0.45 - sb.wind[id]) / 0.45;
+      g.strokeStyle = 'rgba(38,52,74,.9)'; g.lineWidth = 3; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x + 6, y - 14); g.lineTo(x + 13, y - 22 - lift * 9); g.stroke();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + 14, y - 25 - lift * 9, 5.5, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(90,130,170,.8)'; g.lineWidth = 1.4; g.stroke();
+    }
+    // Splat marks stuck on people / player.
+    for (const m of sb.marks) {
+      const who = m.id === 'player' ? P : sbNpc(m.id); if (!who) continue;
+      const x = who.x - cam.x, y = who.y - cam.y;
+      g.fillStyle = 'rgba(255,255,255,.95)';
+      for (const [ox, oy, r] of [[0, -18, 5.5], [-6, -13, 3.6], [6, -12, 4], [0, -9, 4.2], [-3, -24, 3]]) {
+        g.beginPath(); g.arc(x + ox, y + oy, r, 0, 7); g.fill(); }
+      g.fillStyle = '#2b6cb0'; g.font = '900 11px sans-serif'; g.textAlign = 'center';
+      g.fillText('Splat!', x, y - 38 - Math.sin(clock * 9) * 1.5);
+    }
+    // Balls in flight: ground shadow + arcing white ball + trail parts.
+    for (const ball of sb.balls) {
+      const x = ball.x - cam.x, y = ball.y - cam.y;
+      g.fillStyle = 'rgba(30,48,72,.22)';
+      g.beginPath(); g.ellipse(x, y + 3, 6, 2.4, 0, 0, 7); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y - ball.z, 6, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(90,130,170,.85)'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = 'rgba(190,220,245,.9)';
+      g.beginPath(); g.arc(x - 2, y - ball.z - 2, 2, 0, 7); g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    for (const pt of sb.parts) {
+      g.beginPath(); g.arc(pt.x - cam.x, pt.y - pt.z - cam.y, 2.1, 0, 7); g.fill(); }
+  }
   function startRide(kind, path, dur, done) {
     const g = game(), P = g && g.P; if (!P || ride || ferryRide) return;
     if (P.car) { P.car.v = 0; P.car = null; }
@@ -1518,12 +1750,7 @@ window.E2Frost = (() => {
       tone(784, 0.15, 'triangle', 0.05); return true;
     }
     if (snd === 'frost_snowball') {
-      if (!snowball) { snowball = { t: 30, score: 0 }; banner('Snowball arena!', 'Throw with E — hit Noor & Elias before time runs out', 3000); }
-      else {
-        snowball.score += Math.random() < 0.72 ? 1 : 0;
-        tone(500 + Math.random() * 400, 0.09, 'square', 0.04);
-        banner('Snowball score: ' + snowball.score, Math.ceil(snowball.t) + 's left', 1100);
-      }
+      if (!snowball) sbStart(); else sbThrowPlayer();
       return true;
     }
     if (snd === 'frost_sled') {
@@ -1823,10 +2050,7 @@ window.E2Frost = (() => {
     if (!CHRISTMAS || !inFrost(P.x, P.y)) tickSantaSound(dt, P);
     // Scripted rides own the player while active (ferry handled separately
     // in the update chain via tickRide so driving logic never fights it).
-    if (snowball) { snowball.t -= dt; if (snowball.t <= 0) {
-      banner('Snowball arena: ' + snowball.score + ' hits', snowball.score >= 8 ? 'Champion! Noor is impressed.' : 'Noor remains undefeated. Rematch?', 3200);
-      if (!state.best.snowball || snowball.score > state.best.snowball) { state.best.snowball = snowball.score; save(); }
-      snowball = null; } }
+    tickSnowball(dt, P, g);
     if (skiRun) { skiRun.t += dt; const gate = SKI_GATES[skiRun.gate];
       if (gate && Math.hypot(P.x - gate[0], P.y - gate[1]) < 46) { skiRun.gate++; tone(988, 0.12, 'square', 0.05);
         if (skiRun.gate >= SKI_GATES.length) { banner('Ski gates: ' + skiRun.t.toFixed(1) + 's', 'Freya applauds from the lift', 3200); skiRun = null; }
@@ -2266,6 +2490,8 @@ window.E2Frost = (() => {
           g.fillStyle = '#ffd23f';
           for (let i = 0; i < 6; i++) { const a2 = clock * 2.4 + i * 1.047;
             g.beginPath(); g.arc(d.x + Math.cos(a2) * 24 - cam.x, d.y - 16 + Math.sin(a2) * 10 - cam.y, 2.2, 0, 7); g.fill(); } } } });
+    if (sb.balls.length || sb.parts.length || sb.marks.length || Object.keys(sb.wind).length)
+      list.push({ y: 99998, draw: () => drawSnowballs(g, cam, clock) });
     // Bear encounter: snow spray + red ! above the face (never on body)
     if (bearEvent.spray.length) list.push({ y: 99999, draw: () => {
       g.fillStyle = 'rgba(255,255,255,.92)';
@@ -2811,6 +3037,17 @@ window.E2Frost = (() => {
       }
     }
     if (flash > 0) { g.fillStyle = 'rgba(255,255,255,' + Math.min(0.75, flash * 2).toFixed(3) + ')'; g.fillRect(0, 0, VW, VH); }
+    if (snowball && !room) { // top-centre score, never over the player
+      const txt = '❄ You ' + snowball.score + '—' + snowball.them + ' · ' +
+        Math.ceil(snowball.t) + 's · ' + (snowball.reload > 0 ? 'making…' :
+        '●'.repeat(snowball.ammo) + '○'.repeat(6 - snowball.ammo));
+      g.save(); g.font = '800 11px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const w = g.measureText(txt).width + 34;
+      g.fillStyle = 'rgba(13,34,58,.78)';
+      g.beginPath(); g.roundRect(VW / 2 - w / 2, 74, w, 26, 13); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#fff'; g.fillText(txt, VW / 2, 88); g.restore();
+    }
     drawSantaArrow(g, cam, VW, VH, clock, room, P);
   }
   /* Red Christmas arrow below the "Santa is coming" banner text, pointing
@@ -2881,7 +3118,7 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, skating: () => skating, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN, christmas: CHRISTMAS, spawnT: Math.round(bearEvent.spawnT || 0) } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN, christmas: CHRISTMAS, spawnT: Math.round(bearEvent.spawnT || 0) } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), snowball: { joined: !!snowball, score: snowball ? snowball.score : 0, them: snowball ? snowball.them : 0, ammo: snowball ? snowball.ammo : 0, t: snowball ? Math.round(snowball.t) : 0, balls: sb.balls.map(b => ({ from: b.from, target: b.target, x: Math.round(b.x), y: Math.round(b.y) })), marks: sb.marks.map(m => m.id), thrown: sb.thrown, npcThrown: sb.npcThrown, ambientThrown: sb.ambientThrown }, treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; santa.bannerShown = true; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
     forceBear: () => { const P = game() && game().P, b = bearRef(); if (!P || !b) return false;
       b.hidden = false; b.x = P.x + 170; b.y = P.y; bearEvent.phase = 'idle'; bearEvent.cool = 0; return true; },

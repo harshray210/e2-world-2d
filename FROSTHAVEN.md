@@ -519,3 +519,32 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
 - frosthaven.js v26. Verify: verify/r24-lighthouse.js ALL PASS (door
   enter/exit, NW/above blocked, approaches, 0 pageerrors); before/after
   verify/shots/r24-lighthouse-before-after.png.
+
+## Round 25 (snowball fight real throwing + lighthouse terrace swim + wiggle-free)
+- Snowball arena is now a real fight, permanent (Christmas on or off):
+  Noor & Elias play there ALL the time (ambient wind-ups, arcing
+  snowballs at each other, dodges, splats) so the place is
+  recognisable; approaching shows a top-centre join hint. Press E at
+  the arena prompt to join (30s match): E/F or the on-screen Throw
+  button throws visible arcing snowballs (auto-aim nearest person
+  around, 0.42s cooldown, 6 ammo + reload), NPCs dodge ~1/3, hits
+  splat + score. NPCs (kids + people around) wind up visibly and
+  throw back at the player with lead + inaccuracy (moving dodges);
+  player hits splat + their score. Top-centre score/ammo/time HUD.
+  Leaving the arena (>470px) ends the match; the duo keeps playing.
+- Lighthouse terrace swim fixed: round-20 NW sky ellipse overlapped
+  the painted keeper terrace/stairs top (head-only swimming below the
+  lighthouse). Terrace carved to ROCK, stairs to SNOW (walk full-body),
+  ellipse shrunk north, sea west still swims. NW sky plateau now has a
+  real solid (LAKE+no-swim was walkable from the terrace).
+- Wiggle-free actually frees: freeSpot returned the same spot when its
+  corners were clear even though every move was blocked (banner
+  showed, player stayed stuck). Wiggle search now requires a
+  not-blocked spot with real exits, strongly preferring dry land,
+  radius up to 420 (game.js v216).
+- frosthaven.js v27, game.js v216. Verify: verify/r25-snowball.js
+  ALL PASS (ambient duo, join, player throw/hit, NPC throw/player
+  hit, leave/resume, terrace/stairs ground, sea swim, wiggle trap ->
+  land -> walk, NW plateau blocked, 0 pageerrors);
+  verify/r24-lighthouse.js regression (NW-diagonal check now allows
+  legit east-of-house ground).

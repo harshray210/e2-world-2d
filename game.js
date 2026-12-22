@@ -1189,7 +1189,25 @@
     } else {
       const swimming = room ? inWater(P.x, P.y) : (tileAt(P.x, P.y) <= K.LAKE && !inWalk(P.x, P.y));
       const sp = (run ? 128 : 76) * (document.body.classList.contains('touch') ? 1.2 : 1) * (swimming ? .42 : 1); P.mv = moving;
-      if (moving) { P.dir = Math.abs(ix) >= Math.abs(iy) ? (ix < 0 ? 1 : 2) : (iy < 0 ? 3 : 0); P.t += dt * (run ? 13 : 9); const sx = ix * sp * dt, sy = iy * sp * dt, ox = P.x, oy = P.y; swimOK = true; carOK = !room && !!carAt(P.x, P.y - 2, null); const deckSide = (x1, y1) => !room && window.E2Frost && E2Frost.deckBlock && E2Frost.deckBlock(P.x, P.y - 2, x1, y1); /* Frosthaven round 20: bridge/dock entry only from path ends, no side climb */ if (!deckSide(P.x + sx, P.y - 2) && (!blocked(P.x + sx, P.y - 2, 5, 3, 0) || !blocked(P.x + sx, P.y - 2, 2, 2, 0))) P.x += sx; if (!deckSide(P.x, P.y - 2 + sy) && (!blocked(P.x, P.y - 2 + sy, 5, 3, 0) || !blocked(P.x, P.y - 2 + sy, 2, 2, 0))) P.y += sy; /* round 10: corner-probe overlap must never trap the player against a prop; centre probe still blocks walls */ swimOK = false; carOK = false; if (!room && P.x === ox && P.y === oy) { P.stuckT = (P.stuckT || 0) + dt; if (P.stuckT > 1 && blocked(P.x + 9, P.y - 2, 5, 3, 0) && blocked(P.x - 9, P.y - 2, 5, 3, 0) && blocked(P.x, P.y - 2 + 9, 5, 3, 0) && blocked(P.x, P.y - 2 - 9, 5, 3, 0)) { const p = freeSpot(P.x, P.y, 5, 3, 0, null, 170); if (p) { P.x = p[0]; P.y = p[1]; banner('You wiggle free', 'Stuck spot', 1400); } P.stuckT = 0; } } else P.stuckT = 0; } else { P.t = 0; P.stuckT = 0; }
+      if (moving) { P.dir = Math.abs(ix) >= Math.abs(iy) ? (ix < 0 ? 1 : 2) : (iy < 0 ? 3 : 0); P.t += dt * (run ? 13 : 9); const sx = ix * sp * dt, sy = iy * sp * dt, ox = P.x, oy = P.y; swimOK = true; carOK = !room && !!carAt(P.x, P.y - 2, null); const deckSide = (x1, y1) => !room && window.E2Frost && E2Frost.deckBlock && E2Frost.deckBlock(P.x, P.y - 2, x1, y1); /* Frosthaven round 20: bridge/dock entry only from path ends, no side climb */ if (!deckSide(P.x + sx, P.y - 2) && (!blocked(P.x + sx, P.y - 2, 5, 3, 0) || !blocked(P.x + sx, P.y - 2, 2, 2, 0))) P.x += sx; if (!deckSide(P.x, P.y - 2 + sy) && (!blocked(P.x, P.y - 2 + sy, 5, 3, 0) || !blocked(P.x, P.y - 2 + sy, 2, 2, 0))) P.y += sy; /* round 10: corner-probe overlap must never trap the player against a prop; centre probe still blocks walls */ swimOK = false; carOK = false; if (!room && P.x === ox && P.y === oy) { P.stuckT = (P.stuckT || 0) + dt; if (P.stuckT > 1 && blocked(P.x + 9, P.y - 2, 5, 3, 0) && blocked(P.x - 9, P.y - 2, 5, 3, 0) && blocked(P.x, P.y - 2 + 9, 5, 3, 0) && blocked(P.x, P.y - 2 - 9, 5, 3, 0)) { /* Frosthaven round 25: wiggle-free must actually free the player.
+       freeSpot() returned the SAME spot when its corners were clear
+       even though every move was blocked (lighthouse terrace trap:
+       banner showed, player stayed stuck). Search for a spot that is
+       not blocked AND has real exits, preferring dry land. */
+      let p = null, bestScore = 1e9;
+      for (let r = 12; r <= 420; r += 8) for (let a = 0; a < 24; a++) {
+        const px = Math.round(P.x + Math.cos(a * Math.PI / 12) * r), py = Math.round(P.y + Math.sin(a * Math.PI / 12) * r);
+        if (blocked(px, py - 2, 5, 3, 0)) continue;
+        let exits = 0;
+        for (const [ex, ey] of [[14, 0], [-14, 0], [0, 14], [0, -14]])
+          if (!blocked(px + ex, py - 2 + ey, 5, 3, 0)) exits++;
+        if (exits < 1) continue;
+        const water = tileAt(px, py) <= K.LAKE && !inWalk(px, py);
+        const score = r + (water ? 600 : 0) - exits * 25;
+        if (score < bestScore) { bestScore = score; p = [px, py]; }
+      }
+      if (!p) p = freeSpot(P.x, P.y, 5, 3, 0, null, 420);
+      if (p) { P.x = p[0]; P.y = p[1]; banner('You wiggle free', 'Stuck spot', 1400); } P.stuckT = 0; } } else P.stuckT = 0; } else { P.t = 0; P.stuckT = 0; }
       coinTick(); silverTick();
       if (room && room.id === 'sky' && Math.hypot(P.x - 960, P.y - 165) < 28 && moving && iy < -.3) { goThrough(() => enterDoor(960, 'skycastle')); }
       if (room && room.id === 'skycastle' && window.E2ZeldaCastle) E2ZeldaCastle.checkStepOnSwitch(P.x, P.y);
