@@ -33,7 +33,7 @@
     // needed before live (see frosthaven.js header); original fallback swaps here.
     frost: (window.E2FrostAssets && window.E2FrostAssets['music-frost']) || 'music/nes-frosthaven.mp3',
     frostx: (window.E2FrostAssets && window.E2FrostAssets['music-frostx']) || 'music/nes-frosthaven-xmas.mp3',
-    // Christmas zone songs (FROST_MUSIC in frosthaven.js): left/middle/right thirds.
+    // Christmas playlist songs (FROST_MUSIC in frosthaven.js): shuffle-bag rotation.
     'frostx-carol': (window.E2FrostAssets && window.E2FrostAssets['music-frostx-carol']) || 'music/nes-frosthaven-carol.mp3',
     'frostx-snowman': (window.E2FrostAssets && window.E2FrostAssets['music-frostx-snowman']) || 'music/nes-frosthaven-snowman.mp3',
     rtown: 'music/rpgchip03_town.mp3',
@@ -187,6 +187,10 @@
     if (radio && cur === radio.key && isFinite(el.duration) && el.duration > 5) radio.until = Date.now() + el.duration * 1000 + 1200;
   });
   el.addEventListener('ended', () => {
+    // Frosthaven Christmas rotation: song ended -> draw next from shuffle bag
+    if (window.E2Frost && E2Frost.isFrostSong && E2Frost.isFrostSong(cur)) {
+      E2Frost.nextSong(); apply(desired()); return;
+    }
     if (rotOn && !radio && !playlist && cur === ROT[rotI]) { rotI = (rotI + 1) % ROT.length; el.loop = false; apply(ROT[rotI]); return; }
     if (playlist && radio && cur === radio.key) {
       if (playlist.i < playlist.keys.length - 1) {
@@ -219,7 +223,7 @@
     if (!G || !W) return 'title';
     if (document.body.classList.contains('titleOn')) return 'title';
     const P = G.P;
-    // Frosthaven zone BEFORE the rotation, or the island theme never plays.
+    // Frosthaven BEFORE the rotation, or the island theme never plays.
     if (window.E2Frost && E2Frost.musicKey) { const fk = E2Frost.musicKey(P, G.room && G.room()); if (fk) return fk; }
     if (rotOn) return ROT[rotI];   // the chill rotation is the soundtrack now, everywhere on the island
     const rm = G.room && G.room();
@@ -245,6 +249,8 @@
       if (my !== token) return;
       try { el.src = TRACKS[key]; el.load(); } catch (e) {}
       cur = key;
+      // Frosthaven Christmas songs play once, then rotation advances (no loop)
+      el.loop = !(window.E2Frost && E2Frost.isFrostSong && E2Frost.isFrostSong(key));
       if (soundOff()) return;
       el.play().then(() => { if (my === token) fadeTo(0.32); }).catch(() => {});
     });

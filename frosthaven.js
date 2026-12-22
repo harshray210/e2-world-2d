@@ -54,27 +54,50 @@ window.E2Frost = (() => {
      (one line), bump ?v= for frosthaven.js in index.html, reload.
      That restores the permanent default theme everywhere and removes
      the Santa flyby sound. Test without editing: ?frostxmas=0
-     Zones divide the island x-range (768..6400) into thirds; track
-     keys must exist in music.js TRACKS. Interiors keep the last
-     outdoor zone's song. Swap a song = change its track key here
-     (and add the asset + TRACKS entry). Santa sound: bells + one
-     ho-ho per flyby, layered over the music, distance-faded.
+     PLAYLIST (round 5): the 3 Christmas songs play over the WHOLE
+     island (outdoors + interiors + ferry) in random shuffle-bag
+     order — all 3 play once in a random permutation, then reshuffle,
+     never the same song twice in a row (1,2,3,1,2,3...). A song
+     plays to its end, then crossfades to the next. Swap a song =
+     change its track key here (and add the asset + TRACKS entry in
+     music.js). Santa sound: realistic sleigh bells (ting-ting-ting)
+     + one warm ho-ho per flyby, layered over the music, distance-
+     faded, NOT chiptune.
      ================================================================ */
   const FROST_MUSIC = {
     christmas: CHRISTMAS,               // follows the switch above
     defaultTrack: 'frost',              // permanent theme (Christmas off)
-    zones: [                            // left -> right, untilX exclusive
-      { untilX: 2645, track: 'frostx-carol',   name: 'Carol of the Bells (popular classic piano, Bb-A-Bb-G ostinato)' },
-      { untilX: 4523, track: 'frostx',         name: 'Last Christmas (NES edit)' },
-      { untilX: 6401, track: 'frostx-snowman', name: 'Snowman — Sia (popular instrumental, chorus best-part loop, Db 6/8)' },
+    playlist: [                         // shuffle-bag rotation, whole island
+      { track: 'frostx-carol',   name: 'Carol of the Bells (popular classic piano, Bb-A-Bb-G ostinato)' },
+      { track: 'frostx',         name: 'Last Christmas (NES edit)' },
+      { track: 'frostx-snowman', name: 'Snowman — Sia (from 0:40 "I want you to know that I\'m never leaving" chorus loop, Db 6/8)' },
     ],
     santaSound: { enabled: true, audibleDist: 1150, fullDist: 340,
-                  hohoDist: 760, bellEverySec: 0.42, volume: 0.9 },
+                  hohoDist: 760, bellEverySec: 0.24, volume: 0.9 },
   };
-  let lastMusicZone = FROST_MUSIC.zones[1].track;
-  function musicZoneForX(x) {
-    for (const z of FROST_MUSIC.zones) if (x < z.untilX) return z.track;
-    return FROST_MUSIC.zones[FROST_MUSIC.zones.length - 1].track;
+  /* Shuffle-bag rotation state. musicKey() returns the current song;
+     music.js calls nextSong() when a Frosthaven song ends. Leaving
+     the island keeps the state; re-entering resumes the rotation. */
+  const rotation = { bag: [], current: null, last: null, history: [] };
+  function drawSong() {
+    if (!rotation.bag.length) {
+      rotation.bag = FROST_MUSIC.playlist.map(s => s.track);
+      for (let i = rotation.bag.length - 1; i > 0; i--) {   // Fisher-Yates
+        const j = Math.floor(Math.random() * (i + 1));
+        [rotation.bag[i], rotation.bag[j]] = [rotation.bag[j], rotation.bag[i]];
+      }
+      if (rotation.bag[0] === rotation.last && rotation.bag.length > 1)
+        [rotation.bag[0], rotation.bag[1]] = [rotation.bag[1], rotation.bag[0]];
+    }
+    rotation.current = rotation.bag.shift();
+    rotation.last = rotation.current;
+    rotation.history.push(rotation.current);
+    return rotation.current;
+  }
+  function currentSong() { return rotation.current || drawSong(); }
+  function nextSong() { return drawSong(); }
+  function isFrostSong(key) {
+    return CHRISTMAS && FROST_MUSIC.playlist.some(s => s.track === key);
   }
 
   const T = 16;
@@ -777,7 +800,7 @@ window.E2Frost = (() => {
      only; respects the game sound setting (E2Game.S.sound). */
   const santaSnd = { gain: 0, hohoCount: 0, bellCount: 0, hohoDone: false,
                      bellTimer: 0, active: false, dist: Infinity };
-  let santaGainNode = null;
+  let santaGainNode = null, santaWetNode = null;
   function santaAudio() {
     try {
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return null;
@@ -786,46 +809,108 @@ window.E2Frost = (() => {
       if (!santaGainNode) {
         santaGainNode = audioCtx.createGain(); santaGainNode.gain.value = 0;
         santaGainNode.connect(audioCtx.destination);
+        // generated-impulse reverb send (natural space, not chiptune)
+        const len = Math.floor(audioCtx.sampleRate * 1.4);
+        const ir = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          for (let i = 0; i < len; i++)
+            d[i] = (Math.random() * 2 - 1) * Math.exp(-i / audioCtx.sampleRate * 4.2) *
+                   Math.min(1, i / (audioCtx.sampleRate * 0.02));
+        }
+        const conv = audioCtx.createConvolver(); conv.buffer = ir;
+        santaWetNode = audioCtx.createGain(); santaWetNode.gain.value = 0.35;
+        santaWetNode.connect(conv); conv.connect(santaGainNode);
       }
       return audioCtx;
     } catch (e) { return null; }
   }
+  /* One small sleigh bell: inharmonic metallic partials, bright "ting",
+     fast natural decay + strike transient. Realistic, not NES. */
+  function sleighBell(ctx, at, gain, pan) {
+    const f0 = 4800 + Math.random() * 2400;
+    const out = ctx.createGain(); out.gain.value = gain;
+    let dest = out;
+    if (ctx.createStereoPanner) {
+      const pn = ctx.createStereoPanner(); pn.pan.value = pan;
+      out.connect(pn); dest = pn;
+    }
+    dest.connect(santaGainNode); dest.connect(santaWetNode);
+    [[1.0, 1.0, 14], [2.76, 0.55, 20], [5.40, 0.32, 30],
+     [8.93, 0.16, 45], [13.3, 0.07, 70]].forEach(([ratio, amp, dec]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f0 * ratio;
+      g.gain.setValueAtTime(amp * 0.16, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 4.6 / dec);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + 5 / dec);
+    });
+    // metallic strike noise
+    const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.012), ctx.sampleRate);
+    const nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++)
+      nd[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 600);
+    const ns = ctx.createBufferSource(); ns.buffer = nb;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6000;
+    const ng = ctx.createGain(); ng.gain.value = 0.10;
+    ns.connect(hp); hp.connect(ng); ng.connect(out); ns.start(at);
+  }
+  /* A shake of the harness: bells tingling ting-ting-ting in quick
+     succession, like real sleigh bells passing by. */
   function bellCluster() {
     const ctx = santaAudio(); santaSnd.bellCount++;
     if (!ctx) return;
     const t = ctx.currentTime;
-    [2093, 2637, 3136, 4186].forEach((f, i) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine'; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.01);
-      const at = t + i * 0.035;
-      g.gain.setValueAtTime(0.055, at);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.38);
-      o.connect(g); g.connect(santaGainNode); o.start(at); o.stop(at + 0.4);
-    });
+    const pan = Math.max(-0.7, Math.min(0.7, (santa.x - (game() && game().P ? game().P.x : santa.x)) / 700));
+    const n = 4 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < n; k++)
+      sleighBell(ctx, t + k * (0.018 + Math.random() * 0.027),
+                 0.55 + Math.random() * 0.45, pan + (Math.random() - 0.5) * 0.5);
   }
+  /* Warm realistic Santa laugh: sawtooth + sub through /o/ vowel
+     formants with breath noise and chest warmth. No samples. */
   function hoHoHo() {
     const ctx = santaAudio(); santaSnd.hohoCount++;
     if (!ctx) return;
     const t0 = ctx.currentTime + 0.02;
-    [196, 174, 155].forEach((f0, i) => {          // three warm descending "ho"s
-      const at = t0 + i * 0.40, dur = 0.34;
+    [[158, 118, 0.30, 0.85], [148, 108, 0.32, 0.95], [138, 96, 0.52, 1.0]]
+    .forEach(([fStart, fEnd, dur, gain], i) => {
+      const at = t0 + [0, 0.42, 0.86][i];
       const o = ctx.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(f0 * 1.12, at);
-      o.frequency.exponentialRampToValueAtTime(f0 * 0.92, at + dur);
+      o.frequency.setValueAtTime(fStart, at);
+      o.frequency.exponentialRampToValueAtTime(fEnd, at + dur);
       const vib = ctx.createOscillator(), vibG = ctx.createGain();
-      vib.frequency.value = 5.5; vibG.gain.value = f0 * 0.02;
+      vib.frequency.value = 5.2; vibG.gain.value = fStart * 0.012;
       vib.connect(vibG); vibG.connect(o.frequency);
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 950;
-      const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 520; f1.Q.value = 1.1;
-      const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1050; f2.Q.value = 2.2;
-      const g = ctx.createGain(), g2 = ctx.createGain(); g2.gain.value = 0.35;
+      const sub = ctx.createOscillator(); sub.type = 'sine';
+      sub.frequency.setValueAtTime(fStart, at);
+      sub.frequency.exponentialRampToValueAtTime(fEnd, at + dur);
+      const subG = ctx.createGain(); subG.gain.value = 0.5;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+      const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(0.20, at + 0.07);
-      g.gain.setValueAtTime(0.20, at + dur - 0.10);
+      g.gain.exponentialRampToValueAtTime(0.30 * gain, at + 0.045);
+      g.gain.setValueAtTime(0.30 * gain, at + dur * 0.45);
       g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-      o.connect(lp); lp.connect(f1); f1.connect(g); lp.connect(f2); f2.connect(g2); g2.connect(g);
-      g.connect(santaGainNode);
-      o.start(at); o.stop(at + dur + 0.02); vib.start(at); vib.stop(at + dur + 0.02);
+      o.connect(lp); sub.connect(subG); subG.connect(lp);
+      [[420, 1.1, 1.0], [880, 1.6, 0.55], [2400, 2.4, 0.18]].forEach(([fc, q, amp]) => {
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+        bp.frequency.value = fc; bp.Q.value = q;
+        const bg = ctx.createGain(); bg.gain.value = amp;
+        lp.connect(bp); bp.connect(bg); bg.connect(g);
+      });
+      // breath
+      const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const nd = nb.getChannelData(0);
+      for (let j = 0; j < nd.length; j++) nd[j] = Math.random() * 2 - 1;
+      const ns = ctx.createBufferSource(); ns.buffer = nb;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = 1400; bp.Q.value = 0.8;
+      const ng = ctx.createGain(); ng.gain.value = 0.035;
+      ns.connect(bp); bp.connect(ng); ng.connect(g);
+      g.connect(santaGainNode); g.connect(santaWetNode);
+      o.start(at); o.stop(at + dur + 0.02);
+      sub.start(at); sub.stop(at + dur + 0.02);
+      vib.start(at); vib.stop(at + dur + 0.02); ns.start(at);
     });
   }
   function tickSantaSound(dt, P) {
@@ -1029,15 +1114,11 @@ window.E2Frost = (() => {
     return [dx, y];
   }
   function musicKey(P, room) {
-    if (!CHRISTMAS) {
-      if (room && /^frost-/.test(room.id || '')) return FROST_MUSIC.defaultTrack;
-      if (P && (inFrost(P.x, P.y) || ferryRide)) return FROST_MUSIC.defaultTrack;
-      return null;
-    }
-    if (P && inFrost(P.x, P.y) && !room) lastMusicZone = musicZoneForX(P.x);
-    if (room && /^frost-/.test(room.id || '')) return lastMusicZone; // interiors keep outdoor zone song
-    if (P && (inFrost(P.x, P.y) || ferryRide)) return ferryRide && !inFrost(P.x, P.y) ? FROST_MUSIC.zones[1].track : lastMusicZone;
-    return null;
+    const onIsland = (room && /^frost-/.test(room.id || '')) ||
+                     (P && (inFrost(P.x, P.y) || ferryRide));
+    if (!onIsland) return null;
+    if (!CHRISTMAS) return FROST_MUSIC.defaultTrack;
+    return currentSong();   // shuffle-bag rotation, whole island
   }
 
   /* ---------- activities / spot routing ---------- */
@@ -1520,7 +1601,7 @@ window.E2Frost = (() => {
 
   install();
   return {
-    CHRISTMAS, install, applyTiles, inFrost, musicKey, boardAt, spot, tick, tickRide,
+    CHRISTMAS, install, applyTiles, inFrost, musicKey, nextSong, isFrostSong, boardAt, spot, tick, tickRide,
     drawList, drawOverlay, ferryActive, ferryProgress, ferrySkip: rideSkip, rideActive, ferryNoSwim,
     bindFerry: c => { if (c) ferryCar = c; },
     mapXY, mapInv, DW, DH, DY0, AUDIT: activeAudit(), ALL_AUDIT: AUDIT,
@@ -1529,8 +1610,8 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, musicZone: lastMusicZone, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed } }),
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; },
-    TX0, TY0, TW, TH, X0, Y0, X1, Y1, FROST_MUSIC, musicZoneForX,
+    TX0, TY0, TW, TH, X0, Y0, X1, Y1, FROST_MUSIC,
   };
 })();

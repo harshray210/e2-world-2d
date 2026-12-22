@@ -54,25 +54,26 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
 
 ## Music + rights flag
 - `music-frost`: original NES-chiptune snow theme (permanent).
-- Christmas event = THREE zone songs, island x-range divided in thirds
-  (config: `FROST_MUSIC` at the top of `frosthaven.js`):
-  left x<2645 `music-frostx-carol` **Carol of the Bells — the POPULAR
-  classic piano version**: famous Bb-A-Bb-G ostinato in G minor 3/4 as
-  the loudest line from bar 1, descending G-F-Eb-D bass, layers build,
-  no vocals (round-4 re-transcription; the previous render used a wrong
-  ostinato and was unrecognizable); middle 2645<=x<4523 `music-frostx`
-  **"Last Christmas" instrumental Mario/NES edit**; right x>=4523
-  `music-frostx-snowman` **Sia "Snowman" popular instrumental,
-  best-part loop**: original Db major 6/8, opens with the famous piano
-  figure F-Ab-Db-F, then "Don't cry, snowman" + chorus hooks
-  ("I want you to know...", "Let's go below zero", "My snowman and me")
-  with the real chord sequence. All NES-palette
-  synth renders, seamless loops, -14 LUFS, crossfade via music.js at
-  volume 0.32. Interiors keep the last outdoor zone's song.
-- Santa flyby sound (Christmas only): sleigh bells + ONE synthesized
-  "ho ho ho" per flyby, layered over the music (music never cuts or
-  ducks), volume follows Santa's distance — fades in on approach, out
-  as he leaves sight. Respects the game sound setting.
+- Christmas event = THREE songs in RANDOM shuffle-bag rotation over
+  the whole island (outdoors + interiors + ferry; config `FROST_MUSIC`
+  at the top of `frosthaven.js`): all 3 play once in a random order,
+  then reshuffle, never the same song twice in a row (1,2,3,1,2,3...).
+  A song plays to its end, then crossfades to the next. Songs:
+  `music-frostx-carol` **Carol of the Bells — the POPULAR classic
+  piano version** (Bb-A-Bb-G ostinato, G minor 3/4, no vocals);
+  `music-frostx` **"Last Christmas" instrumental Mario/NES edit**;
+  `music-frostx-snowman` **Sia "Snowman"** — loop starts at the 0:40
+  portion of the official song ("I want you to know that I'm never
+  leaving / 'cause I'm Mrs. Snow, 'til death we'll be freezing /
+  ... let's go below zero ... / my snowman and me"), Db major 6/8.
+  NES-palette synth renders, -14 LUFS, volume 0.32.
+- Santa flyby sound (Christmas only, realistic — NOT chiptune):
+  popular sleigh-bell "ting-ting-ting" (inharmonic metallic partials,
+  strike transients, generated-impulse reverb, stereo pan following
+  Santa) + ONE warm synthesized "ho ho ho" (vowel formants + breath)
+  per flyby, layered over the music (music never cuts or ducks),
+  volume follows Santa's distance — fades in on approach, out as he
+  leaves sight. Respects the game sound setting.
 - Rights: "Last Christmas" and "Snowman" are copyrighted compositions.
   These are original syntheses — no original recordings/samples — but
   the melodies still **need Dave/Harsh approval before any live/public
@@ -83,11 +84,11 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
 ONE line: in `frosthaven.js` set `const CHRISTMAS_DEFAULT = false;`
 (it is at the top, marked "THE Christmas switch"), bump the
 `frosthaven.js?v=` number in `index.html`, reload. Result: permanent
-default theme (`music-frost`) everywhere on the island, no zone songs,
+default theme (`music-frost`) everywhere on the island, no rotation,
 no Santa sound, whole Christmas layer gone. Set it back to `true` to
 restore. Test without editing: append `?frostxmas=0` (off) or
-`?frostxmas=1` (on) to the URL. To change which song plays where, edit
-only the `FROST_MUSIC.zones` list in `frosthaven.js` (track keys live
+`?frostxmas=1` (on) to the URL. To change the playlist songs, edit
+only the `FROST_MUSIC.playlist` list in `frosthaven.js` (track keys live
 in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
 
 ## Verification done (local)
