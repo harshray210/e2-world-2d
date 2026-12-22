@@ -485,3 +485,26 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   walkable, no body blocks anywhere else. Other bridges/docks
   already guarded (harbour/penguin/lake docks, covered + pond
   bridges, hot-spring fence).
+
+## Round 23 (pond bridge sides + surroundings + lighthouse top + bakery gap)
+- Town pond bridge: centreline was ~85px west of painted planks (in the
+  river), so side entry never crossed the guard boundary, and a mid
+  "stall landing" gate allowed entry. Centreline moved onto planks
+  (3120,4920)-(3460,5170), mid gate removed: enter/exit ONLY at NW/SE
+  path ends, both sides blocked, deck drop-off blocked. Covered-bridge
+  rect deck (same bridge, covered river/cliff) removed.
+- Gate rule for ALL bridges/docks: crossing allowed only when outside
+  point is beyond gate plane in outward path direction (side entry near
+  a path end blocked too). Audit: harbour/penguin/lake docks, pinewood
+  + pond bridges 0 side entries allowed; gates keyboard-verified open.
+- Unnecessary blocks near pond removed/shrunk: covered-bridge house
+  east margin, river rocks, dock crates east, barrels by striped stall,
+  pinewood bridge rocks (sealed SW entrance). Frozen ice around market
+  stalls/banks + east-bank shore path walkable; channel east of south
+  stall stays water (pond crossing bridge-only). No other blocks added.
+- Lighthouse top simplified (user: tower is a bit tilted, top looked bad
+  with many changes): clean gallery + warm glass + slate dome + one snow
+  cap + finial, rotated 0.062 rad to match tower lean, fewer details.
+- Bakery/cottage gap: roof triangles in gap blocked (player stood on
+  cottage roof between bakery and cottage); paths + bakery door open.
+- frosthaven.js v25. Verify: verify/r23-pond-bridge.js ALL PASS.

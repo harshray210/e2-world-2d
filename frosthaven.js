@@ -235,7 +235,13 @@ window.E2Frost = (() => {
       // islands + banks stay open. This spot only.
       if (inE(x, y, [3080, 5150, 200, 115]) || inE(x, y, [3400, 5200, 310, 155]) ||
           inE(x, y, [3200, 5015, 230, 48])) g[i] = K.LAKE; // LAKE + no-swim zone below (ROCK is walkable on foot)
-      if (segDist(x, y, [3020, 4930], [3430, 5180]) < 42) g[i] = K.PATH; // bridge deck
+      if (segDist(x, y, [3120, 4920], [3460, 5170]) < 40) g[i] = K.PATH; // bridge deck (round 23: on painted planks, was west in river)
+      // Round 23: frozen ice around market stalls/banks is walkable ground
+      // (LAKE ellipses were invisible blocks around stalls); channel east
+      // of the south stall stays water, so pond crossing is bridge-only.
+      if (inE(x, y, [3060, 5090, 95, 62]) || inE(x, y, [3190, 5160, 95, 62]) ||
+          inE(x, y, [3000, 5170, 130, 70])) g[i] = K.SNOW;
+      if (x > 3410 && x < 3620 && y > 5120 && y < 5320) g[i] = K.SNOW; // east-bank shore path to bridge SE end
       if (y > 4900 && y < 4960 && x > 2900 && x < 3700) g[i] = K.PATH; // north bank path (town->hotel road)
       // Round 17: lighthouse west-coast snow plateau was ocean tile
       // (swimming on land). Painted land = walk; sea west/south stays swim.
@@ -316,7 +322,7 @@ window.E2Frost = (() => {
         [1170, 370, 190, 140, 'market stall (green awning)'], [1270, 460, 200, 140, 'market stall (striped awning)'],
         [1235, 35, 300, 235, 'town cottage north-east'], [1415, 285, 255, 200, 'town cottage east'],
         [645, 0, 245, 190, 'town cottage north'], [1095, 0, 240, 175, 'town cottage north-east top'],
-        [880, 505, 160, 100, 'square lamp planter'], [1140, 610, 230, 190, 'covered bridge house'],
+        [880, 505, 160, 100, 'square lamp planter'], [1140, 610, 180, 190, 'covered bridge house'],
         [240, 120, 90, 260, 'town pine west'], [1780, 180, 110, 300, 'town pines east'],
       ],
       doors: [[635, 410, 'frost-bakery', 'Frosthaven Bakery'], [502, 705, 'frost-house-sw', "Milo's Cottage"], [830, 195, 'frost-house-north', "Mayor Ingrid's House"], [1330, 285, 'frost-house-ne', "Ana & Ben's Cottage"], [1530, 495, 'frost-house-east', "Noor's Family Cottage"]], // round 10: door x = painted door (Milo's was on the path in front, auto-entering passers-by)
@@ -418,12 +424,12 @@ window.E2Frost = (() => {
       [260, 150, 44, 44, 'pine trunk NW'], [1720, 110, 44, 44, 'pine trunk NE'],
       [600, 540, 30, 30, 'street lamp base west'], [1505, 560, 24, 24, 'street lamp base east'],
       [1060, 730, 30, 30, 'street lamp base bridge'], [340, 600, 30, 30, 'lamp base pond path'],
-      [610, 505, 60, 40, 'barrels by red canopy'], [1280, 580, 70, 50, 'barrels by striped stall'],
+      [610, 505, 60, 40, 'barrels by red canopy'], 
       [540, 355, 80, 45, 'crates by bakery'], [680, 320, 90, 50, 'woodpile by bakery'],
       [620, 630, 110, 60, 'market cart by pond'], [500, 750, 190, 26, 'pond fence west'],
-      [740, 720, 170, 26, 'pond fence east'], [1210, 840, 110, 60, 'river rocks'],
-      [680, 295, 30, 30, 'signpost base square'], [1620, 790, 70, 34, 'dock crates east'],
-      [420, 560, 80, 50, 'bush planter SW cottage'], [1560, 470, 90, 50, 'woodpile east cottage'],
+      [740, 720, 170, 26, 'pond fence east'], 
+      [680, 295, 30, 30, 'signpost base square'], 
+      [420, 560, 80, 50, 'bush planter SW cottage'], [380, 345, 210, 75, 'bakery south roof gap'], [355, 400, 215, 70, 'cottage north roof gap'], [1560, 470, 90, 50, 'woodpile east cottage'],
     ],
     harbour: [
       [600, 270, 44, 44, 'pine trunk north-west'], [740, 190, 44, 44, 'pine trunk north'],
@@ -449,7 +455,7 @@ window.E2Frost = (() => {
       [1220, 420, 120, 54, 'logs cabin south'], [1010, 360, 190, 26, 'fence cabin path'],
       [1220, 520, 34, 34, 'lantern post base'], [800, 740, 34, 34, 'lantern post base south'],
       [1310, 610, 60, 30, 'boulders east path'], [600, 840, 110, 54, 'rocks south bank'],
-      [340, 810, 150, 40, 'fallen log SW'], [980, 640, 90, 44, 'bridge rocks'],
+      [340, 810, 150, 40, 'fallen log SW'], 
       [1500, 300, 70, 50, 'barrel by cabin'], [860, 180, 90, 50, 'rocks north bank'],
     ],
     hotel: [
@@ -1235,15 +1241,20 @@ window.E2Frost = (() => {
      else is untouched (no body blocks added). Gates are circles at
      the painted path ends of each deck. */
   const DECKS = [
-    { name: 'harbour dock', rect: [2400, 6050, 300, 210], gates: [[2695, 6115, 62]] },
-    { name: 'penguin dock', rect: [1320, 5050, 260, 170], gates: [[1575, 5115, 62]] },
-    { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5245, 6055, 56], [5455, 6055, 56]] },
-    { name: 'town covered bridge', rect: [2960, 4945, 400, 95], gates: [[3320, 4952, 58]] }, // west end is bridge house; path entry at NE end from north-bank road
-    { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 48], gates: [[4345, 6065, 55], [4475, 5980, 55]] }, // round 22: side entry from frozen river blocked, both path ends only
-    { name: 'town pond bridge', seg: [[3020, 4930], [3430, 5180], 42], gates: [[3020, 4930, 62], [3430, 5180, 62], [3200, 5120, 78]] }, // + south stall landing
+    // gates: [x, y, radius, outwardX, outwardY] — crossing allowed only
+    // when the outside point is beyond the gate plane in the outward
+    // (path) direction, so side entry near a path end is still blocked.
+    { name: 'harbour dock', rect: [2400, 6050, 300, 210], gates: [[2692, 6115, 62, 1, 0]] },
+    { name: 'penguin dock', rect: [1320, 5050, 260, 170], gates: [[1572, 5115, 62, 1, 0]] },
+    { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5252, 6055, 56, -1, 0], [5448, 6055, 56, 1, 0]] },
+    { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 48], gates: [[4355, 6058, 55, -0.84, 0.55], [4465, 5987, 55, 0.84, -0.55]] },
+    // Round 23: centreline moved onto painted planks (old line ran through
+    // river west of rail, so side entry never crossed boundary); mid
+    // 'stall landing' gate removed — path ends only, both sides blocked.
+    { name: 'town pond bridge', seg: [[3120, 4920], [3460, 5170], 40], gates: [[3130, 4927, 58, -0.81, -0.59], [3450, 5163, 58, 0.81, 0.59]] },
     // Hot spring: fenced deck — enter ONLY via the SW gate stairs,
     // never over the north/east/south fence (round 20). Inside free.
-    { name: 'hot spring', poly: [[4300, 4540], [4830, 4540], [4830, 4820], [4760, 4860], [4300, 4860]], gates: [[4390, 4845, 82]] },
+    { name: 'hot spring', poly: [[4300, 4540], [4830, 4540], [4830, 4820], [4760, 4860], [4300, 4860]], gates: [[4390, 4832, 82, 0, 1]] },
   ];
   const segDistPt = (x, y, a, b) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
@@ -1266,9 +1277,9 @@ window.E2Frost = (() => {
     for (const d of DECKS) {
       if (inDeck(d, x0, y0) === inDeck(d, x1, y1)) continue;
       // crossing this deck's boundary: allowed only through a gate
-      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-      if (d.gates.some(([gx, gy, gr]) => Math.hypot(mx - gx, my - gy) < gr ||
-          Math.hypot(x0 - gx, y0 - gy) < gr || Math.hypot(x1 - gx, y1 - gy) < gr)) continue;
+      const ox = inDeck(d, x0, y0) ? x1 : x0, oy = inDeck(d, x0, y0) ? y1 : y0; // outside point
+      if (d.gates.some(([gx, gy, gr, vx, vy]) => Math.hypot(ox - gx, oy - gy) < gr &&
+          (ox - gx) * (vx || 0) + (oy - gy) * (vy || 0) > 2)) continue;
       return true;
     }
     return false;
@@ -1442,7 +1453,6 @@ window.E2Frost = (() => {
     W.WALKABLE.push({ x: 2400, y: 6050, w: 300, h: 210 });   // harbour dock + arch path
     W.WALKABLE.push({ x: 1320, y: 5050, w: 260, h: 170 });   // penguin dock
     W.WALKABLE.push({ x: 5240, y: 6000, w: 220, h: 120 });   // lake dock
-    W.WALKABLE.push({ x: 2960, y: 4945, w: 400, h: 95 });    // town covered-bridge deck
     // Round 11 swim fix: decks are walkable land (swim = water tile AND
     // not inWalk). Rects hug the painted decks, never the pool itself.
     W.WALKABLE.push({ x: 4615, y: 4575, w: 275, h: 310 });   // hot spring east deck
@@ -2737,89 +2747,49 @@ window.E2Frost = (() => {
     const core = g.createRadialGradient(lx, ly, 1, lx, ly, 19);
     core.addColorStop(0, 'rgba(255,250,220,.65)'); core.addColorStop(1, 'rgba(255,250,220,0)');
     g.fillStyle = core; g.beginPath(); g.arc(lx, ly, 19, 0, 7); g.fill();
-    /* Round 18: painted lamp top matching the tower (round-17 flat black
-       cartoon dome + orange bars mismatched scale/style). Smaller, textured:
-       stone gallery, iron railing, warm glass with lens, slate dome, patchy
-       snow, small finial. Deterministic strokes (no per-frame flicker). */
+    /* Round 23: clean minimal lamp top, tilted with the painted tower
+       (tower leans a bit; straight fussy cap looked pasted on). Few
+       shapes only: gallery, warm glass, slate dome + snow, finial. */
     g.globalCompositeOperation = 'source-over'; g.lineJoin = 'round'; g.lineCap = 'round';
-    // Round 20: cap at painted tower width (was a small cartoon hat),
-    // muted warm glass instead of flat yellow bars.
-    g.translate(lx, ly + 14); g.scale(1.5, 1.3); g.translate(-lx, -(ly + 14));
-    const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-    // gallery stone corbel + platform (tower-top width, not wider)
-    let gr = g.createLinearGradient(lx - 30, ly + 10, lx + 30, ly + 24);
-    gr.addColorStop(0, '#7d8b9c'); gr.addColorStop(0.45, '#4c5a6e'); gr.addColorStop(1, '#2c394d');
+    g.translate(lx, ly + 16); g.rotate(0.062); g.scale(1.38, 1.22); g.translate(-lx, -(ly + 16));
+    // gallery platform
+    let gr = g.createLinearGradient(lx - 28, ly, lx + 28, ly);
+    gr.addColorStop(0, '#6d7d90'); gr.addColorStop(0.5, '#46566a'); gr.addColorStop(1, '#2b3a4e');
     g.fillStyle = gr; g.beginPath();
-    g.moveTo(lx - 25, ly + 12); g.lineTo(lx + 25, ly + 12); g.lineTo(lx + 29, ly + 19);
-    g.quadraticCurveTo(lx, ly + 25, lx - 29, ly + 19); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(226,238,248,.35)'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(lx - 28, ly + 18.5); g.quadraticCurveTo(lx, ly + 24, lx + 28, ly + 18.5); g.stroke();
-    for (let i = 0; i < 26; i++) { const x = lx - 26 + rnd(i) * 52, y = ly + 14 + rnd(i + 40) * 7;
-      g.strokeStyle = i % 2 ? 'rgba(210,226,240,.20)' : 'rgba(12,20,32,.25)'; g.lineWidth = 0.8;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3 + rnd(i + 80) * 5, y + 0.6); g.stroke(); }
-    // iron railing: top rail ellipse + balusters, behind/in front of glass
-    g.strokeStyle = 'rgba(24,36,52,.92)'; g.lineWidth = 1.5;
-    g.beginPath(); g.ellipse(lx, ly + 9, 28, 5.5, 0, Math.PI * 1.04, Math.PI * 1.96); g.stroke();
-    for (let i = -6; i <= 6; i++) { const x = lx + i * 4.4, y = ly + 9 - Math.sqrt(Math.max(0, 1 - (i / 6.4) ** 2)) * 5.5;
-      g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 7); g.stroke(); }
-    // lamp glass: cylindrical shading, warm lens centre, pane reflections
-    gr = g.createLinearGradient(lx - 20, ly, lx + 20, ly);
-    gr.addColorStop(0, '#4e3d2c'); gr.addColorStop(0.22, '#a67c4a'); gr.addColorStop(0.46, '#e6cf9c');
-    gr.addColorStop(0.58, '#f2e2b8'); gr.addColorStop(0.8, '#c49a5e'); gr.addColorStop(1, '#463625');
-    g.fillStyle = gr;
-    g.beginPath(); g.moveTo(lx - 20, ly - 13); g.quadraticCurveTo(lx, ly - 16, lx + 20, ly - 13);
-    g.lineTo(lx + 20, ly + 11); g.quadraticCurveTo(lx, ly + 14, lx - 20, ly + 11); g.closePath(); g.fill();
-    // fresnel lens bands
-    for (let i = 0; i < 5; i++) { const y = ly - 9 + i * 4.6;
-      g.strokeStyle = 'rgba(146,96,40,.38)'; g.lineWidth = 1.1;
-      g.beginPath(); g.moveTo(lx - 17, y); g.quadraticCurveTo(lx, y + 2.2, lx + 17, y); g.stroke(); }
-    const lens = g.createRadialGradient(lx - 2, ly - 2, 1, lx, ly, 13);
-    lens.addColorStop(0, 'rgba(255,255,238,.95)'); lens.addColorStop(0.45, 'rgba(255,232,160,.55)'); lens.addColorStop(1, 'rgba(255,232,160,0)');
-    g.fillStyle = lens; g.beginPath(); g.ellipse(lx, ly - 1, 12, 11, 0, 0, 7); g.fill();
-    // mullions following cylinder curvature + diagonal glass sheen
-    g.strokeStyle = 'rgba(31,42,58,.88)';
-    for (const mx of [-20, -13.5, -7, 0, 7, 13.5, 20]) { g.lineWidth = mx === 0 ? 1.7 : 1.35;
-      g.beginPath(); g.moveTo(lx + mx, ly - 14 + Math.abs(mx) * 0.08); g.lineTo(lx + mx, ly + 12 - Math.abs(mx) * 0.05); g.stroke(); }
-    g.strokeStyle = 'rgba(255,255,255,.34)'; g.lineWidth = 2.4;
-    g.beginPath(); g.moveTo(lx - 14, ly + 9); g.lineTo(lx - 5, ly - 12); g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.4;
-    g.beginPath(); g.moveTo(lx + 6, ly + 10); g.lineTo(lx + 13, ly - 11); g.stroke();
-    // front railing over glass base
-    g.strokeStyle = 'rgba(20,32,48,.95)'; g.lineWidth = 1.5;
-    g.beginPath(); g.ellipse(lx, ly + 10, 28, 5.5, 0, 0.08, Math.PI - 0.08); g.stroke();
-    for (let i = -6; i <= 6; i++) { const x = lx + i * 4.4, y = ly + 10 + Math.sqrt(Math.max(0, 1 - (i / 6.4) ** 2)) * 5.5;
-      g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x, y + 1); g.stroke(); }
-    // slate dome: ribbed panels, painted shading, eave
-    const domePath = () => { g.beginPath(); g.moveTo(lx - 26, ly - 13);
-      g.bezierCurveTo(lx - 25, ly - 27, lx - 14, ly - 35, lx, ly - 36);
-      g.bezierCurveTo(lx + 14, ly - 35, lx + 25, ly - 27, lx + 26, ly - 13);
-      g.quadraticCurveTo(lx, ly - 9.5, lx - 26, ly - 13); g.closePath(); };
-    gr = g.createLinearGradient(lx - 26, ly - 36, lx + 26, ly - 10);
-    gr.addColorStop(0, '#8296ac'); gr.addColorStop(0.3, '#4d6076'); gr.addColorStop(0.68, '#2f4157'); gr.addColorStop(1, '#1d2c40');
-    domePath(); g.fillStyle = gr; g.fill();
-    g.save(); domePath(); g.clip();
-    for (let i = 0; i < 90; i++) { const x = lx - 25 + rnd(i + 120) * 50, y = ly - 35 + rnd(i + 200) * 23;
-      g.strokeStyle = i % 3 ? 'rgba(205,224,242,.13)' : 'rgba(8,16,28,.22)'; g.lineWidth = 0.8;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2 + rnd(i + 260) * 5, y + 1.6); g.stroke(); }
-    g.strokeStyle = 'rgba(16,28,44,.45)'; g.lineWidth = 1;
-    for (const mx of [-17, -8.5, 0, 8.5, 17]) { g.beginPath(); g.moveTo(lx + mx * 0.35, ly - 35.5);
-      g.quadraticCurveTo(lx + mx, ly - 25, lx + mx * 1.45, ly - 12); g.stroke(); }
-    // patchy snow on dome (lit upper-left, broken edge, shaded blue)
-    for (const [sx, sy, sw, sh] of [[-15, -33, 17, 6], [-4, -35, 13, 5], [-20, -27, 11, 4.5], [5, -32, 8, 3.6]]) {
-      const sg = g.createLinearGradient(lx + sx, ly + sy, lx + sx, ly + sy + sh + 3);
-      sg.addColorStop(0, 'rgba(250,253,255,.96)'); sg.addColorStop(1, 'rgba(178,202,228,.88)');
-      g.fillStyle = sg; g.beginPath(); g.ellipse(lx + sx + sw / 2, ly + sy + sh / 2, sw / 2, sh / 2, -0.18, 0, 7); g.fill(); }
-    g.restore();
-    g.strokeStyle = 'rgba(12,22,36,.75)'; g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(lx - 27, ly - 13); g.quadraticCurveTo(lx, ly - 9, lx + 27, ly - 13); g.stroke();
-    g.strokeStyle = 'rgba(220,236,250,.4)'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(lx - 24, ly - 15); g.quadraticCurveTo(lx - 18, ly - 28, lx - 6, ly - 34); g.stroke();
-    // small finial
-    g.strokeStyle = '#22344c'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(lx, ly - 36); g.lineTo(lx, ly - 43); g.stroke();
-    gr = g.createRadialGradient(lx - 1, ly - 45, 0.5, lx, ly - 44, 3.4);
-    gr.addColorStop(0, '#9fb4c8'); gr.addColorStop(1, '#24374e');
-    g.fillStyle = gr; g.beginPath(); g.arc(lx, ly - 44, 2.7, 0, 7); g.fill();
-    g.fillStyle = 'rgba(248,252,255,.9)'; g.beginPath(); g.ellipse(lx - 0.8, ly - 46.2, 1.7, 0.8, -0.3, 0, 7); g.fill();
+    g.moveTo(lx - 27, ly + 11); g.lineTo(lx + 27, ly + 11); g.lineTo(lx + 24, ly + 19);
+    g.quadraticCurveTo(lx, ly + 23, lx - 24, ly + 19); g.closePath(); g.fill();
+    // lamp glass, warm and simple
+    gr = g.createLinearGradient(lx - 19, ly, lx + 19, ly);
+    gr.addColorStop(0, '#7a5a34'); gr.addColorStop(0.35, '#e8cf9e');
+    gr.addColorStop(0.55, '#f6e7bc'); gr.addColorStop(1, '#8a683c');
+    g.fillStyle = gr; g.beginPath();
+    g.moveTo(lx - 19, ly - 12); g.quadraticCurveTo(lx, ly - 15, lx + 19, ly - 12);
+    g.lineTo(lx + 19, ly + 11); g.quadraticCurveTo(lx, ly + 13, lx - 19, ly + 11);
+    g.closePath(); g.fill();
+    const lens = g.createRadialGradient(lx, ly - 1, 1, lx, ly - 1, 12);
+    lens.addColorStop(0, 'rgba(255,255,240,.95)'); lens.addColorStop(1, 'rgba(255,232,160,0)');
+    g.fillStyle = lens; g.beginPath(); g.ellipse(lx, ly - 1, 11, 10, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(31,42,58,.85)'; g.lineWidth = 1.6;
+    for (const mx of [-19, -9.5, 0, 9.5, 19]) {
+      g.beginPath(); g.moveTo(lx + mx, ly - 13 + Math.abs(mx) * 0.06);
+      g.lineTo(lx + mx, ly + 12 - Math.abs(mx) * 0.04); g.stroke(); }
+    // thin railing line in front of gallery
+    g.strokeStyle = 'rgba(22,34,50,.9)'; g.lineWidth = 1.4;
+    g.beginPath(); g.ellipse(lx, ly + 10, 27, 5, 0, 0.1, Math.PI - 0.1); g.stroke();
+    // slate dome + one snow cap
+    gr = g.createLinearGradient(lx - 25, ly - 34, lx + 25, ly - 10);
+    gr.addColorStop(0, '#71859c'); gr.addColorStop(0.45, '#42566e'); gr.addColorStop(1, '#24364c');
+    g.fillStyle = gr; g.beginPath();
+    g.moveTo(lx - 25, ly - 12);
+    g.bezierCurveTo(lx - 24, ly - 26, lx - 13, ly - 34, lx, ly - 35);
+    g.bezierCurveTo(lx + 13, ly - 34, lx + 24, ly - 26, lx + 25, ly - 12);
+    g.quadraticCurveTo(lx, ly - 9, lx - 25, ly - 12); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(246,251,255,.94)'; g.beginPath();
+    g.ellipse(lx - 5, ly - 31, 13, 4.6, -0.16, 0, 7); g.fill();
+    // finial
+    g.strokeStyle = '#22344c'; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(lx, ly - 35); g.lineTo(lx, ly - 41); g.stroke();
+    g.fillStyle = '#334a63'; g.beginPath(); g.arc(lx, ly - 42, 2.6, 0, 7); g.fill();
     g.restore();
   }
   function drawOverlay(g, cam, VW, VH, clock, room) {
