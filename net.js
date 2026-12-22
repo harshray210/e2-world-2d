@@ -196,8 +196,8 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
       if (go) { const t = document.createElement('span'); t.className = 'pg'; t.textContent = '\u27A4 Teleport'; d.append(t); d.setAttribute('data-pid', pid); }
       return d;
     };
-    list.append(mkRow('me', myName() + ' (you)', whereName(myW()), false, null, (window.E2Game && E2Game.S) ? E2Game.S.id : ''));
-    for (const [pid, p] of peers) { const go = canTeleport(p); list.append(mkRow(go ? 'go' : '', peerName(p), whereName(p.w), go, pid, p.c)); }
+    list.append(mkRow('me', myName() + ' (you)', whereName(myW(), window.E2Game && E2Game.P ? E2Game.P.x : null, window.E2Game && E2Game.P ? E2Game.P.y : null), false, null, (window.E2Game && E2Game.S) ? E2Game.S.id : ''));
+    for (const [pid, p] of peers) { const go = canTeleport(p); list.append(mkRow(go ? 'go' : '', peerName(p), whereName(p.w, p.x, p.y), go, pid, p.c)); }
   }
   function teleportTo(p) {
     const G = window.E2Game; if (!G) return;
@@ -574,8 +574,8 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
     return 'room';
   }
   function myW() { const k = myRoomKey(); if (TESTW) return k ? '2d:test:' + k : '2d:test'; return k ? '2d:' + k : ''; }
-  function whereName(w) {
-    if (!w) return 'on the island';
+  function whereName(w, x, y) { // Frosthaven: outdoor region label from coords; no protocol change
+    if (!w) return (window.E2Frost && x != null && E2Frost.inFrost(x, y)) ? 'on Frosthaven Isle' : 'on the island';
     if (w === '2d:test') return 'in the Test World';
     if (w.startsWith('2d:test:')) { const W = window.E2World, id = w.slice(8); return (W && W.ROOMS && W.ROOMS[id] && W.ROOMS[id].name) || 'in the Test World'; }
     if (w.startsWith('2d:')) { const W = window.E2World, id = w.slice(3); return (W && W.ROOMS && W.ROOMS[id] && W.ROOMS[id].name) || 'inside'; }

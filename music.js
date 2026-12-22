@@ -28,6 +28,11 @@
     airship: 'music/nes-ride.mp3',
     arcade: 'music/nes-arcade.mp3',
     raj: 'music/nes-raj.mp3',
+    // Frosthaven: NES chiptune loops shipped as data URLs (text-only push).
+    // frostx is an instrumental edit of "Last Christmas" — rights approval
+    // needed before live (see frosthaven.js header); original fallback swaps here.
+    frost: (window.E2FrostAssets && window.E2FrostAssets['music-frost']) || 'music/nes-frosthaven.mp3',
+    frostx: (window.E2FrostAssets && window.E2FrostAssets['music-frostx']) || 'music/nes-frosthaven-xmas.mp3',
     rtown: 'music/rpgchip03_town.mp3',
     rpavane: 'music/rpgchip05_pavane.mp3',
     rfountain: 'music/rpgchip10_fountain_of_the_fairies.mp3',
@@ -211,6 +216,8 @@
     if (!G || !W) return 'title';
     if (document.body.classList.contains('titleOn')) return 'title';
     const P = G.P;
+    // Frosthaven zone BEFORE the rotation, or the island theme never plays.
+    if (window.E2Frost && E2Frost.musicKey) { const fk = E2Frost.musicKey(P, G.room && G.room()); if (fk) return fk; }
     if (rotOn) return ROT[rotI];   // the chill rotation is the soundtrack now, everywhere on the island
     const rm = G.room && G.room();
     if (rm) return rm.id === 'arcade' ? 'arcade' : 'pavane';

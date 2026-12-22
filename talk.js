@@ -372,7 +372,7 @@ body.talking #hudL,body.talking #hudR,body.talking #stick,body.talking #bAct,bod
   function subFor(n) {
     const G = window.E2Game, room = G && G.room ? G.room() : null;
     const place = room ? room.name : 'E2 World';
-    if (n.blocky) return 'Main Street';
+    if (n.blocky) return n.sub || 'Main Street'; // Frosthaven folk carry sub:'Frosthaven Isle'
     return (ROLES[n.id] ? ROLES[n.id] + ' · ' : '') + place;
   }
   function bubble(cls, text) {
