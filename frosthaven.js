@@ -228,6 +228,18 @@ window.E2Frost = (() => {
       // was interrupted by sea tiles: "some roads aren't letting me go").
       if ((segDist(x, y, [1650, 6060], [2450, 6080]) < 44 || segDist(x, y, [2450, 6080], [2900, 5980]) < 44) && g[i] <= K.LAKE && x > 1600) g[i] = K.SNOW;
       for (const [a, b] of PATHS) { const pd = segDist(x, y, a, b); if (pd < 22 || (pd < 30 && g[i] > K.LAKE)) g[i] = K.PATH; } // centre band carves frozen crossings over shallow water
+      // Round 17: town pond + cliff face (painted water/cliff west of the
+      // old small pond ellipse was walkable land — player crossed the
+      // pond horizontally). Pond/cliff block (ROCK tile under painting);
+      // crossing ONLY via the painted bridge deck corridor; stall ice
+      // islands + banks stay open. This spot only.
+      if (inE(x, y, [3080, 5150, 200, 115]) || inE(x, y, [3400, 5200, 310, 155]) ||
+          inE(x, y, [3200, 5015, 230, 48])) g[i] = K.LAKE; // LAKE + no-swim zone below (ROCK is walkable on foot)
+      if (segDist(x, y, [3020, 4930], [3430, 5180]) < 42) g[i] = K.PATH; // bridge deck
+      if (y > 4900 && y < 4960 && x > 2900 && x < 3700) g[i] = K.PATH; // north bank path (town->hotel road)
+      // Round 17: lighthouse west-coast snow plateau was ocean tile
+      // (swimming on land). Painted land = walk; sea west/south stays swim.
+      if (inE(x, y, [1680, 4780, 270, 250]) && g[i] <= K.LAKE) g[i] = K.SNOW;
     }
     // Harbour dock channel stays boat water right up to the planks.
     for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
@@ -311,7 +323,7 @@ window.E2Frost = (() => {
     },
     hotel: {
       solids: [
-        [350, 85, 680, 575, 'Aurora Grand Lodge'], [1015, 35, 235, 175, 'sauna cabin'],
+        [350, 85, 910, 575, 'Aurora Grand Lodge'], [1015, 35, 235, 175, 'sauna cabin'], // round 17: rect widened to include painted east-wing/porch roofs (was 680, roof walkable)
         [1470, 95, 285, 175, 'hot spring pergola deck'], [1655, 300, 255, 195, 'glass igloo east'],
         [1515, 500, 270, 200, 'glass igloo south'], [880, 770, 230, 150, 'ice swan sculpture'],
         [1120, 690, 190, 160, 'ice fountain sculpture'], [560, 700, 220, 90, 'luggage sleds'],
@@ -342,9 +354,9 @@ window.E2Frost = (() => {
         [345, 135, 205, 175, 'igloo north-west'], [545, 60, 225, 195, 'igloo north'],
         [1185, 215, 360, 255, 'research station'], [350, 465, 390, 150, 'husky kennel fence'],
         [725, 445, 200, 90, 'cargo sled'], [1070, 290, 34, 130, 'weather mast'],
-        [1440, 560, 170, 90, 'snowmobile'], [1580, 430, 120, 80, 'fuel barrels'],
+        [1580, 430, 120, 80, 'fuel barrels'],
       ],
-      doors: [[760, 560, 'frost-igloo', 'Igloo Home'], [1320, 500, 'frost-station', 'Aurora Research Station']],
+      doors: [[688, 515, 'frost-igloo', 'Igloo Home'], [1365, 478, 'frost-station', 'Aurora Research Station']], // round 17: prompt/door anchors at building front centre (were SE by husky/snowmobile)
       spots: [
         [920, 650, 52, 'Ride', 'the husky sled', 'me', ['Six huskies, one sled, zero brakes worth mentioning.'], null, null, 'frost_husky'],
         [1080, 640, 48, 'Ice-fish', 'through the hole', 'me', ['A hole in the ice, a line, and optimism.'], null, null, 'frost_fishing'],
@@ -553,11 +565,15 @@ window.E2Frost = (() => {
     const L = (label || '').toLowerCase();
     const strip = (fx, fy, fw, fh) => [Math.round(x + w * fx), Math.round(y + h * fy),
       Math.round(w * fw), Math.round(h * fh), label];
+    if (label === 'husky kennel fence') // gate gap in front of Igloo Home door
+      return [strip(0, 0, 0.76, 1), strip(0.97, 0, 0.03, 1)];
     if (/pergola/.test(L)) // posts/beams only, deck walkable
       return [[x, y, w, 40, label], [x + w - 40, y, 40, h, label]];
     if (/tower|lighthouse/.test(L)) return [strip(0.14, 0.02, 0.72, 0.96)];
     if (/igloo|observatory/.test(L)) // round outline
       return [strip(0.24, 0, 0.52, 0.28), strip(0.08, 0.28, 0.84, 0.44), strip(0.22, 0.72, 0.56, 0.28)];
+    if (label === 'Aurora Grand Lodge') // round 17: porch roof painted past the generic diamond's east edge — player could walk onto it from the east yard. This building only: strips reach the painted east wall/roof edge; south edge unchanged so red-carpet doorstep + path stay open.
+      return [strip(0.15, 0, 0.55, 0.24), strip(0.02, 0.24, 0.98, 0.44), strip(0.08, 0.68, 0.86, 0.32)];
     if (/cottage|house|lodge|hotel|station|cabin|hut|hall|bakery|workshop|shed/.test(L))
       return [strip(0.30, 0, 0.40, 0.26), strip(0.08, 0.26, 0.84, 0.42), strip(0.20, 0.68, 0.60, 0.32)];
     return [baseRect(s)];
@@ -1195,7 +1211,10 @@ window.E2Frost = (() => {
   function ferryNoSwim(x, y) {
     const zone = d => Math.abs(x - d.stand[0]) < 110 && Math.abs(y - d.stand[1]) < 80 ||
       Math.abs(x - d.moor[0]) < 110 && Math.abs(y - d.moor[1]) < 70;
-    return zone(FERRY_E2) || zone(FERRY_FROST);
+    const pond = ((x - 3080) / 210) ** 2 + ((y - 5150) / 125) ** 2 <= 1 ||
+      ((x - 3400) / 320) ** 2 + ((y - 5200) / 165) ** 2 <= 1 ||
+      ((x - 3200) / 240) ** 2 + ((y - 5015) / 58) ** 2 <= 1;
+    return zone(FERRY_E2) || zone(FERRY_FROST) || pond; // town pond/cliff: no swimming across, bridge only
   }
 
   /* ---------- install into E2World ---------- */
@@ -1232,10 +1251,10 @@ window.E2Frost = (() => {
     (y - LAKE_ICE[1]) / (LAKE_ICE[3] * (s || 1))) < 1;
   let sledCars = [], sledWait = 0; // sledWait: hilltop pause so a passenger can hop on
   function bindSleds(list) {
-    sledCars = (list || []).filter(c => c.kind === 'frostsled');
+    sledCars = (list || []).filter(c => c.kind === 'frostsled' || c.kind === 'frostmobile');
     for (const c of sledCars) {
-      c.frostSled = c.name === 'Lake Sled' ? 'lake' : 'hill';
-      c.onLake = c.frostSled === 'lake';
+      c.frostSled = c.kind === 'frostmobile' ? 'mobile' : c.name === 'Lake Sled' ? 'lake' : 'hill';
+      c.onLake = c.frostSled !== 'hill';
       c.vx = 0; c.vy = 0; c.dir = 2;
       // placeholder until the painted sprite loads (never a car sprite)
       const ph = root.document && root.document.createElement('canvas');
@@ -1247,6 +1266,38 @@ window.E2Frost = (() => {
     const im = spriteImg('sled'); if (!im || !root.document) return;
     for (const c of sledCars) {
       if (c._sprBuilt) continue;
+      if (c.kind === 'frostmobile') { // code-drawn snowmobile, front points LEFT like sled
+        const mkM = flip => {
+          const cv = root.document.createElement('canvas'); cv.width = 84; cv.height = 54;
+          const x = cv.getContext('2d'); x.imageSmoothingEnabled = true;
+          if (flip) { x.translate(84, 0); x.scale(-1, 1); }
+          x.lineJoin = 'round';
+          x.fillStyle = '#22303e'; x.beginPath(); x.ellipse(58, 46, 24, 7, 0, 0, 7); x.fill(); // track
+          x.fillStyle = '#3a4a5a'; for (let i = 0; i < 7; i++) x.fillRect(40 + i * 6, 42, 3, 8);
+          x.strokeStyle = '#1c2836'; x.lineWidth = 4; x.beginPath(); x.moveTo(6, 48); x.quadraticCurveTo(2, 42, 10, 40); x.lineTo(34, 44); x.stroke(); // ski
+          const body = x.createLinearGradient(0, 12, 0, 44);
+          body.addColorStop(0, '#4d93b8'); body.addColorStop(0.55, '#2f6f8f'); body.addColorStop(1, '#1d4a63');
+          x.fillStyle = body; x.beginPath();
+          x.moveTo(8, 40); x.quadraticCurveTo(10, 26, 26, 22); x.lineTo(44, 20);
+          x.quadraticCurveTo(66, 18, 76, 28); x.lineTo(78, 40); x.quadraticCurveTo(44, 46, 8, 40); x.closePath(); x.fill();
+          x.fillStyle = '#e8f2f8'; x.beginPath(); x.moveTo(12, 34); x.quadraticCurveTo(28, 27, 44, 26); x.lineTo(42, 32); x.quadraticCurveTo(26, 34, 14, 38); x.closePath(); x.fill(); // nose stripe
+          x.fillStyle = 'rgba(190,225,245,.85)'; x.beginPath(); // windshield
+          x.moveTo(30, 22); x.quadraticCurveTo(34, 6, 44, 5); x.quadraticCurveTo(48, 12, 47, 21); x.closePath(); x.fill();
+          x.strokeStyle = '#17384d'; x.lineWidth = 2; x.stroke();
+          x.fillStyle = '#20262e'; x.beginPath(); // seat
+          x.moveTo(46, 20); x.quadraticCurveTo(64, 15, 76, 22); x.lineTo(74, 29); x.quadraticCurveTo(58, 26, 47, 27); x.closePath(); x.fill();
+          x.strokeStyle = '#10161e'; x.lineWidth = 3; x.beginPath(); x.moveTo(42, 21); x.quadraticCurveTo(38, 15, 33, 14); x.stroke(); // handlebar
+          x.fillStyle = '#ffd98a'; x.beginPath(); x.ellipse(13, 33, 4, 3, -0.4, 0, 7); x.fill(); // headlight
+          return cv;
+        };
+        const rotM = deg => {
+          const cv = root.document.createElement('canvas'); cv.width = 54; cv.height = 84;
+          const x = cv.getContext('2d'); x.translate(27, 42); x.rotate(deg); x.drawImage(mkM(false), -42, -27);
+          return cv;
+        };
+        c.spr = { left: mkM(false), right: mkM(true), up: rotM(Math.PI / 2), down: rotM(-Math.PI / 2) };
+        c._sprBuilt = true; continue;
+      }
       const mk = flip => {
         const cv = root.document.createElement('canvas'); cv.width = 70; cv.height = 52;
         const x = cv.getContext('2d'); x.imageSmoothingEnabled = true;
@@ -1327,6 +1378,7 @@ window.E2Frost = (() => {
     // lake sled parked on Mirror Lake. Appended last: indices stable.
     W.VEHICLES.push(['Hill Sled', 'frostsled', '#c22f4e', '', SLED_HILL[0], SLED_HILL[1]]);
     W.VEHICLES.push(['Lake Sled', 'frostsled', '#2b6cb0', '', SLED_LAKE[0], SLED_LAKE[1]]);
+    W.VEHICLES.push(['Snowmobile', 'frostmobile', '#2f6f8f', '', 1758, 6017]); // round 17: research-centre snowmobile drivable on land
     const rooms = makeRooms();
     for (const id in rooms) W.ROOMS[id] = rooms[id];
     // Dock planks over water: harbour, penguin dock, lake dock.
@@ -1745,6 +1797,29 @@ window.E2Frost = (() => {
       if (a.hidden) { a.moving = false; continue; }
       if (a.key === 'polar-bear' && bearEvent.phase !== 'idle') continue; // encounter owns the bear
       if (a.key === 'whale-tail' || a.key === 'snowy-owl') { a.moving = false; continue; }
+      if ((a.key === 'penguin' || a.key === 'seal') && P && !(g.room && g.room())) {
+        const pd = Math.hypot(P.x - a.x, P.y - a.y);
+        if (pd < 135) { // flee player, stay in home shore area
+          let fx = a.x - P.x, fy = a.y - P.y; const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
+          if (a.key === 'seal') { // seals flee TO water, never inland
+            let best = null;
+            for (let k = 0; k < 16; k++) { const ang = k / 16 * 6.283, wx = a.x + Math.cos(ang) * 90, wy = a.y + Math.sin(ang) * 90;
+              if (tileAt(wx, wy) <= K.LAKE && Math.hypot(wx - a.hx, wy - a.hy) < a.range + 130) {
+                const score = Math.cos(ang) * fx + Math.sin(ang) * fy;
+                if (!best || score > best[0]) best = [score, Math.cos(ang), Math.sin(ang)]; } }
+            if (best) { fx = best[1]; fy = best[2]; }
+          }
+          const sp = a.key === 'penguin' ? 58 : 46, step = sp * dt;
+          const nx = a.x + fx * step, ny = a.y + fy * step;
+          const homeOk = Math.hypot(nx - a.hx, ny - a.hy) < a.range + 110;
+          const tileOk = a.key === 'seal' ? true : tileAt(nx, ny) > K.LAKE;
+          if (homeOk && tileOk && !solidAt(nx, ny)) {
+            a.x = nx; a.y = ny; a.moving = true; a.phase += step * 0.16;
+            if (Math.abs(fx) > 0.2) a.flip = fx > 0;
+          } else a.moving = false;
+          a.pause = 0; continue;
+        }
+      }
       if (a.pause > 0) { a.pause -= dt; a.moving = false; continue; }
       const tgt = a.path[a.wp % a.path.length];
       // small per-animal offset so herd members don't stack on one point
@@ -1814,7 +1889,7 @@ window.E2Frost = (() => {
       return true;
     }
     // --- sled driving (round 9): same controls as cars/plane ---
-    const sc = P.car && P.car.kind === 'frostsled' ? P.car : null;
+    const sc = P.car && (P.car.kind === 'frostsled' || P.car.kind === 'frostmobile') ? P.car : null;
     if (sc) {
       buildSledSprites();
       if (!sc.onLake) { // hill sled at the hilltop: brief pause, then descent
@@ -1845,7 +1920,9 @@ window.E2Frost = (() => {
         sc.ix = ix; sc.iy = iy;
         sc.dir = Math.abs(ix) >= Math.abs(iy) ? (ix < 0 ? 1 : 2) : (iy < 0 ? 3 : 0);
       } else { const f = Math.pow(0.45, dt); sc.vx *= f; sc.vy *= f; }
-      const tryMove = (nx, ny) => onLakeIce(nx, ny, 0.90) && !solidAt(nx, ny - 4);
+      const tryMove = sc.kind === 'frostmobile'
+        ? (nx, ny) => tileAt(nx, ny) > K.LAKE && !solidAt(nx, ny - 4) // land/snow/ice only, never open water
+        : (nx, ny) => onLakeIce(nx, ny, 0.90) && !solidAt(nx, ny - 4);
       if (tryMove(sc.x + sc.vx * dt, sc.y)) sc.x += sc.vx * dt; else sc.vx *= 0.25;
       if (tryMove(sc.x, sc.y + sc.vy * dt)) sc.y += sc.vy * dt; else sc.vy *= 0.25;
       sc.v = Math.hypot(sc.vx, sc.vy); sc.t = Date.now();
@@ -2103,20 +2180,50 @@ window.E2Frost = (() => {
       pool.addColorStop(0, 'rgba(255,232,165,.22)'); pool.addColorStop(1, 'rgba(255,232,165,0)');
       g.fillStyle = pool; g.beginPath(); g.ellipse(px, py, 150, 52, a, 0, 7); g.fill();
     }
-    // The panel painting clips the lamp roof flat at its top edge;
-    // draw the missing cap so the tower reads full-height.
-    g.globalCompositeOperation = 'source-over';
-    const cap = g.createLinearGradient(lx, ly - 34, lx, ly - 8);
-    cap.addColorStop(0, '#2c3e5a'); cap.addColorStop(1, '#16233a');
-    g.fillStyle = cap; g.beginPath();
-    g.moveTo(lx - 30, ly - 9); g.lineTo(lx, ly - 34); g.lineTo(lx + 30, ly - 9); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(240,248,255,.9)'; g.beginPath();
-    g.moveTo(lx - 30, ly - 9); g.lineTo(lx, ly - 34); g.lineTo(lx - 4, ly - 9); g.closePath(); g.fill();
-    g.fillStyle = '#16233a'; g.beginPath(); g.arc(lx, ly - 37, 3.4, 0, 7); g.fill();
     g.globalCompositeOperation = 'lighter';
-    const core = g.createRadialGradient(lx, ly, 2, lx, ly, 46);
-    core.addColorStop(0, 'rgba(255,248,210,.95)'); core.addColorStop(1, 'rgba(255,248,210,0)');
-    g.fillStyle = core; g.beginPath(); g.arc(lx, ly, 46, 0, 7); g.fill();
+    const core = g.createRadialGradient(lx, ly, 2, lx, ly, 27);
+    core.addColorStop(0, 'rgba(255,248,210,.75)'); core.addColorStop(1, 'rgba(255,248,210,0)');
+    g.fillStyle = core; g.beginPath(); g.arc(lx, ly, 27, 0, 7); g.fill();
+    // Round 17: crisp lamp-room top redrawn over the panel-clipped flat
+    // roof (old triangle cap + big glow read blurred/corrupted): curved
+    // dome with snow, finial, glass panes with mullions, gallery railing.
+    g.globalCompositeOperation = 'source-over';
+    g.lineJoin = 'round';
+    // glass panes (warm lit, vertical mullions, top/bottom rails)
+    const glass = g.createLinearGradient(lx - 24, ly, lx + 24, ly);
+    glass.addColorStop(0, '#8a5a28'); glass.addColorStop(0.28, '#ffd98a');
+    glass.addColorStop(0.5, '#fff3c4'); glass.addColorStop(0.74, '#f7bd62'); glass.addColorStop(1, '#7c4f22');
+    g.fillStyle = glass; g.fillRect(lx - 24, ly - 15, 48, 31);
+    g.strokeStyle = '#1d2a3d'; g.lineWidth = 2.4;
+    for (const mx of [-24, -16, -8, 0, 8, 16, 24]) { g.beginPath(); g.moveTo(lx + mx, ly - 15); g.lineTo(lx + mx, ly + 16); g.stroke(); }
+    g.lineWidth = 3; g.beginPath(); g.moveTo(lx - 26, ly - 15); g.lineTo(lx + 26, ly - 15); g.stroke();
+    g.beginPath(); g.moveTo(lx - 26, ly + 16); g.lineTo(lx + 26, ly + 16); g.stroke();
+    // dome roof: curved, shaded, snow on the lit side, eave shadow
+    const dome = g.createLinearGradient(lx - 32, ly - 42, lx + 32, ly - 14);
+    dome.addColorStop(0, '#46586e'); dome.addColorStop(0.45, '#26374e'); dome.addColorStop(1, '#131f31');
+    g.fillStyle = dome; g.beginPath();
+    g.moveTo(lx - 33, ly - 14);
+    g.quadraticCurveTo(lx - 30, ly - 38, lx, ly - 44);
+    g.quadraticCurveTo(lx + 30, ly - 38, lx + 33, ly - 14);
+    g.quadraticCurveTo(lx, ly - 8, lx - 33, ly - 14); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(244,250,255,.95)'; g.beginPath(); // snow cap, lit side
+    g.moveTo(lx - 33, ly - 14);
+    g.quadraticCurveTo(lx - 30, ly - 38, lx, ly - 44);
+    g.quadraticCurveTo(lx + 12, ly - 40, lx + 17, ly - 30);
+    g.quadraticCurveTo(lx - 6, ly - 34, lx - 20, ly - 24);
+    g.quadraticCurveTo(lx - 28, ly - 18, lx - 33, ly - 14); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(10,18,30,.85)'; g.lineWidth = 2; g.beginPath();
+    g.moveTo(lx - 33, ly - 14); g.quadraticCurveTo(lx, ly - 8, lx + 33, ly - 14); g.stroke();
+    // finial rod + ball
+    g.strokeStyle = '#101c2c'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(lx, ly - 44); g.lineTo(lx, ly - 54); g.stroke();
+    g.fillStyle = '#1d2a3d'; g.beginPath(); g.arc(lx, ly - 57, 3.6, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(lx - 1.2, ly - 58.4, 1.2, 0, 7); g.fill();
+    // gallery platform + railing below the lamp room
+    g.fillStyle = '#1a283c'; g.beginPath(); g.ellipse(lx, ly + 20, 36, 7, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(16,28,44,.95)'; g.lineWidth = 1.8;
+    g.beginPath(); g.ellipse(lx, ly + 15, 35, 6.5, 0, 0.15, Math.PI - 0.15); g.stroke();
+    for (let i = -5; i <= 5; i++) { const rx = lx + i * 6.4, ry = ly + 15 + Math.sqrt(Math.max(0, 1 - (i / 5.4) ** 2)) * 6.5;
+      g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx, ry + 5); g.stroke(); }
     g.restore();
   }
   function drawOverlay(g, cam, VW, VH, clock, room) {

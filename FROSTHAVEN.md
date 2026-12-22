@@ -407,3 +407,19 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
 - Scale: bear 70px (bigger than player), reindeer 64, husky 48, fox 44.
   Animation/encounter choreography unchanged. Assets v15,
   frosthaven.js v18. Before/after: verify/shots/r16-before-after.png.
+
+## Round 17 (2026-12-22): narrow fixes bundle
+- Aurora Grand Lodge ONLY: solid rect widened to painted east-wing/porch
+  roofs + lodge-only diamond strips; roof unreachable from all sides,
+  surroundings/red-carpet doorstep/path unchanged, door enter + Exit OK.
+- Town pond bridge: pond/cliff LAKE tiles + no-swim zone; crossing only
+  via bridge deck corridor; banks/stalls open.
+- Lighthouse west-coast snow plateau land (was swimming on land); sea
+  west/south still swim. Lamp top redrawn crisp (dome/snow/finial/panes/
+  railing), glow shrunk, beam origin at lamp.
+- Igloo Home + Aurora Research Station door/prompt anchors moved to
+  building front centre; kennel fence gate gap at igloo front.
+- Research snowmobile is a real drivable vehicle (frostmobile, driver +
+  passenger, net sync via cars): land/snow/ice only, stops at water.
+- Penguins/seals flee player within home shore; seals flee to water;
+  calm waypoint return after. frosthaven.js v19.
