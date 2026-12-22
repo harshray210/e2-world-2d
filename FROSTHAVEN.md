@@ -370,3 +370,21 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   every species on screen beside player, 59fps, 0 pageerrors) +
   r13 bear test ALL PASS + contact sheet
   assets-final/sprites/anim/game-animals-contact-sheet.png.
+
+## Round 15 (2026-12-22): animals + Santa more realistic (painted)
+- User: newly created things more realistic, including Santa.
+  Painted-realism pass in tools/make-game-animals.py finish():
+  warm key-light gradient + cool ambient-occlusion falloff,
+  thousands of fur/feather strand strokes clipped to each
+  silhouette, rim light on the lit edge, softened outline,
+  saturation/sharpen. Detailed amber-iris eyes with specular +
+  bounce light, cartoon blush removed. Bear chest fur tufts,
+  fox tail strands + cheek ruff.
+- Santa detailed: flowing beard strands, rosy cheek/nose, white
+  eyebrow, fur-trim puffs (hat brim + coat), gift boxes in the
+  sack, gold scroll detail on sleigh, harness bells on reins.
+  Husky sled team + reindeer get the same painted pass.
+- Still animated game sprites (4-frame cycles, gallop, facing,
+  encounter choreography unchanged) — not photo stickers.
+  Assets v14. Proof: r14 animals ALL PASS (59fps, 0 pageerrors),
+  r13 bear ALL PASS, contact sheet regenerated.
