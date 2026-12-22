@@ -37,8 +37,13 @@ rects, every solid labelled with its visible painted footprint
 - New: `frosthaven.js`, `frosthaven-assets-1..4.js`, this file.
 - Edited (additive guarded hooks + `?v=` bumps only): `index.html`,
   `game.js`, `music.js`, `net.js`, `talk.js`.
-- Assets ship as base64 data URLs in `frosthaven-assets-1..4.js` (59 assets:
-  8 painted district panels, snowfield filler, 41 sprites, 6 interiors,
+- Ground is ONE continuous painting of the whole island (terrain base
+  painted from the tile grid — coast/paths/forest/rock/lake match tile
+  truth — with the 8 district paintings vignette-masked and composited
+  in, then sliced into 8 seamless `ground-0..7` chunks). No rectangular
+  panel/block edges anywhere; district solids/doors/spots unchanged.
+- Assets ship as base64 data URLs in `frosthaven-assets-1..4.js` (58 assets:
+  8 ground chunks, 41 sprites, 6 interiors,
   seamless painted minimap island, 2 music tracks) because this push route is text-only.
   With git access the team can extract them to real `.webp`/`.mp3`
   files later; the loader already falls back to file paths.

@@ -16,8 +16,11 @@
    runtime into the decoded map copy after every other setup tile pass)
    is the single truth for walking / swimming / boats / NPCs / minimap,
    plus labelled solid rects that match visible painted footprints
-   (E2Frost.AUDIT lists every one). Painted district panels are SCENES
-   (nodecal) drawn in the existing grounds layer under everything.
+   (E2Frost.AUDIT lists every one). The ground is ONE continuous painting
+   of the whole island (terrain base from the tile grid + district
+   paintings vignette-masked and composited in, tools/composite-ground.py),
+   sliced into 8 seamless chunks drawn as SCENES (nodecal) in the existing
+   grounds layer under everything — no panel/block edges anywhere.
 
    Assets: the GitHub connector push is text-only, so every binary (panels,
    sprites, interiors, music, minimap) ships as a base64 data URL in
@@ -590,17 +593,25 @@ window.E2Frost = (() => {
     const W = root.E2World;
     if (!W || W._frost) return false;
     W._frost = true;
-    // Painted snowfield filler for the land band between the panel rows
-    // (pushed first so panels overlap its edges; tile truth unchanged).
-    if (asset('snowfield')) W.SCENES.push({
-      id: 'frost-snowfield', img: asset('snowfield'),
-      x: 1000, y: 5120, w: 5200, h: 576, ref: [1440, 720], nodecal: true,
-      solids: [], doors: [], spots: [],
-    });
+    // ONE continuous painted island ground (tools/composite-ground.py):
+    // terrain base painted from the tile grid + the 8 district paintings
+    // alpha-masked by their white vignettes and composited in, then sliced
+    // into 8 seamless 1408x1408 chunks. Slicing one painting has no seams;
+    // abutting the raw panels did (hard white/ocean block edges).
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+      const i = r * 4 + c;
+      if (asset('ground-' + i)) W.SCENES.push({
+        id: 'frost-ground-' + i, img: asset('ground-' + i),
+        x: X0 + c * 1408 - 12, y: Y0 + r * 1408 - 12, w: 1432, h: 1432, ref: [1432, 1432], nodecal: true,
+        solids: [], doors: [], spots: [],
+      });
+    }
+    // District solids/doors/spots ride transparent scenes (the painting
+    // itself is in the ground chunks above; coords unchanged).
     for (const id in PANEL_DATA) {
       const d = PANEL_DATA[id];
       W.SCENES.push({
-        id: 'frost-' + id, img: asset('panel-' + id) || ('frost-panel-' + id + '.webp'),
+        id: 'frost-' + id, img: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
         x: PANELS[id][0], y: PANELS[id][1], w: PW, h: PH, ref: REF.slice(), nodecal: true,
         solids: d.solids.map(s => s.slice(0, 4)), doors: d.doors, spots: d.spots,
       });
