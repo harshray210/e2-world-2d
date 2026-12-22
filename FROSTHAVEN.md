@@ -206,3 +206,37 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   whole run (was gates only). Chairlift seat lowered to player legs.
 - Ferry: engine-drawn vehicle (art.js ferry set), unchanged.
   Proof: verify/rides-shot.js before/after screenshots per ride.
+
+## Round 9 (2026-12-22) — top-centre banners, tree lights, lake sleds
+- Event banners: ALL Frosthaven event text (Santa, tree-lighting,
+  quest/activity, place discovery) now displays TOP CENTRE, compact,
+  just below the top HUD row (desktop + mobile), never hiding the
+  player. #banner.frostTop in index.html; game.js banner() toggles it
+  by E2Frost.inFrost(player) so E2/Euroville banners are unchanged.
+  Santa red arrow sits below the top banner, tracks him live, and
+  banner + arrow clear the moment he is in view (round 6 behaviour).
+- Christmas tree lights + bells: every island pine (152 trees: authored
+  pine rects/trunks + pine sprites + dark-canopy detection over the
+  painted ground, building/water/lake false positives filtered) gets
+  2-3 sagging strands of small coloured twinkling lights + 1-2 tiny
+  gold bells on the lowest strand during Christmas. CHRISTMAS_DEFAULT
+  =false (or ?frostxmas=0) = plain normal trees, zero lights/bells.
+  Precomputed per tree, drawn y-sorted near-only; 59-60fps in forest.
+- Lake sleds are REAL 2-seat vehicles (kind 'frostsled', appended last
+  in W.VEHICLES so indices never move): enter/exit, driver+passenger
+  and net sync (cv/pr/parked positions) reuse the car/plane system.
+  ONE Hill Sled: hop on at the hilltop (first rider drives; ~2s pause
+  so a friend can sit behind), it descends to Mirror Lake and stays
+  there — hilltop has no duplicate. A second blue Lake Sled is parked
+  on the lake. After the descent the sled is driven with normal
+  movement controls (ice drift, top speed ~195) and can ONLY move
+  inside the frozen lake ellipse (axis-separated slide along the ice
+  edge, never onto snow/land). Hop out on the ice and walk off
+  normally. Passenger: one seat behind the driver, carried with the
+  sled, no control; if the driver hops out the passenger is set down
+  safely on the ice and can then drive. Proof: verify/r9-sleds.js
+  (descent/no-duplicate, drive, 4-edge boundary, exit/re-enter,
+  passenger seat/carry/eject, second sled) + verify/r9-banner-trees.js.
+  Multiplayer note: sleds ride the existing vehicle presence sync, so
+  driver/passenger/parked positions sync like cars; not live-tested
+  with two real clients this round.

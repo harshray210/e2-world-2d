@@ -381,7 +381,6 @@ window.E2Frost = (() => {
       doors: [[1660, 480, 'frost-cave', CHRISTMAS ? "Santa's Grotto" : 'Crystal Ice Cave']],
       spots: [
         [1020, 560, 60, 'Skate on', 'Mirror Lake', 'me', ['The whole lake is a mirror for the aurora. Glide!'], null, null, 'frost_skate'],
-        [300, 220, 52, 'Ride', 'the sled hill', 'me', ['Top of the hill. The lake is the finish line.'], null, null, 'frost_sled'],
       ],
     },
   };
@@ -562,7 +561,6 @@ window.E2Frost = (() => {
     ['signpost', 2840, 2430, 44, 64, 0, 0, 'signpost E2 marina (no solid, existing dock)', 0],
     ['snowman', 2720, 5100, 52, 66, 26, 18, 'town snowman', 0],
     ['snowman', 4700, 6120, 52, 66, 26, 18, 'pinewood snowman', 0],
-    ['sled', 5180, 5800, 64, 44, 0, 0, 'sled hill sled', 0],
     ['ice-sculpture-swan', 5350, 5880, 62, 72, 34, 20, 'lake ice swan', 0],
     ['street-lamp', 2918, 5250, 30, 76, 10, 12, 'street lamp town road', 0],
     ['street-lamp', 2918, 5700, 30, 76, 10, 12, 'street lamp harbour road', 0],
@@ -656,6 +654,97 @@ window.E2Frost = (() => {
     return null;
   }
   const walkableAt = (x, y) => inFrost(x, y) && tileAt(x, y) > K.LAKE && !solidAt(x, y);
+
+  /* ---------- Christmas lights + bells on ALL island pines (round 9) ----------
+     User: every tree gets some lights and bells during the Christmas
+     event; plain normal trees when the event is closed. Anchors come
+     from three sources so scattered wilderness pines are covered too:
+     (a) authored pine rects/trunks in PANEL_DATA, (b) pine-tree sprites,
+     (c) dark-canopy detection over the painted ground (baked below,
+     world px [x,y,w,h]; building/roof false positives filtered against
+     the authored building rects). Decorations are precomputed once
+     (deterministic per tree) and drawn y-sorted in drawList, near
+     trees only — a few hundred tiny arcs worst case. */
+  const DETECTED_PINES = [
+    [4492,4303,36,63],[2512,4332,35,58],[3087,4359,34,51],[4241,4362,35,57],[4107,4383,29,63],[2592,4391,39,65],[2637,4391,35,53],[4686,4405,42,72],[2460,4410,45,71],[4605,4444,32,51],[2268,4495,41,85],[2145,4526,35,59],[4139,4555,43,55],[2349,4564,88,104],[3996,4569,37,84],[4817,4611,73,86],[2812,4614,59,112],[6172,4656,86,146],[2347,4682,49,68],[3163,4716,52,76],[6043,4786,51,51],[3669,4793,65,98],[6227,4821,58,97],[4950,4893,40,65],[5206,4964,48,82],[4940,4982,69,100],[5473,5044,92,91],[2928,5082,50,50],[3880,5139,35,57],[5233,5147,40,61],[1415,5175,39,67],[4056,5207,33,52],[5605,5217,38,64],[4097,5305,40,66],[3626,5327,34,60],[2429,5332,92,87],[2030,5342,40,69],[5556,5349,36,63],[3593,5367,37,68],[3487,5369,32,51],[2705,5372,42,73],[4548,5374,72,107],[3542,5375,40,69],[5627,5397,37,58],[5290,5410,43,73],[4198,5435,37,61],[3440,5453,40,68],[2718,5460,40,67],[2279,5470,36,60],[3821,5472,45,73],[3552,5476,45,74],[4703,5477,31,52],[1344,5478,40,69],[1761,5482,44,75],[3054,5483,35,55],[3320,5483,35,53],[3157,5491,42,70],[4861,5504,35,54],[1297,5510,34,56],[2993,5524,40,67],[3843,5550,38,65],[2659,5556,41,74],[4913,5574,37,57],[5539,5574,45,74],[2156,5581,39,67],[1487,5587,34,57],[5760,5589,38,68],[2565,5602,34,54],[4869,5608,33,55],[5816,5701,73,75],[3588,5710,38,60],[2616,5721,96,112],[4491,5752,48,52],[3331,5808,80,99],[4966,5832,35,55],[6267,5891,44,56],[3312,5958,100,161],[3603,6056,30,50],[3808,6059,50,67],[3530,6075,34,57],[6131,6119,68,75],[3022,6167,50,52],[2544,6196,64,58],[2551,6243,40,70],[5440,6259,45,75],[3746,6278,33,54],[4543,6288,42,70],[2795,6296,33,54],[4645,6300,37,65],[5603,6303,40,69],[5272,6306,39,66],[4453,6319,43,67],[4308,6336,34,55],[4938,6343,46,71],[5478,6344,35,54],[4564,6366,34,54],[3242,6379,34,54],[5615,6389,32,52],[3628,6393,32,51],[4322,6411,38,60],[3532,6413,40,70],[4780,6457,37,65],[3173,6492,56,73],[5071,6493,36,61],[3342,6541,32,52],[5199,6541,31,52],[4328,6546,35,57],[4687,6565,34,56],
+  ];
+  const TREE_LIGHTS = (() => {
+    const anchors = []; // [cx, baseY, w, h] world px
+    const buildingRects = [];
+    for (const id in PANEL_DATA) for (const [x, y, w, h, label] of PANEL_DATA[id].solids) {
+      const L = (label || '').toLowerCase(), [wx, wy] = at(id, x, y);
+      const ww = w * PK, wh = h * PK;
+      if (/pine/.test(L) && !/stump/.test(L)) {
+        if (h >= 100) { // painted tree/cluster: split wide clusters
+          const cols = ww > 62 ? 2 : 1;
+          for (let c = 0; c < cols; c++)
+            anchors.push([wx + ww * (c + 0.5) / cols, wy + wh, Math.min(ww / cols * 1.15, 92), wh]);
+        } else anchors.push([wx + ww / 2, wy + wh, 76, 122]); // trunk -> canopy above
+      } else if (/cottage|house|lodge|hall|bakery|tower|station|cabin|igloo|hut|observatory|pergola|stall|bridge|cliff|glacier/.test(L))
+        buildingRects.push([wx, wy, ww, wh]);
+    }
+    for (const s of SPRITES) if (s[0] === 'pine-tree') anchors.push([s[1], s[2], s[3] * 0.92, s[4] * 0.94]);
+    const xmasTrees = SPRITES.filter(s => s[0] === 'christmas-tree');
+    for (const [x, y, w, h] of DETECTED_PINES) {
+      const cx = x + w / 2, cy = y + h / 2;
+      if (buildingRects.some(([bx, by, bw, bh]) => cx > bx && cx < bx + bw && cy > by && cy < by + bh)) continue;
+      if (xmasTrees.some(s => Math.abs(cx - s[1]) < s[3] * 0.7 && cy > s[2] - s[4] && cy < s[2])) continue;
+      if (anchors.some(a => Math.abs(a[0] - cx) < 34 && Math.abs(a[1] - (y + h)) < 46)) continue; // already authored
+      // Inside a district painting, small dark blobs are shrubs/rocks —
+      // only tall detections are real unauthored trees there. The
+      // wilderness bands between/around panels keep every detection.
+      const inPanel = Object.values(PANELS).some(([px, py]) => cx > px && cx < px + PW && cy > py && cy < py + PH);
+      if (Math.hypot((cx - 5620) / 470, (cy - 6000) / 300) < 1.02) continue; // no trees on Mirror Lake ice
+      if (WATER.some(e => Math.hypot((cx - e[0]) / e[2], (cy - e[1]) / e[3]) < 0.92)) continue; // nor on painted water
+      if (inPanel && h < 70) continue;
+      anchors.push([cx, y + h + 6, Math.max(w * 1.18, 40), h * 1.35]);
+    }
+    // Precompute light strands + bells per tree (seeded, stable).
+    const COLOURS = ['#ff4757', '#ffd23f', '#3ddc84', '#54b9ff', '#ff8fd6', '#ffb347'];
+    return anchors.map(([cx, base, w, h], ti) => {
+      let seed = (Math.round(cx) * 73856093 ^ Math.round(base) * 19349663) >>> 0;
+      const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const dots = [], bells = [], strands = h > 105 ? 3 : 2;
+      for (let sIdx = 0; sIdx < strands; sIdx++) {
+        const u = 0.30 + 0.62 * (strands === 1 ? 0.5 : sIdx / (strands - 1)); // height fraction from top
+        const halfW = w * 0.5 * (0.20 + 0.80 * u) * 0.76; // canopy triangle widens downward
+        const yTop = base - h + h * u, n = Math.max(3, Math.round(halfW / 9));
+        for (let i = 0; i < n; i++) {
+          const f = n === 1 ? 0.5 : i / (n - 1);
+          dots.push({ x: cx - halfW + 2 * halfW * f + (rnd() - 0.5) * 3,
+            y: yTop + Math.sin(f * Math.PI) * 5 + (rnd() - 0.5) * 3, // gentle sag
+            c: COLOURS[Math.floor(rnd() * COLOURS.length)], ph: rnd() * 6.28 });
+        }
+        if (sIdx === strands - 1) // 1-2 gold bells on the lowest strand
+          for (let bi = 0, bn = h > 100 ? 2 : 1; bi < bn; bi++)
+            bells.push({ x: cx + (rnd() - 0.5) * halfW * 1.3, y: yTop + 6 + rnd() * 3, ph: rnd() * 6.28 });
+      }
+      return { cx, base, w, h, dots, bells };
+    });
+  })();
+  function drawTreeLights(g, cam, tree, clock) {
+    for (const d of tree.dots) {
+      const tw = 0.62 + 0.38 * Math.sin(clock * 2.6 + d.ph); // gentle twinkle
+      const x = d.x - cam.x, y = d.y - cam.y;
+      g.globalAlpha = 0.20 * tw; g.fillStyle = d.c;
+      g.beginPath(); g.arc(x, y, 4.4, 0, 7); g.fill(); // halo
+      g.globalAlpha = 0.55 + 0.45 * tw;
+      g.beginPath(); g.arc(x, y, 1.9, 0, 7); g.fill(); // bulb
+      g.globalAlpha = 0.9 * tw; g.fillStyle = '#fff8e6';
+      g.beginPath(); g.arc(x - 0.6, y - 0.6, 0.8, 0, 7); g.fill(); // sparkle
+    }
+    g.globalAlpha = 1;
+    for (const b of tree.bells) { // tiny gold bell: dome + clapper
+      const x = b.x - cam.x, y = b.y - cam.y + Math.sin(clock * 1.8 + b.ph) * 0.7;
+      g.fillStyle = '#f5b921';
+      g.beginPath(); g.arc(x, y, 2.3, Math.PI, 0); g.fill();
+      g.fillRect(x - 2.6, y - 0.3, 5.2, 1.4);
+      g.fillStyle = '#b97e10';
+      g.beginPath(); g.arc(x, y + 1.8, 1.0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,248,220,.95)';
+      g.beginPath(); g.arc(x - 0.8, y - 1.2, 0.7, 0, 7); g.fill();
+    }
+  }
 
   /* ---------- places (discovery + minimap pins) ---------- */
   // [id, name, x, y, radius, snapTeleport]
@@ -797,9 +886,33 @@ window.E2Frost = (() => {
   const FERRY_FROST = { stand: [2520, 6180], moor: [2320, 6250], dir: 2 };
   const FERRY_PATH = [[3000, 2440], [1800, 3400], [700, 4800], [650, 6100], [1500, 6600], [2320, 6250]];
   const FERRY_DUR = 28;
-  let ferryCar = null, ferryRide = null, ride = null, sledPark = null; // sledPark: sled left parked at the finish // ride: husky/chairlift/sled scripted path
+  let ferryCar = null, ferryRide = null, ride = null; // ride: husky/chairlift/sled scripted path
   const game = () => root.E2Game;
-  function banner(big, small, ms) { const g = game(); if (g && g.banner) g.banner(big, small, ms || 2600); }
+  /* Round 9 (user): event text at TOP CENTRE, not screen centre — the
+     centre banner + Santa arrow hid the player. Frosthaven banners get
+     .frostTop (compact, just below the top HUD row so minimap/buttons
+     never clash, desktop + mobile); game.js banner() removes the class
+     so E2/Euroville banners keep their original position. The Santa
+     arrow sits below this top banner (drawSantaArrow reads its box). */
+  let bannerStyleDone = false;
+  function banner(big, small, ms) {
+    const g = game(); if (!g || !g.banner) return;
+    g.banner(big, small, ms || 2600);
+    try {
+      const doc = root.document; if (!doc) return;
+      if (!bannerStyleDone) {
+        bannerStyleDone = true;
+        const st = doc.createElement('style');
+        st.textContent = '#banner.frostTop{top:max(64px,calc(env(safe-area-inset-top,0px) + 60px));' +
+          'padding:7px 20px 8px;max-width:min(88vw,560px)}' +
+          '#banner.frostTop b{font-size:clamp(20px,3.6vw,32px)}' +
+          '#banner.frostTop small{font-size:11px}';
+        (doc.head || doc.body).appendChild(st);
+      }
+      const b = doc.querySelector('#banner');
+      if (b) b.classList.add('frostTop');
+    } catch (e) { /* banner still shows in the default spot */ }
+  }
   let audioCtx = null;
   function tone(f, d, type, v) {
     try {
@@ -1037,7 +1150,6 @@ window.E2Frost = (() => {
     { x: 2520, y: 6180, r: 56, label: 'Take the ferry', what: 'back to E2', snd: 'frost_ferry_back' },
     { x: 2880, y: 5020, r: 52, label: 'Check', what: 'the quest board', snd: 'frost_notice' },
     { x: 2760, y: 5180, r: 64, label: 'Play', what: 'snowball arena', snd: 'frost_snowball' },
-    { x: 5180, y: 5780, r: 56, label: 'Ride', what: 'the sled hill', snd: 'frost_sled' },
     { x: 5720, y: 4920, r: 60, label: 'Race', what: 'the ski gates', snd: 'frost_ski' },
     { x: 5450, y: 5150, r: 58, label: 'Ride', what: 'the chairlift up', snd: 'frost_lift_up' },
     { x: 5720, y: 4840, r: 58, label: 'Ride', what: 'the chairlift down', snd: 'frost_lift_down' },
@@ -1059,6 +1171,50 @@ window.E2Frost = (() => {
     { x: 3050, y: 5030, r: 56, label: 'Browse', what: 'the Christmas market', snd: 'frost_market' },
     { x: 6100, y: 5950, r: 60, label: 'Visit', what: "Santa's Grotto", snd: 'frost_grotto' },
   ];
+  /* ---------- lake sleds (round 9) ---------- */
+  const SLED_HILL = [5180, 5780], SLED_LAKE = [5750, 6060], SLED_FINISH = [5380, 5980];
+  const LAKE_ICE = [5620, 6000, 470, 300]; // Mirror Lake frozen ellipse
+  const onLakeIce = (x, y, s) => Math.hypot((x - LAKE_ICE[0]) / (LAKE_ICE[2] * (s || 1)),
+    (y - LAKE_ICE[1]) / (LAKE_ICE[3] * (s || 1))) < 1;
+  let sledCars = [], sledWait = 0; // sledWait: hilltop pause so a passenger can hop on
+  function bindSleds(list) {
+    sledCars = (list || []).filter(c => c.kind === 'frostsled');
+    for (const c of sledCars) {
+      c.frostSled = c.name === 'Lake Sled' ? 'lake' : 'hill';
+      c.onLake = c.frostSled === 'lake';
+      c.vx = 0; c.vy = 0; c.dir = 2;
+      // placeholder until the painted sprite loads (never a car sprite)
+      const ph = root.document && root.document.createElement('canvas');
+      if (ph) { ph.width = 70; ph.height = 52; c.spr = { left: ph, right: ph, up: ph, down: ph }; }
+      c._sprBuilt = false;
+    }
+  }
+  function buildSledSprites() {
+    const im = spriteImg('sled'); if (!im || !root.document) return;
+    for (const c of sledCars) {
+      if (c._sprBuilt) continue;
+      const mk = flip => {
+        const cv = root.document.createElement('canvas'); cv.width = 70; cv.height = 52;
+        const x = cv.getContext('2d'); x.imageSmoothingEnabled = true;
+        if (flip) { x.translate(70, 0); x.scale(-1, 1); }
+        x.drawImage(im, 0, 0, 70, 52);
+        if (c.frostSled === 'lake') { // blue lake sled vs red hill sled
+          x.globalCompositeOperation = 'source-atop';
+          x.fillStyle = 'rgba(43,108,176,.38)'; x.fillRect(0, 0, 70, 52);
+        }
+        return cv;
+      };
+      const rot = deg => {
+        const cv = root.document.createElement('canvas'); cv.width = 52; cv.height = 70;
+        const x = cv.getContext('2d'); x.imageSmoothingEnabled = true;
+        x.translate(26, 35); x.rotate(deg); x.drawImage(mk(false), -35, -26);
+        return cv;
+      };
+      // sprite front curls point LEFT
+      c.spr = { left: mk(false), right: mk(true), up: rot(Math.PI / 2), down: rot(-Math.PI / 2) };
+      c._sprBuilt = true;
+    }
+  }
   function install() {
     const W = root.E2World;
     if (!W || W._frost) return false;
@@ -1104,6 +1260,12 @@ window.E2Frost = (() => {
       W.SPOTS.push(Object.assign({ name: 'me', lines: [''], li: 0, room: null }, s));
     // Scripted ferry appended LAST so existing vehicle indices never move.
     W.VEHICLES.push(['Frosthaven Ferry', 'ferry', '#7a4a8a', '', FERRY_E2.moor[0], FERRY_E2.moor[1]]);
+    // Round 9 sleds: REAL vehicles (cars[]) so enter/exit, driver +
+    // passenger seats and net sync (cv/pr/parked) reuse the car/plane
+    // system. ONE hill sled (hilltop -> lake, never duplicated) + one
+    // lake sled parked on Mirror Lake. Appended last: indices stable.
+    W.VEHICLES.push(['Hill Sled', 'frostsled', '#c22f4e', '', SLED_HILL[0], SLED_HILL[1]]);
+    W.VEHICLES.push(['Lake Sled', 'frostsled', '#2b6cb0', '', SLED_LAKE[0], SLED_LAKE[1]]);
     const rooms = makeRooms();
     for (const id in rooms) W.ROOMS[id] = rooms[id];
     // Dock planks over water: harbour, penguin dock, lake dock.
@@ -1178,9 +1340,9 @@ window.E2Frost = (() => {
       return true;
     }
     if (snd === 'frost_sled') {
-      banner('Sled hill!', 'Down to Mirror Lake…', 1800);
-      startRide('sled', [[5180, 5780], [5280, 5900], [5380, 5980]], 4.5,
-        () => { banner('Sled run: 4.5s', 'The lake ice is the finish line', 2400); jingle([659, 784, 1047]); });
+      const hill = sledCars.find(c => c.frostSled === 'hill');
+      if (hill && hill.onLake) banner('The Hill Sled is on Mirror Lake', 'It stays on the ice now — ride it there', 2800);
+      else banner('Hill Sled', 'Hop on — first rider drives, a friend can sit behind', 2800);
       return true;
     }
     if (snd === 'frost_ski') {
@@ -1381,8 +1543,9 @@ window.E2Frost = (() => {
     }
     return false;
   }
-  // Returns true while a scripted ride/ferry owns movement.
-  function tickRide(dt) {
+  // Returns true while a scripted ride/ferry/sled owns movement.
+  function tickRide(dt, ix, iy) {
+    ix = ix || 0; iy = iy || 0;
     const g = game(), P = g && g.P; if (!P) return false;
     if (ferryRide) {
       const c = ferryCarRef(); if (!c) { ferryFinish(); return true; }
@@ -1398,9 +1561,53 @@ window.E2Frost = (() => {
       ride.t += dt;
       const u = Math.min(1, ride.t / ride.dur), p = pathPoint(ride.path, u);
       P.x = p.x; P.y = p.y; P.dir = heading(p.ix, p.iy); P.mv = true;
-      if (u >= 1) { const done = ride.done; if (ride.kind === 'sled') sledPark = { x: P.x, y: P.y, east: P.dir === 2 || P.dir === 0 }; ride = null; P.mv = false; if (done) done(); }
+      if (ride.kind === 'sled') { // the SAME sled vehicle travels with you
+        const c = sledCars.find(q => q.frostSled === 'hill');
+        if (c) { c.x = p.x; c.y = p.y; c.dir = P.dir; c.ix = p.ix; c.iy = p.iy; c.v = 300; c.t = Date.now(); P.car = c; }
+      }
+      if (u >= 1) { const done = ride.done; ride = null; P.mv = false; if (done) done(); }
       return true;
     }
+    // --- sled driving (round 9): same controls as cars/plane ---
+    const sc = P.car && P.car.kind === 'frostsled' ? P.car : null;
+    if (sc) {
+      buildSledSprites();
+      if (!sc.onLake) { // hill sled at the hilltop: brief pause, then descent
+        sledWait += dt;
+        if (sledWait === dt) banner('Sled hill!', 'A friend can hop on behind you…', 2000);
+        P.x = sc.x; P.y = sc.y; P.dir = sc.dir; P.mv = false;
+        if (sledWait > 2.2) {
+          sledWait = 0;
+          banner('Down to Mirror Lake…', 'Hold on!', 1800);
+          startRide('sled', [[sc.x, sc.y], [5280, 5900], SLED_FINISH], 4.5, () => {
+            sc.onLake = true; sc.vx = 60; sc.vy = 30; sc.v = 67; sc.t = Date.now();
+            banner('Mirror Lake', 'Drive the sled on the ice — it cannot leave the lake', 3200);
+            jingle([659, 784, 1047]);
+          });
+        }
+        return true;
+      }
+      sledWait = 0;
+      // Ice driving: accelerate toward input, low friction drift,
+      // top speed like a car on a road. Lake boundary: the sled can
+      // ONLY move inside the frozen lake ellipse (axis-separated, so
+      // it slides along the ice edge instead of leaving or sticking).
+      const moving = Math.hypot(ix, iy) > 0.1, TOP = 195;
+      if (moving) {
+        const l = Math.hypot(ix, iy) || 1;
+        sc.vx += (ix / l * TOP - sc.vx) * Math.min(1, dt * 1.9);
+        sc.vy += (iy / l * TOP - sc.vy) * Math.min(1, dt * 1.9);
+        sc.ix = ix; sc.iy = iy;
+        sc.dir = Math.abs(ix) >= Math.abs(iy) ? (ix < 0 ? 1 : 2) : (iy < 0 ? 3 : 0);
+      } else { const f = Math.pow(0.45, dt); sc.vx *= f; sc.vy *= f; }
+      const tryMove = (nx, ny) => onLakeIce(nx, ny, 0.90) && !solidAt(nx, ny - 4);
+      if (tryMove(sc.x + sc.vx * dt, sc.y)) sc.x += sc.vx * dt; else sc.vx *= 0.25;
+      if (tryMove(sc.x, sc.y + sc.vy * dt)) sc.y += sc.vy * dt; else sc.vy *= 0.25;
+      sc.v = Math.hypot(sc.vx, sc.vy); sc.t = Date.now();
+      P.x = sc.x; P.y = sc.y; P.dir = sc.dir; P.mv = sc.v > 12;
+      return true;
+    }
+    sledWait = 0;
     return false;
   }
   const rideActive = () => !!(ferryRide || ride);
@@ -1466,6 +1673,12 @@ window.E2Frost = (() => {
       if (!near(s[1], s[2])) continue;
       list.push({ y: s[2], draw: () => drawSprite(g, cam, s[0], s[1], s[2], s[3], s[4], false) });
     }
+    // Christmas lights + bells on every island pine (round 9); the
+    // event switch removes them all — plain trees when closed.
+    if (CHRISTMAS) for (const tree of TREE_LIGHTS) {
+      if (!near(tree.cx, tree.base)) continue;
+      list.push({ y: tree.base + 0.5, draw: () => drawTreeLights(g, cam, tree, clock) });
+    }
     if (state.snowman && near(2650, 5180))
       list.push({ y: 5180, draw: () => drawSprite(g, cam, 'snowman', 2650, 5180, 52, 66, false) });
     for (const a of animals) {
@@ -1488,31 +1701,23 @@ window.E2Frost = (() => {
       list.push({ y: d.y, draw: () => drawSprite(g, cam, 'present-pile', d.x, d.y, 40, 30, false) });
     if (CHRISTMAS && santa.mode !== 'wait' && near(santa.x, santa.y))
       list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, 168, 58, santa.dir > 0) });
-    if (ride && ride.kind === 'sled') {
-      // The sled itself under the player for the whole hill ride (this
-      // draw case was missing: the player slid down on nothing). Sprite
-      // front curls point LEFT, seat right-of-centre; flip + offset so
-      // the curls lead and the blanket seat sits under the player.
-      const P = game().P, east = P.dir === 2 || P.dir === 0;
-      list.push({ y: P.y - 1, draw: () => {
-        g.fillStyle = 'rgba(30,45,75,.30)';
-        g.beginPath(); g.ellipse(P.x - cam.x, P.y + 8 - cam.y, 40, 8, 0, 0, 7); g.fill();
-        // snow spray kicked up behind the runners
+    // Snow spray behind a moving sled (descent or lake driving). The
+    // sled itself is a vehicle drawn by game.js drawCar — one sled,
+    // exactly one place, never duplicated.
+    buildSledSprites(); // parked sleds must render too, not only driven ones
+    for (const c of sledCars) {
+      if (!near(c.x, c.y) || !(c.v > 55)) continue;
+      list.push({ y: c.y - 1, draw: () => {
+        const back = c.dir === 2 ? -1 : c.dir === 1 ? 1 : 0;
+        const backY = c.dir === 0 ? -1 : c.dir === 3 ? 1 : 0;
         g.fillStyle = 'rgba(255,255,255,.9)';
-        for (let i = 0; i < 14; i++) {
-          const u = (clock * 2.6 + i / 14) % 1, back = east ? -1 : 1;
-          const sx = P.x + back * (26 + u * 44) + Math.sin(i * 7.3) * 7 - cam.x;
-          const sy = P.y + 6 - Math.sin(u * Math.PI) * 16 + (i % 3) * 3 - cam.y;
-          g.beginPath(); g.arc(sx, sy, 2.6 - u * 1.4, 0, 7); g.fill();
+        for (let i = 0; i < 12; i++) {
+          const u = (clock * 2.6 + i / 12) % 1;
+          const sx = c.x + back * (24 + u * 40) + Math.sin(i * 7.3) * 7 - cam.x;
+          const sy = c.y + 6 + backY * (10 + u * 26) - Math.sin(u * Math.PI) * 13 + (i % 3) * 3 - cam.y;
+          g.beginPath(); g.arc(sx, sy, 2.5 - u * 1.3, 0, 7); g.fill();
         }
-        drawSprite(g, cam, 'sled', P.x + (east ? -4 : 4), P.y + 8, 70, 52, east);
       } });
-    }
-    if (sledPark && !(ride && ride.kind === 'sled')) {
-      const P = game().P;
-      if (Math.hypot(P.x - sledPark.x, P.y - sledPark.y) > 260) sledPark = null;
-      else list.push({ y: sledPark.y - 1, draw: () =>
-        drawSprite(g, cam, 'sled', sledPark.x + (sledPark.east ? -4 : 4), sledPark.y + 8, 70, 52, sledPark.east) });
     }
     if (ride && ride.kind === 'husky') {
       // Sprite: dogs face LEFT, sled seat right-of-centre. Flip when
@@ -1687,7 +1892,7 @@ window.E2Frost = (() => {
     // Sleigh sprite is 168x58, centred on santa.x with its base at santa.y.
     santaArrow.onScreen = santa.x + 84 > cam.x && santa.x - 84 < cam.x + VW &&
       santa.y > cam.y && santa.y - 58 < cam.y + VH;
-    let bannerBottom = VH * 0.22 + 34; // fallback if the DOM box is unreadable
+    let bannerBottom = 150; // fallback: top-centre banner (~64px + compact box) if DOM unreadable
     santaArrow.banner = false;
     try {
       const b = root.document && root.document.querySelector('#banner');
@@ -1736,14 +1941,14 @@ window.E2Frost = (() => {
   return {
     CHRISTMAS, install, applyTiles, inFrost, musicKey, nextSong, isFrostSong, boardAt, spot, tick, tickRide,
     drawList, drawOverlay, ferryActive, ferryProgress, ferrySkip: rideSkip, rideActive, ferryNoSwim,
-    bindFerry: c => { if (c) ferryCar = c; },
+    bindFerry: c => { if (c) ferryCar = c; }, bindSleds, sleds: () => sledCars, onLakeIce,
     mapXY, mapInv, DW, DH, DY0, AUDIT: activeAudit(), ALL_AUDIT: AUDIT,
     FERRY_E2, FERRY_FROST, CENTRE, PLACES, SHARDS, PRESENTS, QUEST,
     data: () => ({ panels: PANELS, panelData: PANEL_DATA, folk: CHRISTMAS ? FOLK.concat(FOLK_XMAS) : FOLK,
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, santaArrow: { visible: santaArrow.visible, angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner } }),
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, santaArrow: { visible: santaArrow.visible, angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
     TX0, TY0, TW, TH, X0, Y0, X1, Y1, FROST_MUSIC,
   };
