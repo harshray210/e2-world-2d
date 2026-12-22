@@ -457,3 +457,13 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   and no Santa: bear catches player -> knockdown, screen fades to
   black, respawn at left-side ferry bridge (harbour dock stand
   2470,6230), controls restored, bear resets with cooldown.
+
+## Round 21 (chairlift seated rider)
+- Chairlift rider now SITS on the chair (user: "make him sit on it,
+  not stand on it"): butt on seat bench, torso upright against
+  backrest, thighs forward, shins hanging to boots on the footrest,
+  arms/mittens resting at the safety bar (bar drawn in front),
+  scarf/beanie, player's own avatar head. Chair + rider sway/bob
+  together around the cable grip; boarding lowers him onto the seat,
+  unloading raises him. game.js suppresses the standing sprite while
+  E2Frost.chairliftRiding(). frosthaven.js v23, game.js v214.

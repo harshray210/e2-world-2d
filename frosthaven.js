@@ -2218,7 +2218,11 @@ window.E2Frost = (() => {
     }
     if (ride && ride.kind === 'chairlift') {
       const P = game().P;
-      list.push({ y: P.y - 1, draw: () => drawLiftChair(P.x, P.y - 70, P.y + 22) });
+      // Round 21: rider SEATED on the chair (game.js suppresses the
+      // standing sprite while chairliftRiding()); settle = boarding /
+      // unloading ease so he sits down and stands up cleanly.
+      const settle = Math.min(1, ride.t / 0.9, Math.max(0, (ride.dur - ride.t) / 0.9));
+      list.push({ y: P.y + 30, draw: () => drawLiftChair(P.x, P.y - 70, P.y + 22, settle) });
     }
     if (skating.marks.length) list.push({ y: 1, draw: () => {
       g.save(); g.lineCap = 'round';
@@ -2288,9 +2292,14 @@ window.E2Frost = (() => {
         const t = (u - SUPPORTS[i]) / (SUPPORTS[i + 1] - SUPPORTS[i]); sag = Math.sin(t * Math.PI) * 13; }
       return p.y - 96 + sag;
     };
-    function drawLiftChair(wx, cableTopY, seatY) {
+    function drawLiftChair(wx, cableTopY, seatY, settle) {
       const x = wx - cam.x, cy = cableTopY - cam.y, sy = seatY - cam.y;
+      const seated = settle !== undefined;
       g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+      if (seated) { // chair + rider sway together around the cable grip
+        const sway = Math.sin(clock * 1.15) * 0.028, bob = Math.sin(clock * 2.3) * 0.8;
+        g.translate(x, cy); g.rotate(sway); g.translate(-x, -cy + bob);
+      }
       g.fillStyle = 'rgba(30,48,72,.20)'; g.beginPath(); g.ellipse(x, sy + 34, 20, 4.5, 0, 0, 7); g.fill(); // ground shadow
       // hanger arm + grip on cable
       g.strokeStyle = '#26374c'; g.lineWidth = 3.4;
@@ -2312,12 +2321,80 @@ window.E2Frost = (() => {
       g.fillStyle = 'rgba(248,252,255,.55)'; g.fillRect(x - 16, sy, 13, 1.8);
       g.strokeStyle = '#26374c'; g.lineWidth = 2.4;
       for (const sx of [-16, 16]) { g.beginPath(); g.moveTo(x + sx, sy - 20); g.lineTo(x + sx, sy + 3); g.lineTo(x + sx * 0.82, sy + 17); g.stroke(); }
-      // safety bar + footrest
+      if (seated) drawSeatedRider(x, sy, settle);
+      // safety bar in FRONT of the rider + footrest under his boots
+      g.strokeStyle = 'rgba(38,55,76,.95)'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(x - 16, sy - 10); g.quadraticCurveTo(x, sy - 4, x + 16, sy - 10); g.stroke();
+      g.strokeStyle = 'rgba(215,232,248,.55)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x - 15, sy - 11.4); g.quadraticCurveTo(x, sy - 5.4, x + 15, sy - 11.4); g.stroke();
       g.strokeStyle = 'rgba(38,55,76,.9)'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x - 16, sy - 9); g.quadraticCurveTo(x, sy - 5, x + 16, sy - 9); g.stroke();
       g.beginPath(); g.moveTo(x - 13, sy + 18); g.lineTo(x + 13, sy + 18); g.stroke();
       g.fillStyle = 'rgba(248,252,255,.8)'; g.fillRect(x - 12, sy + 16.6, 10, 1.6);
       g.restore();
+    }
+    // Round 21: seated rider — butt on the seat bench, torso upright
+    // against the backrest, thighs forward, shins hanging to boots on
+    // the footrest, arms resting toward the safety bar. Head is the
+    // player's own avatar head (drawHead); body in winter sweater.
+    function drawSeatedRider(x, sy, settle) {
+      const lift = (1 - settle) * -7; // boarding: lowers onto the seat
+      const hipY = sy - 3 + lift, shoY = sy - 27 + lift;
+      const swing = Math.sin(clock * 1.7) * 1.6 * settle; // legs dangle
+      g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+      // legs: thigh hip->knee (forward/down), shin knee->boot on footrest
+      for (const sd of [-1, 1]) {
+        const hx = x + sd * 6.5, kx = x + sd * 9, ky = sy + 7 + lift * 0.4;
+        const bx = x + sd * 8.5 + swing * sd * 0.4, by = sy + 17;
+        g.strokeStyle = '#2e4258'; g.lineWidth = 7.5; // trousers
+        g.beginPath(); g.moveTo(hx, hipY); g.lineTo(kx, ky); g.stroke();
+        g.strokeStyle = '#26374c'; g.lineWidth = 6;
+        g.beginPath(); g.moveTo(kx, ky); g.lineTo(bx, by - 3); g.stroke();
+        g.strokeStyle = 'rgba(190,212,234,.35)'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(hx - 1.5, hipY - 1); g.lineTo(kx - 1.5, ky - 1); g.stroke();
+        // boot resting on the footrest bar
+        g.fillStyle = '#4a2f1c';
+        g.beginPath(); g.roundRect(bx - 5, by - 4.5, 11, 5.5, 2.4); g.fill();
+        g.fillStyle = 'rgba(248,252,255,.9)'; g.fillRect(bx - 5, by - 5.6, 11, 2); // snow cuff
+      }
+      // torso: winter sweater, upright against backrest
+      const tg = g.createLinearGradient(x - 11, shoY, x + 11, shoY);
+      tg.addColorStop(0, '#a63d40'); tg.addColorStop(0.5, '#c94f52'); tg.addColorStop(1, '#8c3236');
+      g.fillStyle = tg;
+      g.beginPath();
+      g.moveTo(x - 10.5, hipY + 2); g.quadraticCurveTo(x - 12, shoY + 8, x - 8.5, shoY);
+      g.lineTo(x + 8.5, shoY); g.quadraticCurveTo(x + 12, shoY + 8, x + 10.5, hipY + 2);
+      g.quadraticCurveTo(x, hipY + 5, x - 10.5, hipY + 2); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,233,174,.85)'; g.lineWidth = 2; // sweater stripe
+      g.beginPath(); g.moveTo(x - 10.8, hipY - 6); g.quadraticCurveTo(x, hipY - 3.5, x + 10.8, hipY - 6); g.stroke();
+      g.strokeStyle = 'rgba(90,26,30,.65)'; g.lineWidth = 1.8; // zipper
+      g.beginPath(); g.moveTo(x, shoY + 5); g.lineTo(x, hipY + 1); g.stroke();
+      g.fillStyle = 'rgba(248,252,255,.95)'; // scarf
+      g.beginPath(); g.ellipse(x, shoY + 2.5, 8, 3.4, 0, 0, 7); g.fill();
+      g.fillRect(x + 4.5, shoY + 3, 4.5, 10);
+      // arms resting down toward the safety bar, mitten hands
+      for (const sd of [-1, 1]) {
+        g.strokeStyle = '#b44549'; g.lineWidth = 6;
+        g.beginPath(); g.moveTo(x + sd * 9.5, shoY + 4);
+        g.quadraticCurveTo(x + sd * 13.5, shoY + 15, x + sd * 11, sy - 8 + lift * 0.5); g.stroke();
+        g.fillStyle = '#f2c14e';
+        g.beginPath(); g.arc(x + sd * 11, sy - 7.5 + lift * 0.5, 3.6, 0, 7); g.fill();
+      }
+      // fallback winter head (avatar head drawn over it when atlas ready)
+      const hy = shoY - 10;
+      g.fillStyle = '#f0c297'; g.beginPath(); g.arc(x, hy, 9.5, 0, 7); g.fill();
+      g.fillStyle = '#a63d40'; g.beginPath(); g.arc(x, hy - 2.5, 10, Math.PI, 0); g.fill(); // beanie
+      g.fillStyle = 'rgba(248,252,255,.95)'; g.fillRect(x - 10, hy - 4.5, 20, 3.4);
+      g.beginPath(); g.arc(x, hy - 12.5, 3.4, 0, 7); g.fill(); // pompom
+      g.fillStyle = '#2a1c12';
+      g.beginPath(); g.arc(x - 3.4, hy + 1.5, 1.3, 0, 7); g.arc(x + 3.4, hy + 1.5, 1.3, 0, 7); g.fill();
+      g.strokeStyle = '#8c5a3c'; g.lineWidth = 1.4;
+      g.beginPath(); g.arc(x, hy + 3.4, 3.6, 0.25, Math.PI - 0.25); g.stroke();
+      g.fillStyle = 'rgba(240,140,140,.55)';
+      g.beginPath(); g.arc(x - 6.4, hy + 4.4, 2.2, 0, 7); g.arc(x + 6.4, hy + 4.4, 2.2, 0, 7); g.fill();
+      g.restore();
+      // player's own avatar head above the scarf (covers fallback)
+      try { const G = game(); if (G && G.drawHead && G.S)
+        G.drawHead(G.S.id, 0, x, shoY - 10, 30); } catch (e) {}
     }
     function drawLiftStation(wx, wy, top) {
       // Round 20 COMPLETE station: boarding platform at chair height,
@@ -2771,6 +2848,7 @@ window.E2Frost = (() => {
   return {
     CHRISTMAS, install, applyTiles, inFrost, musicKey, nextSong, isFrostSong, boardAt, spot, tick, tickRide,
     drawList, drawOverlay, ferryActive, ferryProgress, ferrySkip: rideSkip, rideActive, ferryNoSwim, deckBlock, DECKS,
+    chairliftRiding: () => !!(ride && ride.kind === 'chairlift'),
     bindFerry: c => { if (c) ferryCar = c; }, bindSleds, sleds: () => sledCars, onLakeIce,
     mapXY, mapInv, DW, DH, DY0, AUDIT: activeAudit(), ALL_AUDIT: AUDIT,
     FERRY_E2, FERRY_FROST, CENTRE, PLACES, SHARDS, PRESENTS, QUEST,
