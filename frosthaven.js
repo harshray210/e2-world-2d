@@ -173,6 +173,10 @@ window.E2Frost = (() => {
     [[2688, 5112], [2688, 4960]],
     [[2688, 4960], [2880, 4928]],
     [[5150, 5780], [5350, 5980]],
+    // Round 28: painted stone path into the lake dock (SW entrance).
+    // Without this centreline the signpost/barrel/pine solids sat in
+    // the entrance corridor and body-blocked the path onto the planks.
+    [[5080, 6105], [5400, 6055]],
   ];
   // Painted water that must block walking (panel sea / river / hot spring).
   // [cx, cy, rx, ry, tile]
@@ -1283,9 +1287,14 @@ window.E2Frost = (() => {
     // climbing from WATER is blocked), and gates accept any approach
     // within their radius. Bridges + hot-spring fence stay strict:
     // side entry blocked, path ends / SW gate only.
-    { name: 'harbour dock', rect: [2420, 6090, 280, 170], landOk: true, gates: [[2692, 6115, 70]] },
-    { name: 'penguin dock', rect: [1340, 5080, 240, 140], landOk: true, gates: [[1572, 5115, 70]] },
-    { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5252, 6055, 50], [5448, 6055, 50]] },
+    { name: 'harbour dock', rect: [2420, 6090, 280, 170], landEdge: 'n', gates: [[2692, 6115, 70]] },
+    { name: 'penguin dock', rect: [1340, 5080, 240, 140], landEdge: 'n', gates: [[1572, 5115, 70]] },
+    // Round 28: west gate was centred (5252,6055,r50) north of the
+    // painted stone path (y~6080-6110), so walking the path east hit
+    // an invisible wall at the planks. Gate now sits on the painted
+    // SW entrance and covers the full path width; mid-side (north/
+    // south) crossings stay >85px from it and remain blocked.
+    { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5248, 6070, 85], [5448, 6042, 62]] },
     { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 48], gates: [[4355, 6058, 46], [4465, 5987, 46]] },
     // Round 23: centreline moved onto painted planks (old line ran through
     // river west of rail, so side entry never crossed boundary); mid
@@ -1320,8 +1329,11 @@ window.E2Frost = (() => {
       // crossing this deck's boundary: allowed only through a gate
       const ox = inDeck(d, x0, y0) ? x1 : x0, oy = inDeck(d, x0, y0) ? y1 : y0; // outside point
       // Landward dock edge: shore land <-> dock is normal walking,
-      // not a side climb. Only water <-> deck stays guarded.
-      if (d.landOk && tileAt(ox, oy) > K.LAKE) continue;
+      // not a side climb. Round 28: ONLY the named landward edge
+      // (north shore for harbour/penguin) — the old any-land-tile
+      // rule also opened the south/west water sides where tiles are
+      // carved land, so side entry/exit there was unguarded.
+      if (d.landEdge === 'n' && oy < d.rect[1] && tileAt(ox, oy) > K.LAKE) continue;
       if (d.gates.some(([gx, gy, gr]) => Math.hypot(ox - gx, oy - gy) < gr)) continue;
       return true;
     }

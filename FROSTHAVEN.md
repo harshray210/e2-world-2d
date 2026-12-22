@@ -593,3 +593,24 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   pond side blocked + crossing open, harbour water-climb blocked +
   gate open, hot-spring fence blocked + SW gate open, lodge roof
   blocked, 0 pageerrors). frosthaven.js v29.
+
+## Round 28 (lake dock path entry + every gate audited)
+- User screenshot: body-blocked entering the Mirror Lake dock from the
+  stone path ("you didn't fixed it all"). Cause: the west gate was
+  centred (5252,6055,r50) north of the painted path (y~6080-6110),
+  and the signpost/barrel/pine solids sat in the entrance corridor
+  (no PATHS centreline for the dock approach), so the path east hit
+  an invisible wall at the planks.
+- Fix: lake dock stone-path centreline added ([5080,6105]->[5400,6055],
+  corridor-clips the entrance solids); west gate moved onto the
+  painted SW entrance (5248,6070,r85), east gate (5448,6042,r62).
+  Mid-side north/south crossings stay blocked.
+- Audit found harbour/penguin south side entry/exit open: round 27's
+  landOk (any land tile) also opened water sides where tiles are
+  carved land. Now landEdge:'n' only — north shore land <-> dock is
+  normal walking, south/west sides blocked, east gate open.
+- verify/r28-gates.js ALL PASS (36 keyboard checks, 0 pageerrors):
+  lake/harbour/penguin docks, pinewood + pond bridges, hot-spring
+  fence — every gate enter+exit open, every side blocked, open
+  ground samples (lake shore, hotel yard, town road) unblocked.
+  frosthaven.js v30.
