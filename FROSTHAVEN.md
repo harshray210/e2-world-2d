@@ -336,3 +336,17 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   player run, Santa between-geometry t=0.50, flee -> gone, 3 presents,
   0 pageerrors) + shots r12-bear-look/chase, r12-santa-between,
   r12-bear-flee, r12-presents.
+
+## Round 13 (2026-12-22): no bear-encounter text + realistic ho-ho
+- User: "No text like that" — ALL text banners removed from the
+  polar-bear encounter (look/chase/Santa-between/flee/presents/wave).
+  Pure visual cinematic: red !, gallop, Santa between, presents,
+  bells/ho-ho sound. Other Frosthaven banners (Santa flyby + arrow,
+  quests, activities) unchanged.
+- User: ho-ho-ho still sounded Mario/NES. Rebuilt as a realistic
+  human voice: procedural glottal-pulse source (deep F0 132->86Hz,
+  jitter/shimmer) through /o/ formant resonators + chest resonance,
+  breathy "h" aspiration, belly-shake wobble, warm lowpass — no
+  oscillator/chiptune character. Applies to flyby, landing and bear
+  rescue. Demo: music/santa-hoho-realistic-demo.mp3 (bells + ho-ho).
+  frosthaven.js v16.

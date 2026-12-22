@@ -1022,52 +1022,84 @@ window.E2Frost = (() => {
       sleighBell(ctx, t + k * (0.018 + Math.random() * 0.027),
                  0.55 + Math.random() * 0.45, pan + (Math.random() - 0.5) * 0.5);
   }
-  /* Warm realistic Santa laugh: sawtooth + sub through /o/ vowel
-     formants with breath noise and chest warmth. No samples. */
+  /* Realistic human Santa laugh — NO oscillator/chiptune character.
+     Procedural glottal-pulse voice rendered into an AudioBuffer:
+     deep male F0 (~132->86Hz over three "ho" syllables) with pitch
+     jitter + amplitude shimmer, glottal spectral tilt, /o/ vowel
+     formant resonators (F1 380 / F2 760 / F3 2350 / F4 3300) plus
+     chest resonance, breathy "h" aspiration noise at each onset,
+     belly-shake amplitude wobble, warm lowpass. Mirrored sample-for-
+     sample by music/render-santa-demo.py for the demo MP3. */
+  let hohoBuffer = null;
+  function renderHoHoBuffer(ctx) {
+    const SR = ctx.sampleRate, total = 1.55;
+    const buf = ctx.createBuffer(1, Math.floor(SR * total), SR);
+    const out = buf.getChannelData(0);
+    const syl = [[0.00, 0.34, 132, 104, 0.88],
+                 [0.38, 0.36, 126,  98, 0.96],
+                 [0.76, 0.60, 118,  86, 1.00]];
+    // 2-pole formant resonators: [freq, bandwidth, gain]
+    const forms = [[380, 90, 1.0], [760, 110, 0.50], [2350, 260, 0.16],
+                   [3300, 340, 0.05], [115, 70, 0.55]]; // last = chest
+    for (const [at, dur, f0a, f0b, gain] of syl) {
+      const n = Math.floor(SR * dur), off = Math.floor(SR * at);
+      const res = forms.map(([fc, bw, g]) => {
+        const R = Math.exp(-Math.PI * bw / SR);
+        return { a1: 2 * R * Math.cos(2 * Math.PI * fc / SR), a2: -R * R,
+                 g: g * (1 - R), y1: 0, y2: 0 };
+      });
+      let phase = 0, period = SR / f0a, tilt = 0, aspLP = 0;
+      const tiltA = 1 - Math.exp(-2 * Math.PI * 420 / SR); // glottal tilt
+      const aspA = 1 - Math.exp(-2 * Math.PI * 2600 / SR);
+      for (let i = 0; i < n; i++) {
+        const u = i / n, t = i / SR;
+        // pitch contour: slight rise then natural fall; jitter per cycle
+        const f0 = (f0a + (f0b - f0a) * Math.pow(u, 0.8)) *
+                   (1 + 0.03 * Math.sin(Math.PI * Math.min(u * 3, 1)));
+        phase += 1;
+        let exc = 0;
+        if (phase >= period) {           // glottal closure pulse
+          phase -= period;
+          period = SR / f0 * (1 + (Math.random() - 0.5) * 0.012); // jitter
+          exc = 1 + (Math.random() - 0.5) * 0.16;                  // shimmer
+        }
+        tilt += tiltA * (exc - tilt);    // voice-source spectral tilt
+        let v = 0;
+        for (const r of res) {
+          const y = r.g * tilt + r.a1 * r.y1 + r.a2 * r.y2;
+          r.y2 = r.y1; r.y1 = y; v += y;
+        }
+        // breathy "h": aspiration noise, strongest at the onset
+        const noise = Math.random() * 2 - 1;
+        aspLP += aspA * (noise - aspLP);
+        const asp = (noise - aspLP * 0.7) *
+                    (0.20 * Math.exp(-t * 16) + 0.035);
+        // envelope: soft attack, belly-shake wobble, natural release
+        const env = Math.min(1, t / 0.06) *
+                    (1 - 0.12 * Math.sin(2 * Math.PI * 9 * t) * u) *
+                    Math.exp(-Math.max(0, u - 0.55) * 4.2);
+        if (off + i < out.length) out[off + i] += (v * 2.6 + asp) * env * gain;
+      }
+    }
+    // warm lowpass + normalize
+    let lp = 0; const lpA = 1 - Math.exp(-2 * Math.PI * 3800 / SR);
+    let peak = 0;
+    for (let i = 0; i < out.length; i++) {
+      lp += lpA * (out[i] - lp); out[i] = lp;
+      peak = Math.max(peak, Math.abs(out[i]));
+    }
+    const norm = peak > 0 ? 0.82 / peak : 1;
+    for (let i = 0; i < out.length; i++) out[i] *= norm;
+    return buf;
+  }
   function hoHoHo() {
     const ctx = santaAudio(); santaSnd.hohoCount++;
     if (!ctx) return;
-    const t0 = ctx.currentTime + 0.02;
-    [[158, 118, 0.30, 0.85], [148, 108, 0.32, 0.95], [138, 96, 0.52, 1.0]]
-    .forEach(([fStart, fEnd, dur, gain], i) => {
-      const at = t0 + [0, 0.42, 0.86][i];
-      const o = ctx.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(fStart, at);
-      o.frequency.exponentialRampToValueAtTime(fEnd, at + dur);
-      const vib = ctx.createOscillator(), vibG = ctx.createGain();
-      vib.frequency.value = 5.2; vibG.gain.value = fStart * 0.012;
-      vib.connect(vibG); vibG.connect(o.frequency);
-      const sub = ctx.createOscillator(); sub.type = 'sine';
-      sub.frequency.setValueAtTime(fStart, at);
-      sub.frequency.exponentialRampToValueAtTime(fEnd, at + dur);
-      const subG = ctx.createGain(); subG.gain.value = 0.5;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(0.30 * gain, at + 0.045);
-      g.gain.setValueAtTime(0.30 * gain, at + dur * 0.45);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-      o.connect(lp); sub.connect(subG); subG.connect(lp);
-      [[420, 1.1, 1.0], [880, 1.6, 0.55], [2400, 2.4, 0.18]].forEach(([fc, q, amp]) => {
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-        bp.frequency.value = fc; bp.Q.value = q;
-        const bg = ctx.createGain(); bg.gain.value = amp;
-        lp.connect(bp); bp.connect(bg); bg.connect(g);
-      });
-      // breath
-      const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
-      const nd = nb.getChannelData(0);
-      for (let j = 0; j < nd.length; j++) nd[j] = Math.random() * 2 - 1;
-      const ns = ctx.createBufferSource(); ns.buffer = nb;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-      bp.frequency.value = 1400; bp.Q.value = 0.8;
-      const ng = ctx.createGain(); ng.gain.value = 0.035;
-      ns.connect(bp); bp.connect(ng); ng.connect(g);
-      g.connect(santaGainNode); g.connect(santaWetNode);
-      o.start(at); o.stop(at + dur + 0.02);
-      sub.start(at); sub.stop(at + dur + 0.02);
-      vib.start(at); vib.stop(at + dur + 0.02); ns.start(at);
-    });
+    if (!hohoBuffer) hohoBuffer = renderHoHoBuffer(ctx);
+    const src = ctx.createBufferSource(); src.buffer = hohoBuffer;
+    const g = ctx.createGain(); g.gain.value = 0.95;
+    src.connect(g); g.connect(santaGainNode); g.connect(santaWetNode);
+    src.start(ctx.currentTime + 0.02);
   }
   function tickSantaSound(dt, P) {
     const cfg = FROST_MUSIC.santaSound;
@@ -1465,7 +1497,9 @@ window.E2Frost = (() => {
      3. Very close -> Santa swoops in BETWEEN bear and player and
         STOPS there, facing the bear. Bear skids to a halt, then
         gallops away out of sight and disappears.
-     4. Santa drops presents, then leaves. Bear respawns in its
+     4. Santa drops presents, then leaves. NO text banners anywhere in
+     the encounter (user: "No text like that") — pure visual + sound.
+     Bear respawns in its
         Aurora Peaks region after a while (cooldown). */
   const PLAYER_RUN = 128;              // game.js run speed px/s
   const BEAR_CHASE = 150;              // a bit faster than you (1.17x)
@@ -1501,7 +1535,6 @@ window.E2Frost = (() => {
         bearEvent.phase = 'look'; bearEvent.t = 1.15;
         bear.moving = false; bear.pause = 1.4;
         bear.flip = P.x > bear.x; // turns and looks straight at you
-        banner('🐻‍❄️ The polar bear sees you!', 'It turns and stares…', 2400);
         tone(196, 0.35, 'sawtooth', 0.05);
       }
       return;
@@ -1512,7 +1545,6 @@ window.E2Frost = (() => {
       if (bearEvent.t <= 0) {
         bearEvent.phase = 'chase'; bear.gallop = true;
         bearEvent.santaStopped = false; bearEvent.presentsDropped = false;
-        banner('🐻‍❄️ The polar bear is running at you!', 'Run!', 2400);
         tone(147, 0.4, 'sawtooth', 0.06);
       }
       return;
@@ -1536,7 +1568,6 @@ window.E2Frost = (() => {
         santa.x = P.x + 430 * side; santa.y = P.y - 320; // swoops in from the side
         santa.dir = bear.x >= santa.x ? 1 : -1;
         santaSnd.hohoDone = false; santaSnd.bellTimer = 0;
-        banner('🔔 Sleigh bells!', 'Santa is coming between you!', 2800);
       }
       if (bearEvent.phase === 'santa-in') {
         // Santa's stop point: on the line between bear and player.
@@ -1546,7 +1577,6 @@ window.E2Frost = (() => {
           bearEvent.phase = 'between'; bearEvent.t = 1.5;
           bear.moving = false; bear.gallop = false;
           bear.flip = santa.x > bear.x; // bear stares up at Santa
-          banner('🎅 Santa stops between you!', 'Ho ho ho — not today, bear!', 3200);
           jingle([659, 784, 1047]);
         }
       }
@@ -1558,17 +1588,14 @@ window.E2Frost = (() => {
       bearEvent.t -= dt;
       if (bearEvent.t <= 0) {
         bearEvent.phase = 'flee'; bear.gallop = true;
-        banner('🐻‍❄️ The polar bear runs away!', 'Santa scared it off!', 3000);
         if (!bearEvent.presentsDropped) {
           bearEvent.presentsDropped = true;
           santa.drops.push({ x: P.x + 36, y: P.y + 28, rescue: true });
           santa.drops.push({ x: P.x - 40, y: P.y + 34, rescue: true });
           santa.drops.push({ x: P.x + 2, y: P.y + 52, rescue: true });
-          setTimeout(() => banner('🎁 Santa dropped presents for you!', 'Pick them up — ho ho ho!', 3600), 1100);
         }
         setTimeout(() => { if (santa.mode === 'rescue') {
           santa.mode = 'depart'; santa.t = 8; santa.vx = 155 * santa.dir;
-          banner('🎅 Ho ho ho — stay safe!', 'Santa waves and flies on', 3000);
         } }, 2400);
       }
       return;
@@ -1703,7 +1730,7 @@ window.E2Frost = (() => {
         }
       }
       santa.drops = santa.drops.filter(d => {
-        if (Math.hypot(P.x - d.x, P.y - d.y) < 30) { jingle([1047, 1319]); banner('🎁 A present from the sleigh!', 'Caught mid-festival', 2400); return false; }
+        if (Math.hypot(P.x - d.x, P.y - d.y) < 30) { jingle([1047, 1319]); if (!d.rescue) banner('🎁 A present from the sleigh!', 'Caught mid-festival', 2400); return false; } // rescue presents: silent, no encounter text
         return true;
       });
     }
