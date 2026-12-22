@@ -423,3 +423,15 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   passenger, net sync via cars): land/snow/ice only, stops at water.
 - Penguins/seals flee player within home shore; seals flee to water;
   calm waypoint return after. frosthaven.js v19.
+
+## Round 18 (2026-12-22): lighthouse top, chairlift, skating
+- Lighthouse lamp top repainted at tower scale: stone gallery, iron
+  railing, warm fresnel glass, ribbed slate dome, patchy snow, small
+  finial; beam softened. Full tower+keeper-house footprint solid
+  (door corridor open): cannot walk above/onto tower from any side.
+- Chairlift: visible double sagging cables, 3 lattice pylons with
+  crossarms/wheels, hangers/seats/footrests, painted start + summit
+  stations (platform, roof, sign, bullwheel, lamps, queue rails).
+- Mirror Lake skating: E equips visible skates, prompt toggles to
+  take off; glide physics (accel/drift/spray/scratch marks) on frozen
+  lake only; stepping off ice auto-unequips. frosthaven.js v20.

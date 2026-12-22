@@ -569,6 +569,9 @@ window.E2Frost = (() => {
       return [strip(0, 0, 0.76, 1), strip(0.97, 0, 0.03, 1)];
     if (/pergola/.test(L)) // posts/beams only, deck walkable
       return [[x, y, w, 40, label], [x + w - 40, y, 40, h, label]];
+    if (label === 'lighthouse and keeper house') // round 18: full painted footprint (tower column from lamp top + keeper house), door corridor south stays open; generic strip left tower sides/roof walkable and player could get above it
+      return [[1577, -76, 137, 439, label], [1699, 29, 192, 279, label],
+        [1740, 305, 151, 113, label], [1699, 305, 35, 61, label]]; // ref px = world tower [1852,4428,94,302] etc.
     if (/tower|lighthouse/.test(L)) return [strip(0.14, 0.02, 0.72, 0.96)];
     if (/igloo|observatory/.test(L)) // round outline
       return [strip(0.24, 0, 0.52, 0.28), strip(0.08, 0.28, 0.84, 0.44), strip(0.22, 0.72, 0.56, 0.28)];
@@ -1425,6 +1428,7 @@ window.E2Frost = (() => {
 
   /* ---------- activities / spot routing ---------- */
   let snowball = null, skiRun = null, flash = 0, bellCool = 0;
+  const skating = { on: false, vx: 0, vy: 0, marks: [], markT: 0 }; // round 18 Mirror Lake skates
   const santa = { mode: 'wait', t: 45, x: 0, y: 0, vx: 115, dir: 1, landed: false, giftGiven: false, drops: [] }; // sprite faces LEFT: flip when flying east
   // Direction arrow under the "Santa is coming" banner: shown only while
   // that banner is up AND Santa is still off-screen; angle tracks him live
@@ -1486,7 +1490,13 @@ window.E2Frost = (() => {
       const catch_ = ['a silver trout!', 'a very surprised cod!', 'an old boot. Classic.', 'a tiny crab in a Santa hat!', 'nothing… the fish are winning.'][Math.floor(Math.random() * 5)];
       banner('Ice fishing', 'You caught ' + catch_, 2800); tone(660, 0.15, 'triangle', 0.05); return true;
     }
-    if (snd === 'frost_skate') { banner('Mirror Lake', 'Glide across the ice — it slides!', 2400); tone(880, 0.2, 'sine', 0.04); return true; }
+    if (snd === 'frost_skate') {
+      skating.on = !skating.on; skating.vx = 0; skating.vy = 0;
+      const sp = root.E2World && root.E2World.SPOTS.find(q => q.snd === 'frost_skate');
+      if (sp) { sp.label = skating.on ? 'Take off skates on' : 'Skate on'; sp.what = 'Mirror Lake'; }
+      banner(skating.on ? '⛸ Skates on!' : 'Skates off', skating.on ? 'Glide with WASD — E here to take them off' : 'Back to walking', 2400);
+      tone(skating.on ? 880 : 520, 0.2, 'sine', 0.04); return true;
+    }
     if (snd === 'frost_hotspring') { banner('Hot spring', 'Steam, snow, aurora. Stay as long as you like.', 3000); tone(440, 0.3, 'sine', 0.04); return true; }
     if (snd === 'frost_snowman') {
       if (!state.snowman) { state.snowman = true; save(); banner('You built Sir Chills II', 'A fine snowman. Elias approves.', 3000); jingle([523, 659, 784]); }
@@ -1836,22 +1846,32 @@ window.E2Frost = (() => {
         if (Math.abs(dx) > 4) a.flip = dx > 0; // animal sprites face left
       } else { a.wp++; a.pause = 0.6; a.moving = false; }
     }
-    // Skating slide on Mirror Lake ice.
+    // Round 18 skating: equipped skates, glide physics, lake only.
+    // Stepping off the ice auto-unequips (clean edge behaviour).
     const roomNow = g.room && g.room();
-    const onIce = !roomNow && Math.hypot((P.x - 5620) / 470, (P.y - 6000) / 300) < 1 && !P.car && !ride && !ferryRide;
-    if (!onIce || !P.mv) { /* no input / off ice: slide dies fast, never auto-walks */
-      iceVel.x *= Math.pow(0.001, dt); iceVel.y *= Math.pow(0.001, dt);
-      if (Math.abs(iceVel.x) < 3) iceVel.x = 0;
-      if (Math.abs(iceVel.y) < 3) iceVel.y = 0;
+    const onIce = !roomNow && onLakeIce(P.x, P.y, 0.98) && !P.car && !ride && !ferryRide;
+    if (skating.on && !onIce) {
+      skating.on = false; skating.vx = 0; skating.vy = 0;
+      const sp = root.E2World && root.E2World.SPOTS.find(q => q.snd === 'frost_skate');
+      if (sp) sp.label = 'Skate on';
+      if (inFrost(P.x, P.y)) banner('Skates off', 'You stepped off the ice', 1600);
     }
-    if (onIce && P.mv) {
-      const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]], d = dirs[P.dir] || [0, 0];
-      iceVel.x = d[0] * 46; iceVel.y = d[1] * 46;
-    } else { iceVel.x *= Math.pow(0.12, dt); iceVel.y *= Math.pow(0.12, dt); }
-    if (onIce && (Math.abs(iceVel.x) > 2 || Math.abs(iceVel.y) > 2)) {
-      const nx = P.x + iceVel.x * dt, ny = P.y + iceVel.y * dt;
-      if (walkableAt(nx, ny)) { P.x = nx; P.y = ny; }
+    if (skating.on && onIce) {
+      const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]], d = P.mv ? (dirs[P.dir] || [0, 0]) : [0, 0];
+      skating.vx += d[0] * 230 * dt; skating.vy += d[1] * 230 * dt;
+      const fr = Math.pow(P.mv ? 0.55 : 0.30, dt); skating.vx *= fr; skating.vy *= fr;
+      const sp2 = Math.hypot(skating.vx, skating.vy);
+      if (sp2 > 155) { skating.vx *= 155 / sp2; skating.vy *= 155 / sp2; }
+      const nx = P.x + skating.vx * dt, ny = P.y + skating.vy * dt;
+      if (onLakeIce(nx, P.y, 0.98) && walkableAt(nx, P.y)) P.x = nx; else skating.vx *= -0.22;
+      if (onLakeIce(P.x, ny, 0.98) && walkableAt(P.x, ny)) P.y = ny; else skating.vy *= -0.22;
+      skating.markT -= dt;
+      if (sp2 > 55 && skating.markT <= 0) { skating.markT = 0.05;
+        skating.marks.push({ x: P.x, y: P.y + 4, vx: skating.vx, vy: skating.vy, t: 2.6 });
+        if (skating.marks.length > 220) skating.marks.shift(); }
     }
+    for (const mk of skating.marks) mk.t -= dt;
+    skating.marks = skating.marks.filter(mk => mk.t > 0);
     // Ferry heal: idle ferry returns to the E2 mooring (Euroville pattern).
     if (!ferryRide) {
       const c = ferryCarRef();
@@ -2085,7 +2105,40 @@ window.E2Frost = (() => {
     }
     if (ride && ride.kind === 'chairlift') {
       const P = game().P;
-      list.push({ y: P.y - 1, draw: () => drawSprite(g, cam, 'chairlift-chair', P.x, P.y + 24, 44, 72, false) });
+      list.push({ y: P.y - 1, draw: () => drawLiftChair(P.x, P.y - 70, P.y + 22) });
+    }
+    if (skating.marks.length) list.push({ y: 1, draw: () => {
+      g.save(); g.lineCap = 'round';
+      for (const mk of skating.marks) { const l = Math.hypot(mk.vx, mk.vy) || 1, ux = mk.vx / l, uy = mk.vy / l;
+        g.strokeStyle = 'rgba(240,250,255,' + Math.min(0.30, mk.t * 0.14).toFixed(3) + ')'; g.lineWidth = 1.6;
+        for (const off of [-5, 5]) { const px = -uy * off, py = ux * off;
+          g.beginPath(); g.moveTo(mk.x + px - ux * 7 - cam.x, mk.y + py - uy * 7 - cam.y);
+          g.lineTo(mk.x + px + ux * 7 - cam.x, mk.y + py + uy * 7 - cam.y); g.stroke(); } }
+      g.restore(); } });
+    if (skating.on) { const P = game().P;
+      list.push({ y: P.y + 1, draw: () => {
+        const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+        let vx = skating.vx, vy = skating.vy;
+        if (Math.hypot(vx, vy) < 18) { const d = dirs[P.dir] || [0, 1]; vx = d[0]; vy = d[1]; }
+        const l = Math.hypot(vx, vy) || 1, ux = vx / l, uy = vy / l, px = -uy, py = ux;
+        g.save(); g.lineCap = 'round';
+        for (const off of [-5.5, 5.5]) {
+          const bx = P.x + px * off - cam.x, by = P.y + 3 + py * off - cam.y;
+          g.strokeStyle = 'rgba(30,48,72,.35)'; g.lineWidth = 2.6; // blade shadow
+          g.beginPath(); g.moveTo(bx - ux * 11, by - uy * 11 + 1.6); g.lineTo(bx + ux * 13, by + uy * 13 + 1.6); g.stroke();
+          g.strokeStyle = '#dfeaf4'; g.lineWidth = 2; // steel blade
+          g.beginPath(); g.moveTo(bx - ux * 11, by - uy * 11); g.lineTo(bx + ux * 12, by + uy * 12);
+          g.lineTo(bx + ux * 15, by + uy * 15 - 2.6); g.stroke();
+          g.fillStyle = '#c22f4e'; // red boot
+          g.beginPath(); g.ellipse(bx - ux * 1, by - uy * 1 - 2.2, 5.2, 2.9, Math.atan2(uy, ux), 0, 7); g.fill();
+          g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(bx - 4, by - 6.4, 8, 1.8); // fur cuff
+        }
+        if (Math.hypot(skating.vx, skating.vy) > 90) { // ice spray
+          g.fillStyle = 'rgba(255,255,255,.9)';
+          for (let i = 0; i < 8; i++) { const u = (clock * 3 + i / 8) % 1;
+            g.beginPath(); g.arc(P.x - ux * (10 + u * 22) + px * Math.sin(i * 7) * 7 - cam.x,
+              P.y + 3 - uy * (10 + u * 22) - Math.sin(u * Math.PI) * 8 - cam.y, 2 - u, 0, 7); g.fill(); } }
+        g.restore(); } });
     }
     if (skiRun) {
       // Skis + poles under the player for the whole gate run (was
@@ -2110,10 +2163,158 @@ window.E2Frost = (() => {
         }
       } });
     }
-    // Ambient chairlift chairs gliding the cable.
-    for (let i = 0; i < 3; i++) {
-      const u = (clock * 0.03 + i / 3) % 1, p = pathPoint([[5450, 5150], [5720, 4880]], u);
-      if (near(p.x, p.y)) list.push({ y: p.y, draw: () => drawSprite(g, cam, 'chairlift-chair', p.x, p.y + 10, 38, 62, false) });
+    /* Round 18 chairlift: visible double cables with sag, pylons with
+       crossarms/wheels, hangers/seats/footrests, painted stations.
+       (Was: floating chair sprites, no ropes — user couldn't see them.) */
+    const LIFT_A = [5450, 5150], LIFT_B = [5720, 4880];
+    const liftPt = u => ({ x: LIFT_A[0] + (LIFT_B[0] - LIFT_A[0]) * u, y: LIFT_A[1] + (LIFT_B[1] - LIFT_A[1]) * u });
+    const SUPPORTS = [0, 0.3, 0.58, 0.84, 1];
+    const cableY = u => { // cable height point (world y) with sag between supports
+      const p = liftPt(u); let sag = 0;
+      for (let i = 0; i < SUPPORTS.length - 1; i++) if (u >= SUPPORTS[i] && u <= SUPPORTS[i + 1]) {
+        const t = (u - SUPPORTS[i]) / (SUPPORTS[i + 1] - SUPPORTS[i]); sag = Math.sin(t * Math.PI) * 13; }
+      return p.y - 96 + sag;
+    };
+    function drawLiftChair(wx, cableTopY, seatY) {
+      const x = wx - cam.x, cy = cableTopY - cam.y, sy = seatY - cam.y;
+      g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+      g.fillStyle = 'rgba(30,48,72,.20)'; g.beginPath(); g.ellipse(x, sy + 34, 20, 4.5, 0, 0, 7); g.fill(); // ground shadow
+      // hanger arm + grip on cable
+      g.strokeStyle = '#26374c'; g.lineWidth = 3.4;
+      g.beginPath(); g.moveTo(x, cy); g.quadraticCurveTo(x + 3, (cy + sy) / 2, x, sy - 20); g.stroke();
+      g.strokeStyle = 'rgba(210,228,244,.55)'; g.lineWidth = 1.1;
+      g.beginPath(); g.moveTo(x - 1.2, cy + 2); g.quadraticCurveTo(x + 1.6, (cy + sy) / 2, x - 1.2, sy - 20); g.stroke();
+      g.fillStyle = '#1d2c40'; g.fillRect(x - 6, cy - 3.5, 12, 6);
+      g.fillStyle = '#8fa6bc'; g.beginPath(); g.arc(x - 3.4, cy - 0.5, 2, 0, 7); g.arc(x + 3.4, cy - 0.5, 2, 0, 7); g.fill();
+      // backrest slats (painted wood, snow on top)
+      for (let i = 0; i < 3; i++) { const y = sy - 20 + i * 6;
+        const gr2 = g.createLinearGradient(x - 17, y, x + 17, y);
+        gr2.addColorStop(0, '#7a4a28'); gr2.addColorStop(0.5, '#a9713f'); gr2.addColorStop(1, '#5f3a20');
+        g.fillStyle = gr2; g.beginPath(); g.roundRect(x - 17, y, 34, 4.6, 2); g.fill(); }
+      g.fillStyle = 'rgba(248,252,255,.92)'; g.beginPath(); g.ellipse(x - 4, sy - 20.6, 13, 2.2, 0, 0, 7); g.fill();
+      // seat bench + side frames
+      const sg = g.createLinearGradient(x - 18, sy, x + 18, sy);
+      sg.addColorStop(0, '#8a5a30'); sg.addColorStop(0.5, '#c08a4e'); sg.addColorStop(1, '#6e4525');
+      g.fillStyle = sg; g.beginPath(); g.roundRect(x - 18, sy, 36, 5.5, 2); g.fill();
+      g.fillStyle = 'rgba(248,252,255,.55)'; g.fillRect(x - 16, sy, 13, 1.8);
+      g.strokeStyle = '#26374c'; g.lineWidth = 2.4;
+      for (const sx of [-16, 16]) { g.beginPath(); g.moveTo(x + sx, sy - 20); g.lineTo(x + sx, sy + 3); g.lineTo(x + sx * 0.82, sy + 17); g.stroke(); }
+      // safety bar + footrest
+      g.strokeStyle = 'rgba(38,55,76,.9)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x - 16, sy - 9); g.quadraticCurveTo(x, sy - 5, x + 16, sy - 9); g.stroke();
+      g.beginPath(); g.moveTo(x - 13, sy + 18); g.lineTo(x + 13, sy + 18); g.stroke();
+      g.fillStyle = 'rgba(248,252,255,.8)'; g.fillRect(x - 12, sy + 16.6, 10, 1.6);
+      g.restore();
+    }
+    function drawLiftStation(wx, wy, top) {
+      const x = wx - cam.x, y = wy - cam.y;
+      g.save(); g.translate(x, y + 30); g.scale(0.82, 0.82); g.translate(-x, -(y + 30));
+      g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+      // wooden platform deck + steps + snow edges
+      const deck = g.createLinearGradient(x - 62, y, x + 62, y);
+      deck.addColorStop(0, '#6e4a2c'); deck.addColorStop(0.5, '#9a6c40'); deck.addColorStop(1, '#5c3d24');
+      g.fillStyle = deck; g.beginPath();
+      g.moveTo(x - 62, y + 16); g.lineTo(x + 62, y + 16); g.lineTo(x + 50, y + 34); g.lineTo(x - 50, y + 34); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(40,24,12,.45)'; g.lineWidth = 1;
+      for (let i = -5; i <= 5; i++) { g.beginPath(); g.moveTo(x + i * 11, y + 17); g.lineTo(x + i * 9, y + 33); g.stroke(); }
+      g.fillStyle = 'rgba(248,252,255,.85)';
+      g.beginPath(); g.ellipse(x - 42, y + 18, 18, 3, 0, 0, 7); g.ellipse(x + 44, y + 19, 15, 2.6, 0, 0, 7); g.fill();
+      // queue rails
+      g.strokeStyle = g.strokeStyle = '#4a3520'; g.lineWidth = 2.6;
+      for (const sx of [-56, -38, 38, 56]) { g.beginPath(); g.moveTo(x + sx, y + 30); g.lineTo(x + sx, y + 12); g.stroke(); }
+      g.lineWidth = 2; g.beginPath(); g.moveTo(x - 56, y + 14); g.lineTo(x - 38, y + 14);
+      g.moveTo(x + 38, y + 14); g.lineTo(x + 56, y + 14); g.stroke();
+      // posts + pitched roof/arch over loading area
+      for (const sx of [-46, 46]) {
+        const pg = g.createLinearGradient(x + sx - 4, y, x + sx + 4, y);
+        pg.addColorStop(0, '#5c3d24'); pg.addColorStop(0.5, '#8a5f36'); pg.addColorStop(1, '#4a3018');
+        g.fillStyle = pg; g.fillRect(x + sx - 4, y - 62, 8, 80);
+        g.fillStyle = 'rgba(248,252,255,.9)'; g.fillRect(x + sx - 4, y - 62, 8, 3);
+      }
+      const roof = g.createLinearGradient(x - 60, y - 92, x + 60, y - 58);
+      roof.addColorStop(0, '#5d748e'); roof.addColorStop(0.45, '#33465e'); roof.addColorStop(1, '#1f3049');
+      g.fillStyle = roof; g.beginPath();
+      g.moveTo(x - 62, y - 58); g.lineTo(x, y - 94); g.lineTo(x + 62, y - 58);
+      g.lineTo(x + 54, y - 52); g.lineTo(x, y - 84); g.lineTo(x - 54, y - 52); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(250,253,255,.95)'; // snow ridge + patches
+      g.beginPath(); g.moveTo(x - 34, y - 74); g.lineTo(x, y - 94); g.lineTo(x + 30, y - 76);
+      g.quadraticCurveTo(x, y - 84, x - 34, y - 74); g.fill();
+      g.beginPath(); g.ellipse(x - 42, y - 62, 13, 3, -0.35, 0, 7); g.ellipse(x + 44, y - 63, 11, 2.6, 0.35, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(16,28,44,.8)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x - 62, y - 58); g.lineTo(x + 62, y - 58); g.stroke();
+      // bullwheel under roof centre
+      g.strokeStyle = '#22344c'; g.lineWidth = 3;
+      g.beginPath(); g.arc(x, y - 62, 15, 0, 7); g.stroke();
+      g.lineWidth = 1.8;
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + clock * 0.25;
+        g.beginPath(); g.moveTo(x, y - 62); g.lineTo(x + Math.cos(a) * 15, y - 62 + Math.sin(a) * 15); g.stroke(); }
+      g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(x, y - 62, 3.4, 0, 7); g.fill();
+      // sign board
+      g.fillStyle = '#4a3018'; g.fillRect(x - 34, y - 50, 68, 17);
+      g.strokeStyle = '#c9a24e'; g.lineWidth = 1.4; g.strokeRect(x - 34, y - 50, 68, 17);
+      g.fillStyle = '#ffe9ae'; g.font = '700 9.5px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(top ? 'AURORA SUMMIT' : 'CHAIRLIFT', x, y - 41.5);
+      g.fillStyle = 'rgba(248,252,255,.9)'; g.fillRect(x - 34, y - 52, 68, 2.4);
+      // warm lamps on posts
+      for (const sx of [-46, 46]) {
+        const lg = g.createRadialGradient(x + sx, y - 34, 1, x + sx, y - 34, 15);
+        lg.addColorStop(0, 'rgba(255,224,150,.8)'); lg.addColorStop(1, 'rgba(255,224,150,0)');
+        g.fillStyle = lg; g.beginPath(); g.arc(x + sx, y - 34, 15, 0, 7); g.fill();
+        g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x + sx, y - 34, 3, 0, 7); g.fill();
+        g.strokeStyle = '#22344c'; g.lineWidth = 1.4; g.strokeRect(x + sx - 3.6, y - 38, 7.2, 8);
+      }
+      g.restore(); g.restore();
+    }
+    if (near(5585, 5015)) {
+      // cables (two lines, dark + highlight, sagging) — drawn high, y-sorted late
+      list.push({ y: 99990, draw: () => {
+        g.save(); g.lineCap = 'round';
+        for (const off of [-7, 7]) {
+          for (const [col, wdt, dy] of [['rgba(18,28,42,.95)', 2.8, 0], ['rgba(215,232,248,.65)', 1, -1.1]]) {
+            g.strokeStyle = col; g.lineWidth = wdt; g.beginPath();
+            for (let i = 0; i <= 60; i++) { const u = i / 60, p = liftPt(u);
+              const px = p.x + off * 0.707 - cam.x, py = cableY(u) + off * 0.707 + dy - cam.y;
+              i ? g.lineTo(px, py) : g.moveTo(px, py); }
+            g.stroke();
+          }
+        }
+        g.restore();
+      } });
+      // support pylons
+      for (const u of [0.3, 0.58, 0.84]) { const p = liftPt(u);
+        list.push({ y: p.y + 4, draw: () => {
+          const x = p.x - cam.x, gy = p.y - cam.y, ty = cableY(u) - cam.y;
+          g.save(); g.lineCap = 'round';
+          g.fillStyle = 'rgba(30,48,72,.22)'; g.beginPath(); g.ellipse(x, gy + 4, 24, 5, 0, 0, 7); g.fill();
+          const pg = g.createLinearGradient(x - 7, gy, x + 7, gy);
+          pg.addColorStop(0, '#77879a'); pg.addColorStop(0.45, '#46586e'); pg.addColorStop(1, '#26374c');
+          g.fillStyle = pg; g.beginPath();
+          g.moveTo(x - 7, gy + 3); g.lineTo(x - 3.4, ty + 8); g.lineTo(x + 3.4, ty + 8); g.lineTo(x + 7, gy + 3); g.closePath(); g.fill();
+          g.strokeStyle = 'rgba(20,32,48,.55)'; g.lineWidth = 1.6; // lattice braces
+          for (let i = 0; i < 4; i++) { const y1 = gy - 6 - i * 19, y2 = y1 - 19;
+            g.beginPath(); g.moveTo(x - 6 + i * 0.7, y1); g.lineTo(x + 6 - i * 0.7, y2);
+            g.moveTo(x + 6 - i * 0.7, y1); g.lineTo(x - 6 + i * 0.7, y2); g.stroke(); }
+          g.fillStyle = 'rgba(248,252,255,.9)'; g.beginPath(); g.ellipse(x, gy + 2, 13, 3.4, 0, 0, 7); g.fill(); // snow base
+          // crossarm + wheels under both cables
+          g.strokeStyle = '#26374c'; g.lineWidth = 4.4;
+          g.beginPath(); g.moveTo(x - 17, ty + 9); g.lineTo(x + 17, ty - 9); g.stroke();
+          g.strokeStyle = 'rgba(215,232,248,.5)'; g.lineWidth = 1.2;
+          g.beginPath(); g.moveTo(x - 17, ty + 7.4); g.lineTo(x + 17, ty - 10.6); g.stroke();
+          for (const off of [-7, 7]) { const wx = x + off * 0.707, wy = ty + off * 0.707;
+            g.fillStyle = '#1d2c40'; g.beginPath(); g.arc(wx, wy + 3.4, 4.6, 0, 7); g.fill();
+            g.fillStyle = '#9fb4c8'; g.beginPath(); g.arc(wx, wy + 3.4, 1.7, 0, 7); g.fill(); }
+          g.restore();
+        } });
+      }
+      // stations
+      list.push({ y: LIFT_A[1] + 36, draw: () => drawLiftStation(LIFT_A[0], LIFT_A[1], false) });
+      list.push({ y: LIFT_B[1] + 36, draw: () => drawLiftStation(LIFT_B[0], LIFT_B[1], true) });
+    }
+    // Ambient chairs gliding both cable directions.
+    for (let i = 0; i < 4; i++) {
+      const up = i % 2 === 0, u0 = (clock * 0.022 + i / 4) % 1, u = up ? u0 : 1 - u0, p = liftPt(u);
+      const off = up ? -7 : 7, wx = p.x + off * 0.707, cy = cableY(u) + off * 0.707;
+      if (near(wx, cy + 60)) list.push({ y: p.y + 2, draw: () => drawLiftChair(wx, cy, cy + 62) });
     }
     // Ski gates.
     if (skiRun) SKI_GATES.forEach((gate, i) => {
@@ -2167,63 +2368,101 @@ window.E2Frost = (() => {
     const ang = clock * 0.45; // one sweep ~14s
     g.save(); g.globalCompositeOperation = 'lighter';
     for (const off of [0, Math.PI]) {
-      const a = ang + off, len = 760, spread = 0.13;
-      const grad = g.createRadialGradient(lx, ly, 10, lx, ly, len);
-      grad.addColorStop(0, 'rgba(255,236,170,.34)');
-      grad.addColorStop(0.55, 'rgba(255,220,140,.12)');
-      grad.addColorStop(1, 'rgba(255,220,140,0)');
+      const a = ang + off, len = 720, spread = 0.10;
+      const grad = g.createRadialGradient(lx, ly, 8, lx, ly, len);
+      grad.addColorStop(0, 'rgba(255,238,180,.20)');
+      grad.addColorStop(0.5, 'rgba(255,224,150,.07)');
+      grad.addColorStop(1, 'rgba(255,224,150,0)');
       g.fillStyle = grad; g.beginPath(); g.moveTo(lx, ly);
       g.arc(lx, ly, len, a - spread, a + spread); g.closePath(); g.fill();
-      // reflected light pool where the beam lands
-      const px = lx + Math.cos(a) * len * 0.72, py = ly + Math.sin(a) * len * 0.72 + 26;
-      const pool = g.createRadialGradient(px, py, 4, px, py, 150);
-      pool.addColorStop(0, 'rgba(255,232,165,.22)'); pool.addColorStop(1, 'rgba(255,232,165,0)');
-      g.fillStyle = pool; g.beginPath(); g.ellipse(px, py, 150, 52, a, 0, 7); g.fill();
+      const px = lx + Math.cos(a) * len * 0.72, py = ly + Math.sin(a) * len * 0.72 + 24;
+      const pool = g.createRadialGradient(px, py, 4, px, py, 140);
+      pool.addColorStop(0, 'rgba(255,234,175,.13)'); pool.addColorStop(1, 'rgba(255,234,175,0)');
+      g.fillStyle = pool; g.beginPath(); g.ellipse(px, py, 140, 48, a, 0, 7); g.fill();
     }
-    g.globalCompositeOperation = 'lighter';
-    const core = g.createRadialGradient(lx, ly, 2, lx, ly, 27);
-    core.addColorStop(0, 'rgba(255,248,210,.75)'); core.addColorStop(1, 'rgba(255,248,210,0)');
-    g.fillStyle = core; g.beginPath(); g.arc(lx, ly, 27, 0, 7); g.fill();
-    // Round 17: crisp lamp-room top redrawn over the panel-clipped flat
-    // roof (old triangle cap + big glow read blurred/corrupted): curved
-    // dome with snow, finial, glass panes with mullions, gallery railing.
-    g.globalCompositeOperation = 'source-over';
-    g.lineJoin = 'round';
-    // glass panes (warm lit, vertical mullions, top/bottom rails)
-    const glass = g.createLinearGradient(lx - 24, ly, lx + 24, ly);
-    glass.addColorStop(0, '#8a5a28'); glass.addColorStop(0.28, '#ffd98a');
-    glass.addColorStop(0.5, '#fff3c4'); glass.addColorStop(0.74, '#f7bd62'); glass.addColorStop(1, '#7c4f22');
-    g.fillStyle = glass; g.fillRect(lx - 24, ly - 15, 48, 31);
-    g.strokeStyle = '#1d2a3d'; g.lineWidth = 2.4;
-    for (const mx of [-24, -16, -8, 0, 8, 16, 24]) { g.beginPath(); g.moveTo(lx + mx, ly - 15); g.lineTo(lx + mx, ly + 16); g.stroke(); }
-    g.lineWidth = 3; g.beginPath(); g.moveTo(lx - 26, ly - 15); g.lineTo(lx + 26, ly - 15); g.stroke();
-    g.beginPath(); g.moveTo(lx - 26, ly + 16); g.lineTo(lx + 26, ly + 16); g.stroke();
-    // dome roof: curved, shaded, snow on the lit side, eave shadow
-    const dome = g.createLinearGradient(lx - 32, ly - 42, lx + 32, ly - 14);
-    dome.addColorStop(0, '#46586e'); dome.addColorStop(0.45, '#26374e'); dome.addColorStop(1, '#131f31');
-    g.fillStyle = dome; g.beginPath();
-    g.moveTo(lx - 33, ly - 14);
-    g.quadraticCurveTo(lx - 30, ly - 38, lx, ly - 44);
-    g.quadraticCurveTo(lx + 30, ly - 38, lx + 33, ly - 14);
-    g.quadraticCurveTo(lx, ly - 8, lx - 33, ly - 14); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(244,250,255,.95)'; g.beginPath(); // snow cap, lit side
-    g.moveTo(lx - 33, ly - 14);
-    g.quadraticCurveTo(lx - 30, ly - 38, lx, ly - 44);
-    g.quadraticCurveTo(lx + 12, ly - 40, lx + 17, ly - 30);
-    g.quadraticCurveTo(lx - 6, ly - 34, lx - 20, ly - 24);
-    g.quadraticCurveTo(lx - 28, ly - 18, lx - 33, ly - 14); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(10,18,30,.85)'; g.lineWidth = 2; g.beginPath();
-    g.moveTo(lx - 33, ly - 14); g.quadraticCurveTo(lx, ly - 8, lx + 33, ly - 14); g.stroke();
-    // finial rod + ball
-    g.strokeStyle = '#101c2c'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(lx, ly - 44); g.lineTo(lx, ly - 54); g.stroke();
-    g.fillStyle = '#1d2a3d'; g.beginPath(); g.arc(lx, ly - 57, 3.6, 0, 7); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(lx - 1.2, ly - 58.4, 1.2, 0, 7); g.fill();
-    // gallery platform + railing below the lamp room
-    g.fillStyle = '#1a283c'; g.beginPath(); g.ellipse(lx, ly + 20, 36, 7, 0, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(16,28,44,.95)'; g.lineWidth = 1.8;
-    g.beginPath(); g.ellipse(lx, ly + 15, 35, 6.5, 0, 0.15, Math.PI - 0.15); g.stroke();
-    for (let i = -5; i <= 5; i++) { const rx = lx + i * 6.4, ry = ly + 15 + Math.sqrt(Math.max(0, 1 - (i / 5.4) ** 2)) * 6.5;
-      g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx, ry + 5); g.stroke(); }
+    const core = g.createRadialGradient(lx, ly, 1, lx, ly, 19);
+    core.addColorStop(0, 'rgba(255,250,220,.65)'); core.addColorStop(1, 'rgba(255,250,220,0)');
+    g.fillStyle = core; g.beginPath(); g.arc(lx, ly, 19, 0, 7); g.fill();
+    /* Round 18: painted lamp top matching the tower (round-17 flat black
+       cartoon dome + orange bars mismatched scale/style). Smaller, textured:
+       stone gallery, iron railing, warm glass with lens, slate dome, patchy
+       snow, small finial. Deterministic strokes (no per-frame flicker). */
+    g.globalCompositeOperation = 'source-over'; g.lineJoin = 'round'; g.lineCap = 'round';
+    const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    // gallery stone corbel + platform (tower-top width, not wider)
+    let gr = g.createLinearGradient(lx - 30, ly + 10, lx + 30, ly + 24);
+    gr.addColorStop(0, '#7d8b9c'); gr.addColorStop(0.45, '#4c5a6e'); gr.addColorStop(1, '#2c394d');
+    g.fillStyle = gr; g.beginPath();
+    g.moveTo(lx - 25, ly + 12); g.lineTo(lx + 25, ly + 12); g.lineTo(lx + 29, ly + 19);
+    g.quadraticCurveTo(lx, ly + 25, lx - 29, ly + 19); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(226,238,248,.35)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(lx - 28, ly + 18.5); g.quadraticCurveTo(lx, ly + 24, lx + 28, ly + 18.5); g.stroke();
+    for (let i = 0; i < 26; i++) { const x = lx - 26 + rnd(i) * 52, y = ly + 14 + rnd(i + 40) * 7;
+      g.strokeStyle = i % 2 ? 'rgba(210,226,240,.20)' : 'rgba(12,20,32,.25)'; g.lineWidth = 0.8;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3 + rnd(i + 80) * 5, y + 0.6); g.stroke(); }
+    // iron railing: top rail ellipse + balusters, behind/in front of glass
+    g.strokeStyle = 'rgba(24,36,52,.92)'; g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(lx, ly + 9, 28, 5.5, 0, Math.PI * 1.04, Math.PI * 1.96); g.stroke();
+    for (let i = -6; i <= 6; i++) { const x = lx + i * 4.4, y = ly + 9 - Math.sqrt(Math.max(0, 1 - (i / 6.4) ** 2)) * 5.5;
+      g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 7); g.stroke(); }
+    // lamp glass: cylindrical shading, warm lens centre, pane reflections
+    gr = g.createLinearGradient(lx - 20, ly, lx + 20, ly);
+    gr.addColorStop(0, '#5d4630'); gr.addColorStop(0.22, '#c98f4e'); gr.addColorStop(0.46, '#ffe9ae');
+    gr.addColorStop(0.58, '#fff7d2'); gr.addColorStop(0.8, '#e8b26a'); gr.addColorStop(1, '#54402c');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(lx - 20, ly - 13); g.quadraticCurveTo(lx, ly - 16, lx + 20, ly - 13);
+    g.lineTo(lx + 20, ly + 11); g.quadraticCurveTo(lx, ly + 14, lx - 20, ly + 11); g.closePath(); g.fill();
+    // fresnel lens bands
+    for (let i = 0; i < 5; i++) { const y = ly - 9 + i * 4.6;
+      g.strokeStyle = 'rgba(146,96,40,.38)'; g.lineWidth = 1.1;
+      g.beginPath(); g.moveTo(lx - 17, y); g.quadraticCurveTo(lx, y + 2.2, lx + 17, y); g.stroke(); }
+    const lens = g.createRadialGradient(lx - 2, ly - 2, 1, lx, ly, 13);
+    lens.addColorStop(0, 'rgba(255,255,238,.95)'); lens.addColorStop(0.45, 'rgba(255,232,160,.55)'); lens.addColorStop(1, 'rgba(255,232,160,0)');
+    g.fillStyle = lens; g.beginPath(); g.ellipse(lx, ly - 1, 12, 11, 0, 0, 7); g.fill();
+    // mullions following cylinder curvature + diagonal glass sheen
+    g.strokeStyle = 'rgba(31,42,58,.88)';
+    for (const mx of [-20, -13.5, -7, 0, 7, 13.5, 20]) { g.lineWidth = mx === 0 ? 1.7 : 1.35;
+      g.beginPath(); g.moveTo(lx + mx, ly - 14 + Math.abs(mx) * 0.08); g.lineTo(lx + mx, ly + 12 - Math.abs(mx) * 0.05); g.stroke(); }
+    g.strokeStyle = 'rgba(255,255,255,.34)'; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(lx - 14, ly + 9); g.lineTo(lx - 5, ly - 12); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(lx + 6, ly + 10); g.lineTo(lx + 13, ly - 11); g.stroke();
+    // front railing over glass base
+    g.strokeStyle = 'rgba(20,32,48,.95)'; g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(lx, ly + 10, 28, 5.5, 0, 0.08, Math.PI - 0.08); g.stroke();
+    for (let i = -6; i <= 6; i++) { const x = lx + i * 4.4, y = ly + 10 + Math.sqrt(Math.max(0, 1 - (i / 6.4) ** 2)) * 5.5;
+      g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x, y + 1); g.stroke(); }
+    // slate dome: ribbed panels, painted shading, eave
+    const domePath = () => { g.beginPath(); g.moveTo(lx - 26, ly - 13);
+      g.bezierCurveTo(lx - 25, ly - 27, lx - 14, ly - 35, lx, ly - 36);
+      g.bezierCurveTo(lx + 14, ly - 35, lx + 25, ly - 27, lx + 26, ly - 13);
+      g.quadraticCurveTo(lx, ly - 9.5, lx - 26, ly - 13); g.closePath(); };
+    gr = g.createLinearGradient(lx - 26, ly - 36, lx + 26, ly - 10);
+    gr.addColorStop(0, '#8296ac'); gr.addColorStop(0.3, '#4d6076'); gr.addColorStop(0.68, '#2f4157'); gr.addColorStop(1, '#1d2c40');
+    domePath(); g.fillStyle = gr; g.fill();
+    g.save(); domePath(); g.clip();
+    for (let i = 0; i < 90; i++) { const x = lx - 25 + rnd(i + 120) * 50, y = ly - 35 + rnd(i + 200) * 23;
+      g.strokeStyle = i % 3 ? 'rgba(205,224,242,.13)' : 'rgba(8,16,28,.22)'; g.lineWidth = 0.8;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2 + rnd(i + 260) * 5, y + 1.6); g.stroke(); }
+    g.strokeStyle = 'rgba(16,28,44,.45)'; g.lineWidth = 1;
+    for (const mx of [-17, -8.5, 0, 8.5, 17]) { g.beginPath(); g.moveTo(lx + mx * 0.35, ly - 35.5);
+      g.quadraticCurveTo(lx + mx, ly - 25, lx + mx * 1.45, ly - 12); g.stroke(); }
+    // patchy snow on dome (lit upper-left, broken edge, shaded blue)
+    for (const [sx, sy, sw, sh] of [[-15, -33, 17, 6], [-4, -35, 13, 5], [-20, -27, 11, 4.5], [5, -32, 8, 3.6]]) {
+      const sg = g.createLinearGradient(lx + sx, ly + sy, lx + sx, ly + sy + sh + 3);
+      sg.addColorStop(0, 'rgba(250,253,255,.96)'); sg.addColorStop(1, 'rgba(178,202,228,.88)');
+      g.fillStyle = sg; g.beginPath(); g.ellipse(lx + sx + sw / 2, ly + sy + sh / 2, sw / 2, sh / 2, -0.18, 0, 7); g.fill(); }
+    g.restore();
+    g.strokeStyle = 'rgba(12,22,36,.75)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(lx - 27, ly - 13); g.quadraticCurveTo(lx, ly - 9, lx + 27, ly - 13); g.stroke();
+    g.strokeStyle = 'rgba(220,236,250,.4)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(lx - 24, ly - 15); g.quadraticCurveTo(lx - 18, ly - 28, lx - 6, ly - 34); g.stroke();
+    // small finial
+    g.strokeStyle = '#22344c'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(lx, ly - 36); g.lineTo(lx, ly - 43); g.stroke();
+    gr = g.createRadialGradient(lx - 1, ly - 45, 0.5, lx, ly - 44, 3.4);
+    gr.addColorStop(0, '#9fb4c8'); gr.addColorStop(1, '#24374e');
+    g.fillStyle = gr; g.beginPath(); g.arc(lx, ly - 44, 2.7, 0, 7); g.fill();
+    g.fillStyle = 'rgba(248,252,255,.9)'; g.beginPath(); g.ellipse(lx - 0.8, ly - 46.2, 1.7, 0.8, -0.3, 0, 7); g.fill();
     g.restore();
   }
   function drawOverlay(g, cam, VW, VH, clock, room) {
@@ -2345,7 +2584,7 @@ window.E2Frost = (() => {
     data: () => ({ panels: PANELS, panelData: PANEL_DATA, folk: CHRISTMAS ? FOLK.concat(FOLK_XMAS) : FOLK,
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
-    buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, state: () => state,
+    buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, skating: () => skating, state: () => state,
     debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; santa.bannerShown = true; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
     forceBear: () => { const P = game() && game().P, b = bearRef(); if (!P || !b) return false;
