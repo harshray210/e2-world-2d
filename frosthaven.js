@@ -561,16 +561,16 @@ window.E2Frost = (() => {
     if (/cottage|house|lodge|hotel|station|cabin|igloo|hut|hall|bakery|tower|observatory|workshop|shed|lighthouse/.test(L)) {
       return s.slice(); // handled as diamond strips in baseRects
     }
-    if (/boat|snowmobile|cargo sled/.test(L)) {
-      return [Math.round(x + w * 0.12), Math.round(y + h * 0.45), Math.round(w * 0.76), Math.round(h * 0.5), label];
+    if (/boat|snowmobile|cargo sled/.test(L)) { // round 27: hull blocks (was walkable into rowing boat)
+      return [Math.round(x + w * 0.06), Math.round(y + h * 0.32), Math.round(w * 0.88), Math.round(h * 0.62), label];
     }
     if (h > 130) return [Math.round(x + w * 0.12), Math.round(y + h * 0.45), Math.round(w * 0.76), Math.round(h * 0.55), label];
     // Round 10: authored prop rects are painting estimates and sealed
     // streets/yards/docks island-wide. Block only the visible base:
     // centred 70% width, bottom 62% height. Small posts/lamps unchanged.
-    if (w > 36 || h > 30)
-      return [Math.round(x + w * 0.15), Math.round(y + h * 0.38),
-        Math.round(w * 0.70), Math.round(h * 0.62), label];
+    if (w > 36 || h > 30) // round 27: 60%x55% base — squeeze past props
+      return [Math.round(x + w * 0.20), Math.round(y + h * 0.45),
+        Math.round(w * 0.60), Math.round(h * 0.55), label];
     return s.slice();
   }
 
@@ -1272,20 +1272,30 @@ window.E2Frost = (() => {
      else is untouched (no body blocks added). Gates are circles at
      the painted path ends of each deck. */
   const DECKS = [
-    // gates: [x, y, radius, outwardX, outwardY] — crossing allowed only
-    // when the outside point is beyond the gate plane in the outward
-    // (path) direction, so side entry near a path end is still blocked.
-    { name: 'harbour dock', rect: [2400, 6050, 300, 210], gates: [[2692, 6115, 62, 1, 0]] },
-    { name: 'penguin dock', rect: [1320, 5050, 260, 170], gates: [[1572, 5115, 62, 1, 0]] },
-    { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5252, 6055, 56, -1, 0], [5448, 6055, 56, 1, 0]] },
-    { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 48], gates: [[4355, 6058, 55, -0.84, 0.55], [4465, 5987, 55, 0.84, -0.55]] },
+    // gates: [x, y, radius] at the painted path ends.
+    // Round 27 (user: "many body blocks now"): the round-20/23 zones
+    // were huge rects/polys covering shore/yard LAND, so crossing their
+    // invisible boundary anywhere but one gate felt like body blocks
+    // all over the harbour/penguin/lake/hot-spring surroundings, and
+    // the strict outward-plane gate rule snagged diagonal approaches.
+    // Zones now hug the actual deck/fence, landward dock edges are
+    // open (landOk: shore land <-> dock is normal walking; only
+    // climbing from WATER is blocked), and gates accept any approach
+    // within their radius. Bridges + hot-spring fence stay strict:
+    // side entry blocked, path ends / SW gate only.
+    { name: 'harbour dock', rect: [2420, 6090, 280, 170], landOk: true, gates: [[2692, 6115, 70]] },
+    { name: 'penguin dock', rect: [1340, 5080, 240, 140], landOk: true, gates: [[1572, 5115, 70]] },
+    { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5252, 6055, 50], [5448, 6055, 50]] },
+    { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 48], gates: [[4355, 6058, 46], [4465, 5987, 46]] },
     // Round 23: centreline moved onto painted planks (old line ran through
     // river west of rail, so side entry never crossed boundary); mid
     // 'stall landing' gate removed — path ends only, both sides blocked.
-    { name: 'town pond bridge', seg: [[3120, 4920], [3460, 5170], 40], gates: [[3130, 4927, 58, -0.81, -0.59], [3450, 5163, 58, 0.81, 0.59]] },
+    { name: 'town pond bridge', seg: [[3120, 4920], [3460, 5170], 40], gates: [[3130, 4927, 58], [3450, 5163, 58]] },
     // Hot spring: fenced deck — enter ONLY via the SW gate stairs,
     // never over the north/east/south fence (round 20). Inside free.
-    { name: 'hot spring', poly: [[4300, 4540], [4830, 4540], [4830, 4820], [4760, 4860], [4300, 4860]], gates: [[4390, 4832, 82, 0, 1]] },
+    // Round 27: east/south edges pulled in to the fence line (the old
+    // poly cut through the glass-igloo deck and south yard).
+    { name: 'hot spring', poly: [[4300, 4540], [4790, 4540], [4790, 4670], [4680, 4840], [4300, 4840]], gates: [[4390, 4845, 95]] },
   ];
   const segDistPt = (x, y, a, b) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
@@ -1309,8 +1319,10 @@ window.E2Frost = (() => {
       if (inDeck(d, x0, y0) === inDeck(d, x1, y1)) continue;
       // crossing this deck's boundary: allowed only through a gate
       const ox = inDeck(d, x0, y0) ? x1 : x0, oy = inDeck(d, x0, y0) ? y1 : y0; // outside point
-      if (d.gates.some(([gx, gy, gr, vx, vy]) => Math.hypot(ox - gx, oy - gy) < gr &&
-          (ox - gx) * (vx || 0) + (oy - gy) * (vy || 0) > 2)) continue;
+      // Landward dock edge: shore land <-> dock is normal walking,
+      // not a side climb. Only water <-> deck stays guarded.
+      if (d.landOk && tileAt(ox, oy) > K.LAKE) continue;
+      if (d.gates.some(([gx, gy, gr]) => Math.hypot(ox - gx, oy - gy) < gr)) continue;
       return true;
     }
     return false;

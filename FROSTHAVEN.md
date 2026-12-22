@@ -565,3 +565,31 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   0 pageerrors); r13 bear encounter regression ALL PASS.
   Contact sheet: assets-final/sprites/anim/santa-team-contact-sheet.png;
   in-game: verify/shots/r26-santa-flyby.png.
+
+## Round 27 (body blocks returned — cause + fix)
+- User: "Now there is many body blocks now, what made it appear again".
+  Cause: the round-20/22/23 bridge/dock side-entry guard zones were
+  huge rects/polys covering shore/yard LAND (harbour 300x210, penguin
+  260x170, lake 220x120, hot spring poly ~530x320 cutting through the
+  glass-igloo deck + south yard). Crossing their invisible boundary
+  anywhere except one gate was blocked, so whole surroundings felt
+  walled; round 23's strict outward-plane gate rule also snagged
+  diagonal gate approaches. Not duplicated solids (install is
+  once-only; audit 462 rects before).
+- Fix: zones hug the actual deck/fence (harbour 280x170, penguin
+  240x140, hot-spring east/south pulled to fence line); harbour +
+  penguin docks are landOk — shore land <-> dock is normal walking,
+  only climbing from WATER is blocked; gates accept any approach
+  within radius (radii tightened on short bridges so mid-side entry
+  stays blocked). Bridges + hot-spring fence remain strict
+  (side blocked, path ends / SW gate only), roofs/buildings unchanged.
+  Generic prop solids shrunk 70%x62% -> 60%x55% base (squeeze past);
+  boat hulls enlarged (rowing boat was walkable-into).
+- Audit before/after: solids 462 -> 457 rects, solid area
+  1,209,684 -> 1,200,562 px2, walkable land samples 35,618 ->
+  35,654, BFS ~100%, path centrelines 1/948 blocked (unchanged).
+  verify/r27-bodyblocks.js ALL PASS (16 checks: hotel yard, glass
+  side, harbour/penguin/lake shores, town/igloo/pinewood roads open;
+  pond side blocked + crossing open, harbour water-climb blocked +
+  gate open, hot-spring fence blocked + SW gate open, lodge roof
+  blocked, 0 pageerrors). frosthaven.js v29.
