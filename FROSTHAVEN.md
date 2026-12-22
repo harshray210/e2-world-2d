@@ -614,3 +614,40 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   fence — every gate enter+exit open, every side blocked, open
   ground samples (lake shore, hotel yard, town road) unblocked.
   frosthaven.js v30.
+
+## Round 29 (every entrance audited + Rousseau-style Carol)
+- User: can't enter pinewood bridge + "please fix issues like this".
+  Cause: segment-bridge gate circles (r46) were smaller than the deck
+  capsule (halfwidth 48), so straight east/west/north path approaches
+  crossed the capsule arc outside the gate and body-blocked at the
+  bridge mouth. Fix: segment decks use an end-zone rule (crossing in
+  the first/last 14% of the centreline = painted path entrance, any
+  angle; mid-side rail blocked), capsules hug painted deck width
+  (pinewood 48->36, pond 40->30 — the pond capsule also overlapped
+  Noor's cottage yard, an invisible wall south of her door).
+- Island-wide entrance audit (verify/r29-entrances.js, keyboard only,
+  every entrance walked from painted path 100px+): all bridge/dock
+  gates enter+exit, sides blocked; all 13 building doors enter from
+  140px south + exit south inside (Ana via east-of-stalls path);
+  hot-spring gate/fence; chairlift both stations ride; ferry stand
+  via dock path (prompt); snowball arena join; skate equip+glide.
+  Snags fixed: bakery barrels+lamp in door corridor and glass-igloo-
+  south planter sealing its door column (painted door-approach PATHS
+  centrelines corridor-clip those props only); fishing-boat hull
+  solid reached onto the harbour dock planks blocking the ferry path
+  (boat hull width 0.88->0.60 of authored rect).
+- Carol of the Bells: user asked for the Rousseau piano-cover version
+  and uploaded the MP3. The recording is NOT embedded/published
+  (copyrighted performance). It was analysed locally as reference:
+  3:27 total, music 0:03-2:55 + quiet reprise 3:10-3:24, tempo
+  ~160 quarter, G minor, dynamics soft intro (-30dB RMS) -> build
+  0:40 -> strong 1:05 -> climax 1:40-2:20 (-14dB) -> drop -> quiet
+  reprise. Our Carol is an original synthesis in the theme/NES
+  pattern following that structure/dynamics: soft mysterious
+  ostinato intro (0:00, -24.9dB), flowing arpeggios + verse (0:18),
+  verse octave (0:36), lyrical middle (0:54), build with virtuoso
+  runs (1:12-1:30), powerful climax octave chords (1:48-2:24,
+  -13.6dB), breakdown (2:24), quiet outro reprise (2:42). 180s,
+  rotation/crossfade unchanged. Carol melody public domain; no
+  recording/sample. Demo: music/nes-frosthaven-carol.mp3.
+  frosthaven.js v31, assets v18.

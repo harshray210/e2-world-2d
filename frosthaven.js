@@ -77,7 +77,7 @@ window.E2Frost = (() => {
     defaultTrack: 'frost',              // permanent theme (Christmas off)
     crossfadeSec: 6,                    // overlap: out fades down, in fades up
     playlist: [                         // alternating pair, whole island
-      { track: 'frostx-carol', loops: 1, name: 'Carol of the Bells (FULL 180s: ostinato intro, sung verse, Bb-major middle, climax, outro)' },
+      { track: 'frostx-carol', loops: 1, name: 'Carol of the Bells (FULL 180s Rousseau-style piano arrangement recreated in NES theme pattern: soft ostinato intro, flowing arpeggios, verse, virtuoso runs, climax, quiet outro; original synthesis, no recording)' },
       { track: 'frostx',       loops: 2, name: 'Last Christmas (NES edit)' },
     ],
     santaSound: { enabled: true, audibleDist: 1150, fullDist: 340,
@@ -177,6 +177,12 @@ window.E2Frost = (() => {
     // Without this centreline the signpost/barrel/pine solids sat in
     // the entrance corridor and body-blocked the path onto the planks.
     [[5080, 6105], [5400, 6055]],
+    // Round 29 entrance audit: painted door approaches. Bakery barrels +
+    // lamp sat squarely in the door corridor (walk north from the street
+    // body-blocked 98px short of the door); glass-igloo-south planter
+    // sealed its door column. Corridor clip clears only those props.
+    [[2613, 4762], [2613, 4880]],
+    [[4651, 4939], [4651, 5060]],
   ];
   // Painted water that must block walking (panel sea / river / hot spring).
   // [cx, cy, rx, ry, tile]
@@ -565,8 +571,8 @@ window.E2Frost = (() => {
     if (/cottage|house|lodge|hotel|station|cabin|igloo|hut|hall|bakery|tower|observatory|workshop|shed|lighthouse/.test(L)) {
       return s.slice(); // handled as diamond strips in baseRects
     }
-    if (/boat|snowmobile|cargo sled/.test(L)) { // round 27: hull blocks (was walkable into rowing boat)
-      return [Math.round(x + w * 0.06), Math.round(y + h * 0.32), Math.round(w * 0.88), Math.round(h * 0.62), label];
+    if (/boat|snowmobile|cargo sled/.test(L)) { // round 27: hull blocks (was walkable into rowing boat); round 29: 0.88w fishing-boat hull reached 125px onto the harbour dock planks and body-blocked the ferry path west — hull centre only
+      return [Math.round(x + w * 0.04), Math.round(y + h * 0.32), Math.round(w * 0.60), Math.round(h * 0.62), label];
     }
     if (h > 130) return [Math.round(x + w * 0.12), Math.round(y + h * 0.45), Math.round(w * 0.76), Math.round(h * 0.55), label];
     // Round 10: authored prop rects are painting estimates and sealed
@@ -1295,11 +1301,20 @@ window.E2Frost = (() => {
     // SW entrance and covers the full path width; mid-side (north/
     // south) crossings stay >85px from it and remain blocked.
     { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5248, 6070, 85], [5448, 6042, 62]] },
-    { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 48], gates: [[4355, 6058, 46], [4465, 5987, 46]] },
+    // Round 29: gate circles (r46) were SMALLER than the deck capsule
+    // (halfwidth 48), so straight east/west/north path approaches crossed
+    // the capsule arc outside the gate and body-blocked at the bridge
+    // mouth (user screenshot: can't enter pinewood bridge). Segment
+    // decks now use an end-zone rule in deckBlock (crossing in the
+    // first/last 14% of the centreline = path end, allowed; mid-side
+    // blocked), and capsules hug the painted deck width — pond 40->30
+    // also frees Noor's cottage yard, which the 40px capsule overlapped
+    // (invisible wall 132px south of her door).
+    { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 36], gates: [[4345, 6065, 54], [4475, 5980, 54]] },
     // Round 23: centreline moved onto painted planks (old line ran through
     // river west of rail, so side entry never crossed boundary); mid
     // 'stall landing' gate removed — path ends only, both sides blocked.
-    { name: 'town pond bridge', seg: [[3120, 4920], [3460, 5170], 40], gates: [[3130, 4927, 58], [3450, 5163, 58]] },
+    { name: 'town pond bridge', seg: [[3120, 4920], [3460, 5170], 30], gates: [[3120, 4920, 48], [3460, 5170, 48]] },
     // Hot spring: fenced deck — enter ONLY via the SW gate stairs,
     // never over the north/east/south fence (round 20). Inside free.
     // Round 27: east/south edges pulled in to the fence line (the old
@@ -1334,6 +1349,16 @@ window.E2Frost = (() => {
       // rule also opened the south/west water sides where tiles are
       // carved land, so side entry/exit there was unguarded.
       if (d.landEdge === 'n' && oy < d.rect[1] && tileAt(ox, oy) > K.LAKE) continue;
+      // Segment bridges (round 29): crossing near either centreline end
+      // is the painted path entrance, whatever the approach angle;
+      // crossing the mid-side rail is blocked. Gate circles alone
+      // snagged straight approaches (see DECKS note).
+      if (d.seg) {
+        const [a, b] = d.seg, dx = b[0] - a[0], dy = b[1] - a[1];
+        const t = ((ox - a[0]) * dx + (oy - a[1]) * dy) / (dx * dx + dy * dy || 1);
+        if (t < 0.14 || t > 0.86) continue;
+        return true;
+      }
       if (d.gates.some(([gx, gy, gr]) => Math.hypot(ox - gx, oy - gy) < gr)) continue;
       return true;
     }
