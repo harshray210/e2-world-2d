@@ -1439,9 +1439,20 @@
     if (!room) {
       const fr = wf, c0 = Math.floor(cam.x / 256), c1 = Math.floor((cam.x + VW) / 256), r0 = Math.floor(cam.y / 256), r1 = Math.floor((cam.y + VH) / 256);
       for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } g.drawImage(A.chunk(cx, cy, fr), cx * 256 - cam.x, cy * 256 - cam.y); }
-      // Euroville's terrain tiles already follow the master painting's coast mask.
-      // Draw the tiles instead of enlarging the low-resolution continent image.
-      for (const s of grounds) if (s.id !== 'euromaster' && ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) { g.imageSmoothingEnabled = true; g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h); g.imageSmoothingEnabled = false; }
+      // The Euroville atlas has been prepared at its world size, so it can be
+      // drawn one source pixel per world pixel without browser enlargement.
+      // District paintings stay above it to preserve their interactive layout.
+      for (const s of grounds) if (ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) {
+        if (s.id === 'euromaster') {
+          const x = Math.max(s.x, cam.x), y = Math.max(s.y, cam.y);
+          const w = Math.min(s.x + s.w, cam.x + VW) - x, h = Math.min(s.y + s.h, cam.y + VH) - y;
+          g.drawImage(s.im, x - s.x, y - s.y, w, h, x - cam.x, y - cam.y, w, h);
+        } else {
+          g.imageSmoothingEnabled = true;
+          g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h);
+          g.imageSmoothingEnabled = false;
+        }
+      }
       if (window.E2Euro) { E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
       if (mowDoneAt && performance.now() - mowDoneAt > 180000) { mowed.clear(); mowDoneAt = 0; mowRound++; mowShared.clear(); mowSharedRound = mowRound; } if (mowed.size || mowShared.size) { g.fillStyle = '#c9b96a'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 - cam.y, 10, 10); } g.fillStyle = 'rgba(90,70,30,.35)'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 + 7 - cam.y, 10, 1); } }
       for (const s of statics) if (s.x1 > cam.x - 8 && s.x0 < cam.x + VW + 8 && (s.y1 === undefined ? s.y : s.y1) > cam.y - 8 && s.y0 < cam.y + VH + 8) list.push(s);
