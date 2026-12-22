@@ -651,3 +651,14 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   rotation/crossfade unchanged. Carol melody public domain; no
   recording/sample. Demo: music/nes-frosthaven-carol.mp3.
   frosthaven.js v31, assets v18.
+
+## Round 30 — Carol close transcription
+User: previous Carol sounded like a different song; chose close synthesis of
+the provided Rousseau MP3. Reference analysed locally (not embedded/sampled):
+music ~0:05-2:50 + quiet reprise 3:10-3:24, ~162bpm 3/4, G-minor ostinato
+Bb-A-Bb-G throughout (old invented verse/major-middle removed), bass
+G-F-Eb-D, build 0:40, strong 1:05, semitone lift to Ab minor ~1:44,
+climax to ~2:45, diminuendo, quiet G-major reprise. New 195.6s synthesis
+(music/render-carol-close.py) follows those notes/timings/dynamics,
+piano-forward + NES theme pattern. Original synthesis, no recording/sample;
+Carol melody public domain. frosthaven.js v32, assets v19.

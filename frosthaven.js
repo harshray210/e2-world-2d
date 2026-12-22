@@ -57,8 +57,9 @@ window.E2Frost = (() => {
      PLAYLIST (round 7): ONLY TWO Christmas songs, over the WHOLE
      island (outdoors + interiors + ferry), alternating Carol of the
      Bells <-> Last Christmas. Carol is the FULL portion: complete
-     180s arrangement (quiet intro -> verses -> middle ding-dong
-     answers -> climax -> resolve, seamless loop back to intro),
+     196s close transcription of the provided Rousseau piano
+     version (ostinato throughout, G minor -> Ab minor lift -> quiet
+     G-major reprise, seamless loop back to intro),
      played ONCE through (loops: 1). Last Christmas 68.6s loops 2x
      (~137s). Then a true overlapping CROSSFADE (crossfadeSec,
      equal-power, two audio elements in music.js): the outgoing song
@@ -77,7 +78,7 @@ window.E2Frost = (() => {
     defaultTrack: 'frost',              // permanent theme (Christmas off)
     crossfadeSec: 6,                    // overlap: out fades down, in fades up
     playlist: [                         // alternating pair, whole island
-      { track: 'frostx-carol', loops: 1, name: 'Carol of the Bells (FULL 180s Rousseau-style piano arrangement recreated in NES theme pattern: soft ostinato intro, flowing arpeggios, verse, virtuoso runs, climax, quiet outro; original synthesis, no recording)' },
+      { track: 'frostx-carol', loops: 1, name: 'Carol of the Bells (FULL 196s close transcription of provided Rousseau piano version, piano-forward + NES theme pattern: ostinato throughout, G minor to Ab minor climax lift, quiet G-major reprise; original synthesis, no recording/sample)' },
       { track: 'frostx',       loops: 2, name: 'Last Christmas (NES edit)' },
     ],
     santaSound: { enabled: true, audibleDist: 1150, fullDist: 340,
