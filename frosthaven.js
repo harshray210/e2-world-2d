@@ -181,8 +181,8 @@ window.E2Frost = (() => {
     [1500, 5300, 430, 250, K.SHALLOW],  // penguin south cove
     [1500, 6520, 980, 340, K.OCEAN],    // Igloo Village sea (south)
     [2220, 6280, 540, 460, K.OCEAN],    // harbour sea (west/south-west)
-    [3480, 5140, 270, 185, K.LAKE],     // town river (south-east)
-    [4560, 4720, 155, 82, K.LAKE],      // hotel hot spring (swimmable)
+    [3480, 5140, 160, 118, K.LAKE],     // town river pond only (round 11: banks were swim tiles)
+    [4495, 4705, 118, 58, K.LAKE],      // hotel hot spring pool ONLY, inside stone ring (round 11: ellipse covered deck -> swimming on planks)
     [6200, 6550, 520, 330, K.OCEAN],    // south-east shore bite
     [1100, 4380, 700, 260, K.OCEAN],    // north-west shore bite
   ];
@@ -211,6 +211,12 @@ window.E2Frost = (() => {
       const pd = Math.hypot(x - 5450, y - 4620);
       if (g[i] === K.ROCK) band[i] = pd < 320 ? 5 : pd < 620 ? 4 : 3;
       for (const e of WATER) if (inE(x, y, e)) { g[i] = e[4]; band[i] = 0; }
+      // Round 11: painted decks/docks/shores are LAND, never swim tiles.
+      // Hot-spring deck ring around the pool; glass-igloo decks; town
+      // river banks + bridge; harbour/penguin/lake docks (rects below).
+      if (inE(x, y, [4495, 4705, 205, 118]) && !inE(x, y, [4495, 4705, 118, 58])) g[i] = K.PATH;
+      if (x > 4680 && x < 5020 && y > 4760 && y < 5180 && g[i] <= K.LAKE) g[i] = K.SNOW; // glass igloo decks
+      if (x > 3180 && x < 3780 && y > 4960 && y < 5340 && g[i] === K.LAKE && !inE(x, y, [3480, 5140, 160, 118])) g[i] = K.SNOW; // river banks
       // Frozen Mirror Lake + pinewood river are SNOW: walkable/skateable ice.
       if (inE(x, y, [5620, 6000, 470, 300])) g[i] = K.SNOW;
       if (inE(x, y, [4300, 5920, 430, 300])) g[i] = K.SNOW;
@@ -311,10 +317,10 @@ window.E2Frost = (() => {
         [1120, 690, 190, 160, 'ice fountain sculpture'], [560, 700, 220, 90, 'luggage sleds'],
         [90, 300, 110, 300, 'hotel pines west'], [1850, 430, 110, 320, 'hotel pines east'],
       ],
-      doors: [[1000, 675, 'frost-hotel', 'Aurora Grand Lodge']],
+      doors: [[1000, 675, 'frost-hotel', 'Aurora Grand Lodge'], [1798, 538, 'frost-glass', 'Glass Igloo'], [1552, 668, 'frost-glass', 'Glass Igloo']], // round 11: glass igloos enterable at painted doors
       spots: [
         [1350, 330, 58, 'Sit in', 'the hot spring', 'me', ['Steam, snow on your hair, and the aurora overhead. Perfect.'], null, null, 'frost_hotspring'],
-        [1680, 640, 48, 'Peek into', 'a glass igloo room', 'me', ['A bed under a glass dome, made for watching the northern lights.'], null, null, 'frost_photo'],
+        [1680, 640, 48, 'Step into', 'the glass igloo', 'me', ['A bed under a glass dome, made for watching the northern lights.'], null, null, 'frost_photo'],
       ],
     },
     peaks: {
@@ -826,6 +832,11 @@ window.E2Frost = (() => {
         [[480,55,560,275],[1120,60,360,330],[1210,385,230,110],[105,365,855,215],[960,330,160,45],[105,535,215,115],[95,685,320,235],[1205,545,265,235]],
         [[560,640,46, 'Smell', 'the cardamom buns', 'me', ['Warm spice, butter, and snow melting off your boots.']]],
         { inset: [90, 315, 90], dx: 260, exitW: 56, charScale: 2 }),
+      'frost-glass': room('Glass Igloo', 'interior-glass', 600, 400, [1536, 1024],
+        [[0, 430, 440, 340], [930, 500, 606, 380], [880, 420, 240, 190]], // sofa+stove / bed / tree footprints
+        [[768, 520, 52, 'Watch', 'the aurora through the glass', 'me', ['Pines, snow and green ribbons of light, all from a warm bed.'], null, null, 'frost_photo'],
+         [300, 620, 46, 'Sit by', 'the little stove', 'me', ['Warm toes, cold nose, perfect igloo maths.']]],
+        { inset: [80, 330, 80], dx: 300, exitW: 56, charScale: 1.9 }),
       'frost-igloo': room('Igloo Home', 'interior-igloo', 560, 373, [1536, 1024],
         [[0, 460, 380, 280], [1060, 460, 476, 280], [560, 680, 300, 170]],
         [[760, 620, 46, 'Sit by', 'the seal-oil lamp', 'me', ['An igloo is warmer than it has any right to be. Snow is a great blanket.']]]),
@@ -1291,6 +1302,12 @@ window.E2Frost = (() => {
     W.WALKABLE.push({ x: 1320, y: 5050, w: 260, h: 170 });   // penguin dock
     W.WALKABLE.push({ x: 5240, y: 6000, w: 220, h: 120 });   // lake dock
     W.WALKABLE.push({ x: 2960, y: 4945, w: 400, h: 95 });    // town covered-bridge deck
+    // Round 11 swim fix: decks are walkable land (swim = water tile AND
+    // not inWalk). Rects hug the painted decks, never the pool itself.
+    W.WALKABLE.push({ x: 4615, y: 4575, w: 275, h: 310 });   // hot spring east deck
+    W.WALKABLE.push({ x: 4330, y: 4775, w: 430, h: 150 });   // hot spring south deck
+    W.WALKABLE.push({ x: 4330, y: 4575, w: 300, h: 80 });    // hot spring north deck
+    W.WALKABLE.push({ x: 4700, y: 4800, w: 330, h: 390 });   // glass igloo decks
     // Minimap image (data URL) into the northern display band.
     try {
       const img = root.document && root.document.getElementById('mapFrostImg');
@@ -1438,9 +1455,109 @@ window.E2Frost = (() => {
       path, wp: (i + 1) % path.length, phase: Math.random() * 6, moving: false, pause: Math.random() * 2 };
   });
   let iceVel = { x: 0, y: 0 }, clockT = 0;
+  /* Round 11 cinematic polar-bear encounter (Christmas only):
+     spot -> red ! + 2s pause -> chase at 3x -> Santa rescue swoop ->
+     bear flees out of sight, absent a while -> present drop. */
+  const bearEvent = { phase: 'idle', t: 0, cool: 20, santaCalled: false, scared: false, presentDropped: false, spray: [] };
+  const bearRef = () => animals.find(a => a.key === 'polar-bear');
+  function tickBear(dt, P) {
+    const bear = bearRef(); if (!bear) return;
+    if (bearEvent.cool > 0) bearEvent.cool -= dt;
+    for (const sp of bearEvent.spray) { sp.t -= dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 90 * dt; }
+    bearEvent.spray = bearEvent.spray.filter(sp => sp.t > 0);
+    if (!CHRISTMAS) { if (bearEvent.phase !== 'idle') { bearEvent.phase = 'idle'; bear.hidden = false; } return; }
+    const dist = Math.hypot(P.x - bear.x, P.y - bear.y);
+    const roomNow = game() && game().room && game().room();
+    if (bearEvent.phase === 'idle') {
+      if (!bear.hidden && bearEvent.cool <= 0 && !roomNow && !P.car && inFrost(P.x, P.y) && dist < 200) {
+        bearEvent.phase = 'alert'; bearEvent.t = 2; bear.moving = false; bear.pause = 2.2;
+        bear.flip = P.x > bear.x;
+        banner('⚠ A polar bear spotted you!', 'It is watching you…', 2600); tone(196, 0.35, 'sawtooth', 0.05);
+      }
+      return;
+    }
+    if (bearEvent.phase === 'alert') {
+      bear.moving = false; bear.flip = P.x > bear.x; bearEvent.t -= dt;
+      if (bearEvent.t <= 0) {
+        bearEvent.phase = 'chase'; bearEvent.t = 16; bearEvent.santaCalled = false;
+        bearEvent.scared = false; bearEvent.presentDropped = false;
+        banner('🐻‍❄️ The polar bear is charging!', 'Run!', 2400); tone(147, 0.4, 'sawtooth', 0.06);
+      }
+      return;
+    }
+    if (bearEvent.phase === 'chase') {
+      bearEvent.t -= dt;
+      const dx = P.x - bear.x, dy = P.y - bear.y, l = Math.hypot(dx, dy) || 1;
+      const sp = 98; // ~3x its wander pace, gains on a walker, runner escapes
+      if (dist > 44) { bear.x += dx / l * sp * dt; bear.y += dy / l * sp * dt; } // paws at 44px: never catches/overlaps player
+      bear.moving = dist > 44; bear.flip = dx > 0; bear.phase += sp * dt * 0.055;
+      if (Math.random() < dt * 22) bearEvent.spray.push({ x: bear.x - dx / l * 26, y: bear.y + 2, vx: -dx / l * 46 + (Math.random() - .5) * 30, vy: -34 - Math.random() * 26, t: .55 });
+      if (!bearEvent.santaCalled && dist < 165) {
+        bearEvent.santaCalled = true;
+        santa.mode = 'rescue'; santa.t = 14; santa.landed = false; santa.giftGiven = false;
+        santa.dir = P.x >= bear.x ? 1 : -1;
+        santa.x = P.x - 640 * santa.dir; santa.y = P.y - 300;
+        santaSnd.hohoDone = false; santaSnd.bellTimer = 0;
+        banner('🔔 Sleigh bells above!', 'Santa is coming to help!', 3000);
+      }
+      if (dist > 540 || bearEvent.t <= 0) {
+        bearEvent.phase = 'idle'; bearEvent.cool = 45; bear.pause = 2;
+        if (santa.mode === 'rescue') { santa.mode = 'depart'; santa.t = 8; }
+        banner('The polar bear loses interest', 'You are safe… for now', 2600);
+        return;
+      }
+      const santaNear = santa.mode === 'rescue' && Math.hypot(santa.x - P.x, santa.y - (P.y - 68)) < 210;
+      if (dist < 52 && santaNear && !bearEvent.scared) {
+        bearEvent.scared = true; bearEvent.phase = 'flee'; bearEvent.t = 7;
+        banner('🎅 Santa swoops in!', 'The polar bear turns and runs!', 3200);
+        jingle([659, 784, 1047]);
+        if (!bearEvent.presentDropped) {
+          bearEvent.presentDropped = true;
+          santa.drops.push({ x: P.x + 34, y: P.y + 26, rescue: true });
+          setTimeout(() => banner('🎁 Santa dropped a present for you!', 'Pick it up — ho ho ho!', 3400), 1300);
+        }
+      }
+      return;
+    }
+    if (bearEvent.phase === 'flee') {
+      bearEvent.t -= dt;
+      const dx = bear.x - P.x, dy = bear.y - P.y, l = Math.hypot(dx, dy) || 1;
+      const sp = 155;
+      bear.x += dx / l * sp * dt; bear.y += dy / l * sp * dt;
+      bear.moving = true; bear.flip = dx > 0; bear.phase += sp * dt * 0.06;
+      if (Math.random() < dt * 30) bearEvent.spray.push({ x: bear.x - dx / l * 26, y: bear.y + 2, vx: -dx / l * 60 + (Math.random() - .5) * 36, vy: -40 - Math.random() * 30, t: .6 });
+      if (dist > 680 || bearEvent.t <= 0) {
+        bear.hidden = true; bear.moving = false;
+        bearEvent.phase = 'gone'; bearEvent.t = 90; bearEvent.cool = 150;
+      }
+      return;
+    }
+    if (bearEvent.phase === 'gone') {
+      bearEvent.t -= dt;
+      if (bearEvent.t <= 0) { // respawn in its region after a while
+        bear.x = 5200; bear.y = 4520; bear.wp = 1; bear.hidden = false; bear.pause = 2;
+        bearEvent.phase = 'idle';
+      }
+    }
+  }
+  function tickRescueSanta(dt, P) {
+    if (santa.mode !== 'rescue') return;
+    santa.t -= dt;
+    const tx = P.x, ty = P.y - 68; // hover/swoop just above the player, sleigh in frame
+    const dx = tx - santa.x, dy = ty - santa.y, l = Math.hypot(dx, dy) || 1;
+    const sp = Math.min(330, 130 + l * 0.55);
+    santa.dir = dx >= 0 ? 1 : -1; santa.vx = sp * santa.dir;
+    santa.x += dx / l * Math.min(l, sp * dt);
+    santa.y += dy / l * Math.min(l, sp * dt) + Math.sin(clockT * 3.2) * 10 * dt;
+    tickSantaSound(dt, P);
+    if (bearEvent.scared && l < 60) { santa.mode = 'depart'; santa.t = 8; santa.vx = 150 * santa.dir;
+      setTimeout(() => banner('🎅 Ho ho ho — stay safe!', 'Santa waves and flies on', 3000), 2600); }
+    else if (santa.t <= 0) { santa.mode = 'depart'; santa.t = 8; }
+  }
   function tick(dt) {
     const g = game(), P = g && g.P; if (!P) return false;
     clockT += dt;
+    tickBear(dt, P); tickRescueSanta(dt, P);
     if (!CHRISTMAS || !inFrost(P.x, P.y)) tickSantaSound(dt, P);
     // Scripted rides own the player while active (ferry handled separately
     // in the update chain via tickRide so driving logic never fights it).
@@ -1488,8 +1605,10 @@ window.E2Frost = (() => {
         santa.vx = 115 * santa.dir;
         const anchorX = santa.mode === 'land' ? 5600 : P.x;
         santa.x = anchorX - 900 * santa.dir; santa.y = (santa.mode === 'land' ? 6020 : P.y) - 260;
-        santa.landed = false; santa.giftGiven = false;
-        banner('🔔 Sleigh bells…', santa.mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000) // stays until he is in view (arrow below it); cleared on sighting in drawSantaArrow;
+        santa.landed = false; santa.giftGiven = false; santa.bannerShown = false;
+        // Round 11: NO banner/arrow while Santa is far — user followed the
+        // arrow across the island and missed him. It appears only when he
+        // is nearby (~1.5 screens), in the proximity check below.
       } else if (santa.mode === 'fly' || santa.mode === 'depart') {
         santa.x += santa.vx * dt; santa.y += Math.sin(clockT * 2) * 12 * dt - (santa.mode === 'depart' ? 26 * dt : 0);
         if (santa.mode === 'fly' && Math.random() < dt * 0.35) santa.drops.push({ x: santa.x, y: santa.y + 30 });
@@ -1507,6 +1626,20 @@ window.E2Frost = (() => {
         }
       }
       tickSantaSound(dt, P);
+      // Nearby-only Santa banner + arrow (round 11).
+      if (santa.mode === 'fly' || santa.mode === 'land') {
+        const sd = Math.hypot(P.x - santa.x, P.y - santa.y);
+        let bannerIsSanta = false;
+        try { const bb = root.document.querySelector('#banner');
+          bannerIsSanta = !!(bb && bb.classList.contains('on') && /Santa is (flying|landing)/.test(bb.textContent || '')); } catch (e) {}
+        if (sd < 1150 && sd > 430 && !bannerIsSanta && clockT - (santa.bannerAt || -9) > 1.2) {
+          santa.bannerShown = true; santa.bannerAt = clockT;
+          banner('🔔 Sleigh bells…', santa.mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000);
+        } else if (sd > 1450 && santa.bannerShown) {
+          santa.bannerShown = false;
+          try { const b = root.document.querySelector('#banner'); if (b && /Santa is (flying|landing)/.test(b.textContent || '')) b.classList.remove('on'); } catch (e) {}
+        }
+      }
       santa.drops = santa.drops.filter(d => {
         if (Math.hypot(P.x - d.x, P.y - d.y) < 30) { jingle([1047, 1319]); banner('🎁 A present from the sleigh!', 'Caught mid-festival', 2400); return false; }
         return true;
@@ -1517,6 +1650,8 @@ window.E2Frost = (() => {
     // to graze. A waypoint leg is only taken if the ground ahead is
     // walkable (tile truth + solids), so they never cross trees/houses/logs.
     for (const a of animals) {
+      if (a.hidden) { a.moving = false; continue; }
+      if (a.key === 'polar-bear' && bearEvent.phase !== 'idle') continue; // encounter owns the bear
       if (a.key === 'whale-tail' || a.key === 'snowy-owl') { a.moving = false; continue; }
       if (a.pause > 0) { a.pause -= dt; a.moving = false; continue; }
       const tgt = a.path[a.wp % a.path.length];
@@ -1530,7 +1665,7 @@ window.E2Frost = (() => {
       const px = a.x + dx / l * (step + 10), py = a.y + dy / l * (step + 10);
       if (walkableAt(nx, ny) && walkableAt(px, py)) {
         a.x = nx; a.y = ny; a.moving = true;
-        a.phase += step * ((a.key === 'husky-dog' || a.key === 'arctic-fox') ? 0.11 : 0.14); // leg cycle tied to ground covered: no sliding (round-6 stride is longer)
+        a.phase += step * ((a.key === 'husky-dog' || a.key === 'arctic-fox' || a.key === 'polar-bear') ? 0.075 : 0.14); // leg cycle tied to ground covered: no sliding (round-6 stride is longer)
         if (Math.abs(dx) > 4) a.flip = dx > 0; // animal sprites face left
       } else { a.wp++; a.pause = 0.6; a.moving = false; }
     }
@@ -1700,7 +1835,7 @@ window.E2Frost = (() => {
     if (state.snowman && near(2650, 5180))
       list.push({ y: 5180, draw: () => drawSprite(g, cam, 'snowman', 2650, 5180, 52, 66, false) });
     for (const a of animals) {
-      if (!near(a.x, a.y)) continue;
+      if (a.hidden || !near(a.x, a.y)) continue;
       list.push({ y: a.y, draw: () => drawAnimal(g, cam, a, clock) });
     }
     SHARDS.forEach((s, i) => {
@@ -1716,7 +1851,26 @@ window.E2Frost = (() => {
       list.push({ y: s[1], draw: () => drawSprite(g, cam, 'present-pile', s[0], s[1], 44, 34, false) });
     });
     for (const d of santa.drops) if (near(d.x, d.y))
-      list.push({ y: d.y, draw: () => drawSprite(g, cam, 'present-pile', d.x, d.y, 40, 30, false) });
+      list.push({ y: d.y, draw: () => { drawSprite(g, cam, 'present-pile', d.x, d.y, 40, 30, false);
+        if (d.rescue) { // sparkle so the rescue present reads as special
+          g.fillStyle = '#ffd23f';
+          for (let i = 0; i < 6; i++) { const a2 = clock * 2.4 + i * 1.047;
+            g.beginPath(); g.arc(d.x + Math.cos(a2) * 24 - cam.x, d.y - 16 + Math.sin(a2) * 10 - cam.y, 2.2, 0, 7); g.fill(); } } } });
+    // Bear encounter: snow spray + red ! above the face (never on body)
+    if (bearEvent.spray.length) list.push({ y: 99999, draw: () => {
+      g.fillStyle = 'rgba(255,255,255,.92)';
+      for (const sp of bearEvent.spray) { g.beginPath(); g.arc(sp.x - cam.x, sp.y - cam.y, 2.6, 0, 7); g.fill(); } } });
+    if (bearEvent.phase === 'alert' || bearEvent.phase === 'chase') {
+      const bear = bearRef();
+      if (bear && near(bear.x, bear.y)) list.push({ y: bear.y + 2, draw: () => {
+        const pop = bearEvent.phase === 'alert' ? 1 + Math.max(0, 2 - bearEvent.t) * 0.0 + Math.sin(Math.min(1, (2 - bearEvent.t) * 3) * Math.PI) * 0.35 : 1;
+        const fx = bear.x + (bear.flip ? 42 : -42) - cam.x, fy = bear.y - bear.h - 14 - cam.y;
+        g.save(); g.translate(fx, fy); g.scale(pop, pop);
+        g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fillStyle = 'rgba(255,255,255,.94)'; g.fill();
+        g.lineWidth = 2; g.strokeStyle = '#d7263d'; g.stroke();
+        g.fillStyle = '#d7263d'; g.font = '900 16px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('!', 0, 1); g.restore(); } });
+    }
     if (CHRISTMAS && santa.mode !== 'wait' && near(santa.x, santa.y))
       list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, 168, 58, santa.dir > 0) });
     // Snow spray behind a moving sled (descent or lake driving). The
@@ -1937,8 +2091,9 @@ window.E2Frost = (() => {
       try { const b = root.document.querySelector('#banner'); if (b) b.classList.remove('on'); } catch (e) {}
       santaArrow.banner = false;
     }
+    santaArrow.dist = Math.hypot(P.x - santa.x, P.y - santa.y);
     santaArrow.visible = !!(CHRISTMAS && !room && inFrost(P.x, P.y) &&
-      (santa.mode === 'fly' || santa.mode === 'land') &&
+      (santa.mode === 'fly' || santa.mode === 'land') && santaArrow.dist < 1150 &&
       santaArrow.banner && !santaArrow.onScreen);
     if (!santaArrow.visible) return;
     const a = santaArrow.angle;
@@ -1977,8 +2132,10 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, santaArrow: { visible: santaArrow.visible, angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
-    forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving } : null; })(), santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
+    forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; santa.bannerShown = true; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
+    forceBear: () => { const P = game() && game().P, b = bearRef(); if (!P || !b) return false;
+      b.hidden = false; b.x = P.x + 170; b.y = P.y; bearEvent.phase = 'idle'; bearEvent.cool = 0; return true; },
     TX0, TY0, TW, TH, X0, Y0, X1, Y1, FROST_MUSIC,
   };
 })();

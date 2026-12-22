@@ -1693,7 +1693,11 @@
       $('#mapHint').innerHTML = MAP_HINT; if (inSkyMap()) $('#mapHint').textContent = 'You are in the Sky Islands';
     }
     mapLive();
-    if (window.__mapFrame) window.__mapFrame('all');
+    // Round 11 (user): map opens ZOOMED IN centred on the player on any
+    // island, not zoomed out. Zoom out / All still available.
+    if (window.__mapFocus) { let rb2 = back; while (rb2 && rb2.prev) rb2 = rb2.prev;
+      window.__mapFocus(room ? rb2.x : P.x, room ? rb2.y : P.y, 1.7); }
+    else if (window.__mapFrame) window.__mapFrame('all');
 
   }
   $('#mapPins').addEventListener('pointerdown', e => { const pin = e.target.closest && e.target.closest('i'); document.querySelectorAll('#mapPins i.sel').forEach(p => p.classList.remove('sel')); if (pin) pin.classList.add('sel'); });
@@ -1724,7 +1728,7 @@
       mty = Math.min(M, Math.max(h - zwH - M, mty));
     };
     const setZ = (nz, cx, cy) => {
-      nz = Math.min(3, Math.max(mzMin(), nz));
+      nz = Math.min(5, Math.max(mzMin(), nz)); // round 11: up to 5x zoom in
       if (Math.abs(nz - mz) < 0.0001) return;
       const w = zb.clientWidth, h = zb.clientHeight;
       const px = cx === undefined ? w / 2 : cx, py = cy === undefined ? h / 2 : cy;
@@ -1790,7 +1794,7 @@
       const zoomW = w * DW / E2W, zoomH = h * DH / E2H;
       const [dmx, dmy] = mapXY(wx, wy);
       const px = dmx / DW * zoomW, py = dmy / DH * zoomH;
-      mz = Math.min(3, Math.max(mzMin(), nz == null ? 2 : nz));
+      mz = Math.min(5, Math.max(mzMin(), nz == null ? 2 : nz));
       mtx = w / 2 - px * mz;
       mty = h / 2 - py * mz;
       clampZ(); applyZ();

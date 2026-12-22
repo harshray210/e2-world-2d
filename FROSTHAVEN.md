@@ -279,3 +279,39 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   flat lamp roof so the tower reads full-height.
 - Santa banner: max-width 92vw + box-sizing + tighter letter-spacing;
   verified inside a 390px mobile viewport (left 98, right 293).
+
+## Round 11 (2026-12-22): swim fix, glass igloos, Santa range, minimap zoom, polar bear cinema
+- Swimming only in painted water: hot-spring water ellipse shrunk to
+  the pool inside the stone ring (was covering the deck — swimming on
+  planks), deck ring + glass-igloo decks + river banks carved to land,
+  town river pond ellipse shrunk to the pond, WALKABLE deck rects
+  (hot spring E/S/N decks, glass decks) alongside harbour/penguin/lake
+  docks + town bridge. Pool/river/sea still swim; decks/docks/ice/
+  shores/paths never do.
+- Both glass igloos enterable at their painted doors -> Glass Igloo
+  interior (bed, sofa, stove, tree; pines/snow/aurora through the
+  glass dome), EXIT door + "Exit Glass Igloo" button.
+- Santa banner + red arrow ONLY when Santa is nearby (<1150px,
+  ~1.5 screens): far flybys show nothing, so nobody chases the arrow
+  across the island. Arrow rotates live, clears in view; banner
+  re-shows if another banner overwrites it while he is near.
+- Minimap (any island): opens zoomed-in centred on the player
+  (mz 1.7), zoom in up to 5x, zoom out / All islands unchanged,
+  pins/dot/double-click teleport unchanged.
+- Polar bear: regenerated 4-frame diagonal-pair walk cycle (strong
+  stride/lift/head bob, side profile, 4 legs — was near-identical
+  sticker frames).
+- Cinematic bear encounter (Christmas only): within 200px the bear
+  spots you — red ! pops above its face, 2s pause, top banner — then
+  charges at ~3x wander speed with snow spray, chasing wherever you
+  run (never catches: paws at 44px; escape >540px or 16s and it
+  gives up). When it gets close, sleigh bells + ho-ho and Santa
+  spawns on the existing sleigh, swooping to hover above you; as the
+  bear almost reaches you Santa swoops in, the bear flees out of
+  sight and disappears (absent 90s, respawns in its region, 150s
+  cooldown), Santa drops a sparkling present, waves and leaves.
+  Top-centre text at every beat. Christmas off = calm bear.
+  Proof: verify/r11-verify.js ALL PASS (tile sweep, both glass doors
+  enter/exit, far/near Santa, minimap zoom/cap/All/E2, scripted bear
+  timeline alert->chase->flee->gone + present collect, Christmas-off
+  calm, 60fps, 0 pageerrors).
