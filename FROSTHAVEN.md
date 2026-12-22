@@ -467,3 +467,21 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   together around the cable grip; boarding lowers him onto the seat,
   unloading raises him. game.js suppresses the standing sprite while
   E2Frost.chairliftRiding(). frosthaven.js v23, game.js v214.
+
+## Round 22 (surroundings sea + pinewood bridge side-entry)
+- Sea on ALL sides: painted ground used to end abruptly at the
+  region rect against flat blue ocean tiles with a hard line (user
+  screenshot, east edge). Now E2Frost.drawSea (hook in game.js after
+  grounds, under entities) draws a superellipse distance-field sea
+  texture around the whole island: transparent over island/shore
+  painting, opaque cold teal just off shore (covers every
+  region-edge seam), colour+alpha blending smoothly out to the
+  normal blue sea — no lines/seams anywhere. Ice floes + wave
+  sparkles thin out with distance. Swimming across the edge works
+  both ways (ocean tiles both sides). frosthaven.js v24, game.js v215.
+- Pinewood bridge added to the deck side-entry guard (was the one
+  bridge still side-enterable from the frozen river): enter/exit
+  only at both path ends (SW 4345,6065 / NE 4475,5980), deck
+  walkable, no body blocks anywhere else. Other bridges/docks
+  already guarded (harbour/penguin/lake docks, covered + pond
+  bridges, hot-spring fence).

@@ -1239,6 +1239,7 @@ window.E2Frost = (() => {
     { name: 'penguin dock', rect: [1320, 5050, 260, 170], gates: [[1575, 5115, 62]] },
     { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5245, 6055, 56], [5455, 6055, 56]] },
     { name: 'town covered bridge', rect: [2960, 4945, 400, 95], gates: [[3320, 4952, 58]] }, // west end is bridge house; path entry at NE end from north-bank road
+    { name: 'pinewood bridge', seg: [[4345, 6065], [4475, 5980], 48], gates: [[4345, 6065, 55], [4475, 5980, 55]] }, // round 22: side entry from frozen river blocked, both path ends only
     { name: 'town pond bridge', seg: [[3020, 4930], [3430, 5180], 42], gates: [[3020, 4930, 62], [3430, 5180, 62], [3200, 5120, 78]] }, // + south stall landing
     // Hot spring: fenced deck — enter ONLY via the SW gate stairs,
     // never over the north/east/south fence (round 20). Inside free.
@@ -2133,6 +2134,89 @@ window.E2Frost = (() => {
       drawSprite(g, cam, key, a.x, a.y - bob, w, h, a.flip);
     }
   }
+  /* Round 22: surroundings sea on ALL sides. The painted ground ends at
+     the region rect (x768..6400, y4096..6912) and the normal blue ocean
+     tiles began abruptly with a hard line (user screenshot, east edge).
+     Fix: a superellipse distance-field sea texture (same island shape as
+     buildGrid) drawn over the tiles + ground edge, under all entities:
+     transparent over the island/shore painting, opaque cold teal just
+     off shore (covers every region-edge seam), then colour AND alpha
+     blend smoothly out to the normal blue sea — no lines anywhere.
+     Ice floes + wave sparkles thin out with distance. Swimming already
+     works across the edge (ocean tiles both sides); this is visual. */
+  const SEA = { cx: 3584, cy: 5504, rx: 2620, ry: 1180, smax: 1.72 };
+  const seaS = (x, y) => Math.pow(Math.pow(Math.abs((x - SEA.cx) / SEA.rx), 3.2) +
+    Math.pow(Math.abs((y - SEA.cy) / SEA.ry), 3.2), 1 / 3.2);
+  let seaTex = null;
+  function buildSeaTex() {
+    const W2 = 1024, H2 = 512, c = root.document.createElement('canvas');
+    c.width = W2; c.height = H2;
+    const x2 = c.getContext('2d'), im = x2.createImageData(W2, H2), d = im.data;
+    // colour stops by superellipse distance s: [s, r, g, b, a]
+    const stops = [
+      [0.98, 10, 62, 84, 0],        // over island/shore painting: invisible
+      [1.03, 9, 66, 88, 255],      // cold sea just off shore (covers seam)
+      [1.16, 13, 84, 112, 255],     // cold teal
+      [1.32, 22, 104, 148, 205],    // warming
+      [1.48, 35, 124, 180, 130],    // approaching normal sea blue
+      [1.62, 43, 108, 196, 52],     // normal sea (#2b6cc4) showing through
+      [1.72, 43, 108, 196, 0],      // fully normal sea tiles
+    ];
+    for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) {
+      const wx = SEA.cx + (i / W2 * 2 - 1) * SEA.rx * SEA.smax;
+      const wy = SEA.cy + (j / H2 * 2 - 1) * SEA.ry * SEA.smax;
+      const s = seaS(wx, wy), o = (j * W2 + i) * 4;
+      if (s <= stops[0][0] || s >= stops[stops.length - 1][0]) { d[o + 3] = 0; continue; }
+      let k = 0; while (s > stops[k + 1][0]) k++;
+      const A = stops[k], B = stops[k + 1], t = (s - A[0]) / (B[0] - A[0]);
+      const tt = t * t * (3 - 2 * t); // smoothstep: no banding lines
+      for (let ch = 0; ch < 4; ch++) d[o + ch] = A[ch + 1] + (B[ch + 1] - A[ch + 1]) * tt;
+    }
+    x2.putImageData(im, 0, 0);
+    return c;
+  }
+  // Deterministic floes/sparkles in the cold ring, thinning outward.
+  const FLOES = (() => {
+    let seed = 1234567; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const out = [];
+    for (let n = 0; n < 900; n++) {
+      const a = rnd() * Math.PI * 2, s = 1.07 + Math.pow(rnd(), 1.6) * 0.52; // denser near shore
+      const ca = Math.cos(a), sa = Math.sin(a);
+      // point on superellipse of norm s in direction a
+      const den = Math.pow(Math.pow(Math.abs(ca), 3.2) + Math.pow(Math.abs(sa), 3.2), 1 / 3.2);
+      const x = SEA.cx + ca / den * SEA.rx * s, y = SEA.cy + sa / den * SEA.ry * s;
+      const fade = Math.max(0, 1 - (s - 1.07) / 0.52);
+      out.push({ x, y, s, w: (10 + rnd() * 26) * (0.35 + 0.65 * fade), a: 0.06 + 0.5 * fade * fade, rot: (rnd() - 0.5) * 0.7, spark: rnd() < 0.45 });
+    }
+    return out;
+  })();
+  function drawSea(g, cam, VW, VH, clock) {
+    const bx = SEA.cx - SEA.rx * SEA.smax, by = SEA.cy - SEA.ry * SEA.smax;
+    const bw = SEA.rx * SEA.smax * 2, bh = SEA.ry * SEA.smax * 2;
+    if (cam.x > bx + bw || cam.x + VW < bx || cam.y > by + bh || cam.y + VH < by) return;
+    if (!seaTex) { try { seaTex = buildSeaTex(); } catch (e) { return; } }
+    g.save();
+    g.imageSmoothingEnabled = true;
+    g.drawImage(seaTex, bx - cam.x, by - cam.y, bw, bh);
+    // floes: soft white ellipses, smaller + fainter the further out
+    for (const f of FLOES) {
+      const x = f.x - cam.x, y = f.y - cam.y;
+      if (x < -70 || y < -40 || x > VW + 70 || y > VH + 40) continue;
+      const bob = Math.sin(clock * 0.7 + f.x * 0.01 + f.y * 0.013) * 1.6;
+      g.save(); g.translate(x, y + bob); g.rotate(f.rot);
+      g.fillStyle = 'rgba(235,246,252,' + f.a.toFixed(3) + ')';
+      g.beginPath(); g.ellipse(0, 0, f.w / 2, f.w / 5.2, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(190,220,238,' + (f.a * 0.55).toFixed(3) + ')';
+      g.beginPath(); g.ellipse(f.w * 0.08, f.w * 0.05, f.w / 3.1, f.w / 8, 0, 0, 7); g.fill();
+      g.restore();
+      if (f.spark) { // wave sparkle beside the floe, same thinning fade
+        g.fillStyle = 'rgba(210,240,255,' + (f.a * 0.5).toFixed(3) + ')';
+        g.fillRect(x + f.w * 0.7, y + 5 + bob, 7, 1.6);
+        g.fillRect(x - f.w * 0.85, y - 4 - bob, 5, 1.4);
+      }
+    }
+    g.restore();
+  }
   // Y-sorted custom layer: called from game.js draw() before list.sort.
   function drawList(list, g, cam, VW, VH, clock, room) {
     lastView = { x: cam.x, y: cam.y, w: VW, h: VH };
@@ -2847,7 +2931,7 @@ window.E2Frost = (() => {
   install();
   return {
     CHRISTMAS, install, applyTiles, inFrost, musicKey, nextSong, isFrostSong, boardAt, spot, tick, tickRide,
-    drawList, drawOverlay, ferryActive, ferryProgress, ferrySkip: rideSkip, rideActive, ferryNoSwim, deckBlock, DECKS,
+    drawList, drawOverlay, drawSea, seaS, ferryActive, ferryProgress, ferrySkip: rideSkip, rideActive, ferryNoSwim, deckBlock, DECKS,
     chairliftRiding: () => !!(ride && ride.kind === 'chairlift'),
     bindFerry: c => { if (c) ferryCar = c; }, bindSleds, sleds: () => sledCars, onLakeIce,
     mapXY, mapInv, DW, DH, DY0, AUDIT: activeAudit(), ALL_AUDIT: AUDIT,
