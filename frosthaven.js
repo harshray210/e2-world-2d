@@ -797,7 +797,7 @@ window.E2Frost = (() => {
   const FERRY_FROST = { stand: [2520, 6180], moor: [2320, 6250], dir: 2 };
   const FERRY_PATH = [[3000, 2440], [1800, 3400], [700, 4800], [650, 6100], [1500, 6600], [2320, 6250]];
   const FERRY_DUR = 28;
-  let ferryCar = null, ferryRide = null, ride = null; // ride: husky/chairlift/sled scripted path
+  let ferryCar = null, ferryRide = null, ride = null, sledPark = null; // sledPark: sled left parked at the finish // ride: husky/chairlift/sled scripted path
   const game = () => root.E2Game;
   function banner(big, small, ms) { const g = game(); if (g && g.banner) g.banner(big, small, ms || 2600); }
   let audioCtx = null;
@@ -1398,7 +1398,7 @@ window.E2Frost = (() => {
       ride.t += dt;
       const u = Math.min(1, ride.t / ride.dur), p = pathPoint(ride.path, u);
       P.x = p.x; P.y = p.y; P.dir = heading(p.ix, p.iy); P.mv = true;
-      if (u >= 1) { const done = ride.done; ride = null; P.mv = false; if (done) done(); }
+      if (u >= 1) { const done = ride.done; if (ride.kind === 'sled') sledPark = { x: P.x, y: P.y, east: P.dir === 2 || P.dir === 0 }; ride = null; P.mv = false; if (done) done(); }
       return true;
     }
     return false;
@@ -1488,13 +1488,66 @@ window.E2Frost = (() => {
       list.push({ y: d.y, draw: () => drawSprite(g, cam, 'present-pile', d.x, d.y, 40, 30, false) });
     if (CHRISTMAS && santa.mode !== 'wait' && near(santa.x, santa.y))
       list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, 168, 58, santa.dir > 0) });
-    if (ride && ride.kind === 'husky') {
+    if (ride && ride.kind === 'sled') {
+      // The sled itself under the player for the whole hill ride (this
+      // draw case was missing: the player slid down on nothing). Sprite
+      // front curls point LEFT, seat right-of-centre; flip + offset so
+      // the curls lead and the blanket seat sits under the player.
+      const P = game().P, east = P.dir === 2 || P.dir === 0;
+      list.push({ y: P.y - 1, draw: () => {
+        g.fillStyle = 'rgba(30,45,75,.30)';
+        g.beginPath(); g.ellipse(P.x - cam.x, P.y + 8 - cam.y, 40, 8, 0, 0, 7); g.fill();
+        // snow spray kicked up behind the runners
+        g.fillStyle = 'rgba(255,255,255,.9)';
+        for (let i = 0; i < 14; i++) {
+          const u = (clock * 2.6 + i / 14) % 1, back = east ? -1 : 1;
+          const sx = P.x + back * (26 + u * 44) + Math.sin(i * 7.3) * 7 - cam.x;
+          const sy = P.y + 6 - Math.sin(u * Math.PI) * 16 + (i % 3) * 3 - cam.y;
+          g.beginPath(); g.arc(sx, sy, 2.6 - u * 1.4, 0, 7); g.fill();
+        }
+        drawSprite(g, cam, 'sled', P.x + (east ? -4 : 4), P.y + 8, 70, 52, east);
+      } });
+    }
+    if (sledPark && !(ride && ride.kind === 'sled')) {
       const P = game().P;
-      list.push({ y: P.y - 1, draw: () => drawSprite(g, cam, 'husky-sled', P.x, P.y + 8, 92, 52, P.dir === 1) });
+      if (Math.hypot(P.x - sledPark.x, P.y - sledPark.y) > 260) sledPark = null;
+      else list.push({ y: sledPark.y - 1, draw: () =>
+        drawSprite(g, cam, 'sled', sledPark.x + (sledPark.east ? -4 : 4), sledPark.y + 8, 70, 52, sledPark.east) });
+    }
+    if (ride && ride.kind === 'husky') {
+      // Sprite: dogs face LEFT, sled seat right-of-centre. Flip when
+      // heading east/north (was inverted: team ran backwards) and
+      // offset so the sled seat is under the player, dogs ahead.
+      const P = game().P, east = P.dir === 2 || P.dir === 3;
+      list.push({ y: P.y - 1, draw: () =>
+        drawSprite(g, cam, 'husky-sled', P.x + (east ? 23 : -23), P.y + 8, 110, 50, east) });
     }
     if (ride && ride.kind === 'chairlift') {
       const P = game().P;
-      list.push({ y: P.y - 1, draw: () => drawSprite(g, cam, 'chairlift-chair', P.x, P.y + 16, 44, 72, false) });
+      list.push({ y: P.y - 1, draw: () => drawSprite(g, cam, 'chairlift-chair', P.x, P.y + 24, 44, 72, false) });
+    }
+    if (skiRun) {
+      // Skis + poles under the player for the whole gate run (was
+      // gates only: the player ran the course on foot).
+      const P = game().P, V = [[0, 1], [-1, 0], [1, 0], [0, -1]][P.dir] || [1, 0];
+      list.push({ y: P.y - 1, draw: () => {
+        const px = -V[1], py = V[0];
+        g.lineCap = 'round';
+        for (const s of [-5, 5]) {
+          const bx = P.x + px * s - cam.x, by = P.y + 2 + py * s - cam.y;
+          g.strokeStyle = '#c22f4e'; g.lineWidth = 3.4;
+          g.beginPath();
+          g.moveTo(bx - V[0] * 15, by - V[1] * 15);
+          g.lineTo(bx + V[0] * 17, by + V[1] * 17);
+          g.lineTo(bx + V[0] * 21, by + V[1] * 21 - 4); // upturned tip
+          g.stroke();
+          g.strokeStyle = 'rgba(40,50,70,.85)'; g.lineWidth = 1.8; // pole
+          g.beginPath();
+          g.moveTo(bx + px * 6, by - 16);
+          g.lineTo(bx + px * 9 - V[0] * 8, by + 1 - V[1] * 8);
+          g.stroke();
+        }
+      } });
     }
     // Ambient chairlift chairs gliding the cable.
     for (let i = 0; i < 3; i++) {

@@ -191,3 +191,18 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   walkable 80% at 12px outside painted bbox, remaining ring blocks are
   adjacent visible buildings/fences/water; own-building invisible
   margin 0 by construction), path centrelines 0/1851 blocked, BFS 99.7%.
+
+## Round 8 (2026-12-22) — ride vehicles visible
+- Sled hill: the sled vehicle was never drawn during the ride
+  (drawList had husky/chairlift cases, no sled case) — player slid
+  down on nothing. Now the sled sprite rides under the player the
+  whole run (front curls leading, blanket seat under player, contact
+  shadow, snow spray behind the runners) and stays parked at the
+  Mirror Lake finish until the player walks away.
+- Husky sled: flip was inverted (team faced backward heading east)
+  and the player stood beside the sled; flip + offset fixed so dogs
+  lead and the sled seat is under the player.
+- Ski gates: red skis + poles now drawn under the player for the
+  whole run (was gates only). Chairlift seat lowered to player legs.
+- Ferry: engine-drawn vehicle (art.js ferry set), unchanged.
+  Proof: verify/rides-shot.js before/after screenshots per ride.
