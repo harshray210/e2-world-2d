@@ -56,11 +56,17 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
 - `music-frost`: original NES-chiptune snow theme (permanent).
 - Christmas event = THREE zone songs, island x-range divided in thirds
   (config: `FROST_MUSIC` at the top of `frosthaven.js`):
-  left x<2645 `music-frostx-carol` **Carol of the Bells** (traditional
-  Shchedryk melody, piano-style voicing, no vocals — NOT the Lindsey
-  Stirling version); middle 2645<=x<4523 `music-frostx` **"Last
-  Christmas" instrumental Mario/NES edit**; right x>=4523
-  `music-frostx-snowman` **Sia "Snowman" instrumental**. All NES-palette
+  left x<2645 `music-frostx-carol` **Carol of the Bells — the POPULAR
+  classic piano version**: famous Bb-A-Bb-G ostinato in G minor 3/4 as
+  the loudest line from bar 1, descending G-F-Eb-D bass, layers build,
+  no vocals (round-4 re-transcription; the previous render used a wrong
+  ostinato and was unrecognizable); middle 2645<=x<4523 `music-frostx`
+  **"Last Christmas" instrumental Mario/NES edit**; right x>=4523
+  `music-frostx-snowman` **Sia "Snowman" popular instrumental,
+  best-part loop**: original Db major 6/8, opens with the famous piano
+  figure F-Ab-Db-F, then "Don't cry, snowman" + chorus hooks
+  ("I want you to know...", "Let's go below zero", "My snowman and me")
+  with the real chord sequence. All NES-palette
   synth renders, seamless loops, -14 LUFS, crossfade via music.js at
   volume 0.32. Interiors keep the last outdoor zone's song.
 - Santa flyby sound (Christmas only): sleigh bells + ONE synthesized
@@ -134,3 +140,24 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   fireplace fire, kitchen, dining; furniture solids, EXIT door + button.
 - Interiors at player scale: bakery rebuilt top-down, all rooms charScale
   1.8-2.0 (E2 house-room style), furniture blocks at footprint.
+
+## Round 4 (2026-12-22)
+- Songs re-transcribed for recognizability (see Music above); standalone
+  MP3s in the build workspace `music/nes-frosthaven-carol.mp3` +
+  `music/nes-frosthaven-snowman.mp3` for listening before pulling.
+- NO FADING, EVER: proximity fade code (arch/tree/lamps) deleted
+  entirely. Nothing on Frosthaven becomes transparent; depth-sort only,
+  opaque art occludes naturally like E2.
+- Body-blocking: whole-island walkability audit (8px grid, overlay,
+  route pinch points, building rings, path centrelines). Before: 101
+  blocked path-centreline samples, 301 low-clearance, sealed pocket
+  behind clock tower. Fixes: path-corridor clip (no small/medium solid
+  may block a 40px road corridor; AUDIT list is the single source
+  install() pushes), hotel/pinewood/dock/penguin/pond path reroutes,
+  building rects 94%x98% -> 86%x88% (yards open, roofs still blocked),
+  mast/pole solids to base only, frozen path crossings over shallow
+  water, duplicate arch posts deleted, gingerbread house moved out of
+  the cottage rect, district centres moved out of solids. After:
+  0 blocked centreline samples (both Christmas modes), low-clearance
+  301 -> 21, no sealed pockets, building ring median 77% walkable,
+  BFS 99.9% reachable both modes.

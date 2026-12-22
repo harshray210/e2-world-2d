@@ -64,9 +64,9 @@ window.E2Frost = (() => {
     christmas: CHRISTMAS,               // follows the switch above
     defaultTrack: 'frost',              // permanent theme (Christmas off)
     zones: [                            // left -> right, untilX exclusive
-      { untilX: 2645, track: 'frostx-carol',   name: 'Carol of the Bells (traditional, piano)' },
+      { untilX: 2645, track: 'frostx-carol',   name: 'Carol of the Bells (popular classic piano, Bb-A-Bb-G ostinato)' },
       { untilX: 4523, track: 'frostx',         name: 'Last Christmas (NES edit)' },
-      { untilX: 6401, track: 'frostx-snowman', name: 'Snowman — Sia (instrumental)' },
+      { untilX: 6401, track: 'frostx-snowman', name: 'Snowman — Sia (popular instrumental, chorus best-part loop, Db 6/8)' },
     ],
     santaSound: { enabled: true, audibleDist: 1150, fullDist: 340,
                   hohoDist: 760, bellEverySec: 0.42, volume: 0.9 },
@@ -98,27 +98,25 @@ window.E2Frost = (() => {
   // tile grid as PATH so walking, NPC streets and any vehicle agree.
   const CENTRE = {
     dock: [2520, 6180], harbour: [2900, 5980], town: [2880, 4920], hotel: [4280, 5020],
-    pinewood: [4550, 5920], lake: [5600, 6020], cave: [6100, 5920], peaks: [5720, 4880],
-    igloo: [1550, 5920], penguin: [1780, 5045], lighthouse: [1960, 4655],
+    pinewood: [4550, 6020], lake: [5600, 6020], cave: [6100, 5920], peaks: [5720, 4880],
+    igloo: [1550, 5920], penguin: [1780, 5045], lighthouse: [1960, 4740],
   };
   // Centreline of every segment is walkable ground (round-3 audit: paths
   // previously ran through the research station, woodcutter cabin, moored
   // boats, cottages and the ice-cave cliff — invisible blocks on roads).
   const PATHS = [
-    [[2528, 6176], [2640, 6096]],
-    [[2640, 6096], [2784, 6032]],
+    [[2528, 6176], [2700, 6100]],
+    [[2700, 6100], [2784, 6032]],
     [[2784, 6032], [2885, 6050]], [[2885, 6050], [2896, 5984]],
     [[2896, 5984], [2880, 5450]],
     [[2880, 5450], [2880, 4928]],
     [[2880, 4928], [3840, 4944]],
-    [[3840, 4944], [4064, 4944]],
-    [[4064, 4944], [4192, 5008]],
-    [[4192, 5008], [4400, 5008]],
-    [[4400, 5008], [4528, 5008]],
+    [[3840, 4944], [4528, 4944]],
+    [[4528, 4944], [4528, 5008]],
     [[4528, 5008], [4550, 5150]], [[4550, 5150], [4464, 5888]],
     [[4464, 5888], [4400, 6000]],
-    [[4400, 6000], [4752, 5952]],
-    [[4752, 5952], [5584, 6000]],
+    [[4400, 6000], [4752, 6048]],
+    [[4752, 6048], [5584, 6000]],
     [[5584, 6000], [5600, 6016]],
     [[5600, 6016], [6000, 6048]],
     [[6000, 6048], [6080, 6048]],
@@ -140,10 +138,12 @@ window.E2Frost = (() => {
     [[1856, 5440], [1936, 5280]],
     [[1936, 5280], [1776, 5040]],
     [[1776, 5040], [1856, 5040]],
-    [[1856, 5040], [1936, 4992]],
-    [[1936, 4992], [1968, 4816]],
-    [[1776, 5040], [2448, 5024]],
-    [[2448, 5024], [2688, 4960]],
+    [[1856, 5040], [1920, 5064]],
+    [[1920, 5064], [1984, 4920]],
+    [[1984, 4920], [1968, 4816]],
+    [[1776, 5040], [2400, 5112]],
+    [[2400, 5112], [2688, 5112]],
+    [[2688, 5112], [2688, 4960]],
     [[2688, 4960], [2880, 4928]],
     [[5150, 5780], [5350, 5980]],
   ];
@@ -194,7 +194,7 @@ window.E2Frost = (() => {
       // Frozen sea-ice crossing Igloo Village -> harbour (the direct road
       // was interrupted by sea tiles: "some roads aren't letting me go").
       if ((segDist(x, y, [1650, 6060], [2450, 6080]) < 44 || segDist(x, y, [2450, 6080], [2900, 5980]) < 44) && g[i] <= K.LAKE && x > 1600) g[i] = K.SNOW;
-      for (const [a, b] of PATHS) if (segDist(x, y, a, b) < 30 && g[i] > K.LAKE) g[i] = K.PATH;
+      for (const [a, b] of PATHS) { const pd = segDist(x, y, a, b); if (pd < 22 || (pd < 30 && g[i] > K.LAKE)) g[i] = K.PATH; } // centre band carves frozen crossings over shallow water
     }
     // Harbour dock channel stays boat water right up to the planks.
     for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
@@ -319,8 +319,7 @@ window.E2Frost = (() => {
     },
     harbour: {
       solids: [
-        [1170, 310, 470, 330, 'harbour store cottage'], [850, 460, 44, 190, 'welcome arch post west'],
-        [1070, 490, 44, 190, 'welcome arch post east'], [280, 610, 310, 180, 'moored fishing boat'],
+        [1170, 310, 470, 330, 'harbour store cottage'], [280, 610, 310, 180, 'moored fishing boat'],
         [540, 690, 230, 130, 'moored rowing boat'], [1640, 300, 190, 130, 'harbour crates'],
         [700, 90, 90, 280, 'harbour pines north'], [1720, 430, 100, 320, 'harbour pines east'],
         [1480, 700, 190, 20, 'harbour fence south'],
@@ -337,7 +336,7 @@ window.E2Frost = (() => {
         [640, 430, 60, 220, 'pinewood pine centre'], [900, 120, 60, 240, 'pinewood pine north'],
         [1130, 260, 60, 220, 'pinewood pine cabin west'], [1780, 300, 70, 260, 'pinewood pine east'],
         [1560, 700, 60, 220, 'pinewood pine SE'], [620, 760, 60, 220, 'pinewood pine south'],
-        [820, 590, 90, 60, 'tree stumps'], [1620, 470, 150, 80, 'log pile'],
+        [820, 590, 90, 60, 'tree stumps'], [1620, 420, 150, 70, 'log pile'],
       ],
       doors: [],
       spots: [
@@ -347,7 +346,7 @@ window.E2Frost = (() => {
     lake: {
       solids: [
         [690, 20, 230, 150, 'lake cottage west'], [890, 30, 250, 160, 'lake cottage centre'],
-        [1070, 80, 270, 180, 'lake cottage east'], [1410, 170, 190, 430, 'ice cave cliff west'],
+        [1070, 80, 270, 180, 'lake cottage east'], [1410, 170, 145, 430, 'ice cave cliff west'],
         [1710, 170, 320, 430, 'ice cave cliff east'], [1590, 170, 170, 170, 'ice cave cliff top'],
         [870, 210, 210, 140, 'ice sculptures'], [675, 785, 90, 50, 'lake bench'],
         [180, 480, 70, 240, 'lake pine west'], [1682, 678, 36, 36, 'lake pine east trunk'],
@@ -484,7 +483,8 @@ window.E2Frost = (() => {
       return [Math.round(x + w / 2 - 20), y + h - 46, 40, 46, label];
     }
     if (/arch post/.test(L)) return [x, y + h - 48, w, 48, label]; // post base only
-    if (/fence|mast|pole|bench/.test(L)) return s.slice();
+    if (/mast|pole/.test(L)) return [x, y + h - 36, w, 36, label]; // pole base only
+    if (/fence|bench/.test(L)) return s.slice();
     if (/cliff|glacier/.test(L)) return [x, Math.round(y + h * 0.45), w, Math.round(h * 0.55), label];
     if (/covered bridge/.test(L)) { // bridge deck corridor stays open; only south rail/base blocks
       return [x, Math.round(y + h * 0.82), w, Math.round(h * 0.18), label];
@@ -496,10 +496,10 @@ window.E2Frost = (() => {
       return [Math.round(x + w * 0.06), Math.round(y + h * 0.45), Math.round(w * 0.88), Math.round(h * 0.55), label];
     }
     if (/cottage|house|lodge|hotel|station|cabin|igloo|hut|hall|bakery|tower|observatory|workshop|shed|lighthouse/.test(L)) {
-      // FULL painted footprint incl. roof projection: shrinking to the wall
-      // base let players walk onto roofs from behind (playtest round 2).
-      // Rects are authored tight to the painting, so yards/roads stay open.
-      return [Math.round(x + w * 0.03), Math.round(y + h * 0.02), Math.round(w * 0.94), Math.round(h * 0.98), label];
+      // Painted footprint incl. roof projection, inset 7%/6% (round 4):
+      // 94%x98% ate yards/surroundings (24 props swallowed inside rects,
+      // ring audit); 86%x88% keeps roofs unwalkable, surroundings open.
+      return [Math.round(x + w * 0.07), Math.round(y + h * 0.06), Math.round(w * 0.86), Math.round(h * 0.88), label];
     }
     if (/boat|snowmobile|cargo sled/.test(L)) {
       return [Math.round(x + w * 0.12), Math.round(y + h * 0.45), Math.round(w * 0.76), Math.round(h * 0.5), label];
@@ -537,7 +537,7 @@ window.E2Frost = (() => {
     ['christmas-tree', 2760, 5060, 130, 190, 44, 30, 'giant town Christmas tree', 1],
     ['christmas-tree', 4450, 5180, 96, 140, 34, 24, 'hotel Christmas tree', 1],
     ['christmas-tree', 1600, 6080, 84, 124, 30, 22, 'igloo Christmas tree', 1],
-    ['gingerbread-house', 3380, 4780, 150, 140, 110, 60, 'gingerbread house', 1],
+    ['gingerbread-house', 3550, 4900, 150, 140, 110, 60, 'gingerbread house', 1],
     ['market-stall', 3050, 5080, 110, 96, 62, 28, 'Christmas market stall', 1],
     ['market-stall', 3180, 5150, 110, 96, 62, 28, 'Christmas market stall 2', 1],
     ['nutcracker', 4200, 5080, 44, 92, 24, 20, 'nutcracker hotel door west', 1],
@@ -561,15 +561,51 @@ window.E2Frost = (() => {
   ];
 
 
+  /* Path-corridor clip (round 4): no small/medium solid may block a road.
+     Solids intersecting a 40px corridor around any PATHS centreline are
+     split around corridor sample boxes; the object still blocks beside
+     the road, the road itself is always walkable. Buildings (large) are
+     rerouted/shrunk instead, never clipped. */
+  const CORRIDOR_BOXES = [];
+  for (const [a, b] of PATHS) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let d = 0; d <= L; d += 16) {
+      const x = a[0] + (b[0] - a[0]) * d / L, y = a[1] + (b[1] - a[1]) * d / L;
+      CORRIDOR_BOXES.push([x - 20, y - 20, 40, 40]);
+    }
+  }
+  function clipRect(r, box) {
+    const [bx, by, bw, bh] = box;
+    if (r.x >= bx + bw || r.x + r.w <= bx || r.y >= by + bh || r.y + r.h <= by) return [r];
+    const out = [];
+    if (r.x < bx) out.push({ ...r, w: bx - r.x });
+    if (r.x + r.w > bx + bw) out.push({ ...r, x: bx + bw, w: r.x + r.w - bx - bw });
+    const mx = Math.max(r.x, bx), mw = Math.min(r.x + r.w, bx + bw) - mx;
+    if (mw > 0 && r.y < by) out.push({ ...r, x: mx, w: mw, h: by - r.y });
+    if (mw > 0 && r.y + r.h > by + bh) out.push({ ...r, x: mx, w: mw, y: by + bh, h: r.y + r.h - by - bh });
+    return out.filter(q => q.w >= 4 && q.h >= 4);
+  }
+  function corridorClip(rect) {
+    if (rect.w > 180 || rect.h > 110) return [rect]; // buildings/cliffs: not clipped
+    let rects = [rect];
+    for (const box of CORRIDOR_BOXES) {
+      if (box[0] > rect.x + rect.w || box[0] + 40 < rect.x || box[1] > rect.y + rect.h || box[1] + 40 < rect.y) continue;
+      rects = rects.flatMap(r => clipRect(r, box));
+      if (!rects.length) break;
+    }
+    return rects;
+  }
   // Labelled audit of EVERY solid rect we add (world px), for verification.
+  // This list is the single source install() pushes into the game.
   const AUDIT = [];
   for (const id in PANEL_DATA) for (const [x, y, w, h, label] of PANEL_DATA[id].solids.map(baseRect)) {
     const [wx, wy] = at(id, x, y);
-    AUDIT.push({ label: id + ': ' + label, x: wx, y: wy, w: Math.round(w * PK), h: Math.round(h * PK), panel: id });
+    for (const r of corridorClip({ label: id + ': ' + label, x: wx, y: wy, w: Math.round(w * PK), h: Math.round(h * PK), panel: id }))
+      AUDIT.push(r);
   }
-  for (const s of SPRITES) if (s[5]) AUDIT.push({
-    label: 'sprite: ' + s[7], x: Math.round(s[1] - s[5] / 2), y: s[2] - s[6], w: s[5], h: s[6], christmas: !!s[8],
-  });
+  for (const s of SPRITES) if (s[5])
+    for (const r of corridorClip({ label: 'sprite: ' + s[7], x: Math.round(s[1] - s[5] / 2), y: s[2] - s[6], w: s[5], h: s[6], christmas: !!s[8] }))
+      AUDIT.push(r);
   for (const a of ARCH_POSTS) AUDIT.push({ label: a.label, x: a.x - a.w / 2, y: a.y - a.h, w: a.w, h: a.h, christmas: a.christmas });
   const activeAudit = () => AUDIT.filter(a => !a.christmas || CHRISTMAS);
   function solidAt(x, y) {
@@ -941,16 +977,18 @@ window.E2Frost = (() => {
       W.SCENES.push({
         id: 'frost-' + id, img: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
         x: PANELS[id][0], y: PANELS[id][1], w: PW, h: PH, ref: REF.slice(), nodecal: true,
-        solids: d.solids.map(s => baseRect(s).slice(0, 4)), doors: d.doors, spots: d.spots,
+        // solids from AUDIT (corridor-clipped), converted world -> ref px
+        solids: AUDIT.filter(a => a.panel === id).map(a => [
+          Math.round((a.x - PANELS[id][0]) / PK), Math.round((a.y - PANELS[id][1]) / PK),
+          Math.round(a.w / PK), Math.round(a.h / PK)]),
+        doors: d.doors, spots: d.spots,
       });
     }
     // Custom-sprite solids ride a transparent scene (grounds draw skips it:
     // no image). applyTiles runs after the SCENES tile pass, so this rect
     // cannot grass-over the coast/lake tile truth.
-    const propSolids = activeSprites().filter(s => s[5] && s[1] >= X0 && s[1] < X1)
-      .map(s => [Math.round(s[1] - s[5] / 2) - X0, s[2] - s[6] - Y0, s[5], s[6]])
-      .concat(ARCH_POSTS.filter(a => !a.christmas || CHRISTMAS)
-        .map(a => [Math.round(a.x - a.w / 2) - X0, a.y - a.h - Y0, a.w, a.h]));
+    const propSolids = activeAudit().filter(a => !a.panel)
+      .map(a => [Math.round(a.x) - X0, Math.round(a.y) - Y0, Math.round(a.w), Math.round(a.h)]);
     W.SCENES.push({ id: 'frost-props', img: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', /* 1px transparent: solids only, draws nothing */ x: X0, y: Y0, w: TW * T, h: TH * T,
       ref: [TW * T, TH * T], nodecal: true, solids: propSolids, doors: [], spots: [] });
     for (const p of PLACES) W.PLACES.push(p.slice());
@@ -1273,26 +1311,16 @@ window.E2Frost = (() => {
     const im = imgCache[key];
     return im && im.complete && im.naturalWidth > 0 ? im : null;
   }
-  function drawSprite(g, cam, key, x, yBottom, w, h, flip, alpha) {
+  function drawSprite(g, cam, key, x, yBottom, w, h, flip) { // NO alpha param: nothing on Frosthaven ever fades (round-4 user rule)
     const im = spriteImg(key); if (!im) return;
     g.imageSmoothingEnabled = true;
-    if (alpha !== undefined && alpha < 1) { g.save(); g.globalAlpha = alpha; }
     if (flip) { g.save(); g.translate(x - cam.x, 0); g.scale(-1, 1);
       g.drawImage(im, -w / 2, yBottom - h - cam.y, w, h); g.restore(); }
     else g.drawImage(im, x - w / 2 - cam.x, yBottom - h - cam.y, w, h);
-    if (alpha !== undefined && alpha < 1) g.restore();
     g.imageSmoothingEnabled = false;
   }
-  // Tall dressing (arches, giant tree, pines, lamps) fades when the player
-  // walks behind it, so the player never vanishes inside a pillar/tree.
-  function tallFade(x, yBottom, w, h) {
-    const P = game() && game().P; if (!P || h < 70) return 1;
-    // Only when the player is genuinely behind/under the object (north of
-    // its base line and within its body) — standing nearby in front or
-    // beside it must look solid (playtest: arch went see-through nearby).
-    const behind = P.y < yBottom - 34 && P.y > yBottom - h * 0.72 && Math.abs(P.x - x) < Math.min(30, w * 0.2);
-    return behind ? 0.62 : 1;
-  }
+  // Tall dressing (arch, giant tree, pines, lamps) NEVER fades:
+  // depth-sort only, opaque art occludes naturally (E2 behaviour).
   function drawAnimal(g, cam, a, clock) {
     // Walk-cycle frame from leg phase (assets sprite-<key>-f0..f3 if packed,
     // else the single sprite with procedural leg-swing shear + bob).
@@ -1330,7 +1358,7 @@ window.E2Frost = (() => {
     const near = (x, y) => x > cam.x - 220 && x < cam.x + VW + 220 && y > cam.y - 260 && y < cam.y + VH + 220;
     for (const s of activeSprites()) {
       if (!near(s[1], s[2])) continue;
-      list.push({ y: s[2], draw: () => drawSprite(g, cam, s[0], s[1], s[2], s[3], s[4], false, tallFade(s[1], s[2], s[3], s[4])) });
+      list.push({ y: s[2], draw: () => drawSprite(g, cam, s[0], s[1], s[2], s[3], s[4], false) });
     }
     if (state.snowman && near(2650, 5180))
       list.push({ y: 5180, draw: () => drawSprite(g, cam, 'snowman', 2650, 5180, 52, 66, false) });
@@ -1500,7 +1528,7 @@ window.E2Frost = (() => {
     data: () => ({ panels: PANELS, panelData: PANEL_DATA, folk: CHRISTMAS ? FOLK.concat(FOLK_XMAS) : FOLK,
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
-    buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, state: () => state,
+    buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, state: () => state,
     debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, musicZone: lastMusicZone, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; },
     TX0, TY0, TW, TH, X0, Y0, X1, Y1, FROST_MUSIC, musicZoneForX,
