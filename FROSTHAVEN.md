@@ -350,3 +350,23 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   oscillator/chiptune character. Applies to flyby, landing and bear
   rescue. Demo: music/santa-hoho-realistic-demo.mp3 (bells + ho-ho).
   frosthaven.js v16.
+
+## Round 14 (2026-12-22): animals as game graphics, not photo stickers
+- User: animals looked like real-image stickers. ALL species redrawn
+  code-drawn in E2 character style (tools/make-game-animals.py):
+  chunky silhouette, dark outline, flat shading, big readable eye,
+  contact shadow. Polar bear (walk + separate gallop frames for the
+  encounter), white arctic fox (bushy-tail trot), white husky (red
+  harness, curled tail), penguin (waddle, flipper sway) + chick,
+  seal (inchworm bounce), reindeer (antlers, bell collar), snow hare
+  (hop cycle, ear sweep), snowy owl (perch, wing flap + blink),
+  robin (hop/flap), whale tail (sway + splash). Husky sled team and
+  Santa's sleigh (game-style reindeer + Santa) redrawn to match.
+- 4-frame cycles, leg motion tied to ground covered, facing flips,
+  depth sorting unchanged; owl/robin/whale animate in place.
+  Bear encounter choreography unchanged (gallop frames while
+  charging/fleeing). frosthaven.js v17, assets v13.
+- Proof: verify/r14-animals.js ALL PASS (60 animal assets decode,
+  every species on screen beside player, 59fps, 0 pageerrors) +
+  r13 bear test ALL PASS + contact sheet
+  assets-final/sprites/anim/game-animals-contact-sheet.png.

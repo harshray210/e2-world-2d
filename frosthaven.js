@@ -877,16 +877,16 @@ window.E2Frost = (() => {
   // Ambient animals: [sprite, homeX, homeY, range, speed, height, name]
   const ANIMALS = [
     ['penguin', 1650, 5150, 70, 14, 38, 'penguin'], ['penguin', 1720, 5200, 70, 13, 38, 'penguin'],
-    ['penguin', 1580, 5220, 60, 15, 36, 'penguin'], ['penguin', 1760, 5110, 70, 14, 37, 'penguin'], ['seal', 1450, 5350, 50, 8, 30, 'seal'], ['seal', 2050, 5250, 60, 8, 30, 'seal'],
-    ['reindeer', 4750, 5920, 110, 18, 46, 'reindeer'], ['reindeer', 4880, 5980, 110, 17, 46, 'reindeer'],
-    ['reindeer', 4620, 6020, 100, 16, 44, 'reindeer'],
-    ['arctic-fox', 4200, 6050, 130, 30, 27, 'fox'],  // round 6: standing fox (was sitting/sliding), 384x252
-    ['snow-hare', 3300, 5250, 90, 34, 26, 'hare'],
-    ['snow-hare', 5000, 5650, 90, 34, 26, 'hare'], ['snowy-owl', 3350, 4650, 8, 4, 28, 'owl'],
+    ['penguin', 1580, 5220, 60, 15, 36, 'penguin'], ['penguin', 1760, 5110, 70, 14, 37, 'penguin'], ['seal', 1450, 5350, 50, 8, 36, 'seal'], ['seal', 2050, 5250, 60, 8, 36, 'seal'],
+    ['reindeer', 4750, 5920, 110, 18, 56, 'reindeer'], ['reindeer', 4880, 5980, 110, 17, 56, 'reindeer'],
+    ['reindeer', 4620, 6020, 100, 16, 54, 'reindeer'],
+    ['arctic-fox', 4200, 6050, 130, 30, 36, 'fox'],  // round 14: game-sprite white fox, bushy tail trot
+    ['snow-hare', 3300, 5250, 90, 34, 34, 'hare'],
+    ['snow-hare', 5000, 5650, 90, 34, 34, 'hare'], ['snowy-owl', 3350, 4650, 8, 4, 38, 'owl'],
     ['polar-bear', 5200, 4520, 90, 10, 56, 'polar bear'],
-    ['husky-dog', 1380, 5980, 45, 20, 36, 'husky'], ['husky-dog', 1480, 6020, 45, 20, 36, 'husky'],  // round 6: white standing husky, 384x300
-    ['robin', 2960, 4880, 80, 40, 20, 'robin'], ['robin', 4350, 4950, 80, 40, 20, 'robin'],
-    ['whale-tail', 1050, 4750, 0, 0, 54, 'whale'],
+    ['husky-dog', 1380, 5980, 45, 20, 42, 'husky'], ['husky-dog', 1480, 6020, 45, 20, 42, 'husky'],  // round 14: game-sprite white husky, red harness
+    ['robin', 2960, 4880, 80, 40, 26, 'robin'], ['robin', 4350, 4950, 80, 40, 26, 'robin'],
+    ['whale-tail', 1050, 4750, 0, 0, 62, 'whale'],
   ];
   const LIGHT_STRINGS = [
     [[2620, 4920], [2880, 4860], [3140, 4920]], [[4050, 4960], [4280, 4900], [4510, 4960]],
@@ -1879,8 +1879,13 @@ window.E2Frost = (() => {
   function drawAnimal(g, cam, a, clock) {
     // Walk-cycle frame from leg phase (assets sprite-<key>-f0..f3 if packed,
     // else the single sprite with procedural leg-swing shear + bob).
-    const fr = a.moving ? Math.floor(a.phase) % 4 : 0;
-    let key = a.key, im = spriteImg(a.key + '-f' + fr);
+    // Round 14 game sprites: bear gallop frames while charging/fleeing;
+    // owl/robin/whale animate in place (flap/blink, hop, tail sway).
+    const idleAnim = a.key === 'snowy-owl' || a.key === 'robin' || a.key === 'whale-tail';
+    const fr = a.moving ? Math.floor(a.phase) % 4
+      : idleAnim ? Math.floor(clock * 2.2 + a.hx) % 4 : 0;
+    let key = a.key, im = (a.gallop && a.moving) ? spriteImg(a.key + '-g' + fr) : null;
+    if (im) key = a.key + '-g' + fr; else im = spriteImg(a.key + '-f' + fr);
     if (im) key = a.key + '-f' + fr; else im = spriteImg(a.key);
     if (!im) return;
     const aspect = im.naturalWidth / im.naturalHeight;
@@ -1888,9 +1893,9 @@ window.E2Frost = (() => {
     const bob = a.key === 'whale-tail' ? Math.sin(clock * 1.4) * 5
       : a.gallop && a.moving ? Math.abs(Math.sin(a.phase * Math.PI / 2)) * 4.6
       : a.moving ? Math.abs(Math.sin(a.phase * Math.PI / 2)) * 2.2 : Math.sin(clock * 2 + a.hx) * 0.5;
-    // contact shadow grounds the animal (no sticker float)
-    g.fillStyle = 'rgba(30,45,75,.28)';
-    g.beginPath(); g.ellipse(a.x - cam.x, a.y - cam.y + 1, w * 0.36, Math.max(2.5, h * 0.07), 0, 0, 7); g.fill();
+    // contact shadow grounds the animal (no sticker float; whale is in water)
+    if (a.key !== 'whale-tail') { g.fillStyle = 'rgba(30,45,75,.28)';
+    g.beginPath(); g.ellipse(a.x - cam.x, a.y - cam.y + 1, w * 0.36, Math.max(2.5, h * 0.07), 0, 0, 7); g.fill(); }
     if (im === spriteImg(a.key) && a.moving && a.key !== 'robin') {
       // procedural leg swing: shear the lower third alternately
       const swing = Math.sin(a.phase * Math.PI / 2) * 3;
