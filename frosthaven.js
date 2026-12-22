@@ -183,13 +183,14 @@ window.E2Frost = (() => {
   const PANEL_DATA = {
     penguin: {
       solids: [
-        [1620, 150, 300, 190, 'lighthouse and keeper house'], [1480, 300, 470, 190, 'lighthouse rock cliff'],
+        [1560, 10, 400, 320, 'lighthouse and keeper house'],
+        [1480, 300, 175, 190, 'lighthouse rock cliff west'], [1790, 300, 165, 190, 'lighthouse rock cliff east'],
         [1270, 460, 310, 180, 'penguin cottage west'], [1410, 555, 310, 180, 'penguin cottage east'],
         [880, 750, 280, 160, 'dock hut'], [1170, 215, 26, 26, 'flag pole base'],
         [1030, 140, 330, 18, 'cliff fence north'], [820, 560, 190, 90, 'black shore rocks'],
         
       ],
-      doors: [],
+      doors: [[1720, 445, 'frost-lighthouse', 'Penguin Point Lighthouse']],
       spots: [
         [1020, 820, 52, 'Stand on', 'Penguin Point dock', 'me', ['Icebergs, seals, and the whole grey sea. The lighthouse keeps watch over all of it.'], null, null, 'frost_photo'],
         [1500, 430, 48, 'Look up at', 'the lighthouse', 'me', ['Red and white stripes, a warm lamp, and stairs the keeper swears keep him young.'], null, null, 'frost_quest_hint'],
@@ -197,7 +198,7 @@ window.E2Frost = (() => {
     },
     town: {
       solids: [
-        [420, 100, 390, 310, 'bakery (red roof)'], [320, 420, 330, 270, 'town cottage south-west'],
+        [420, 100, 390, 310, 'bakery (red roof)'], [320, 420, 275, 270, 'town cottage south-west'],
         [900, 30, 200, 330, 'clock tower'], [1060, 250, 300, 230, 'town hall'],
         [690, 370, 190, 140, 'market stall (red awning)'], [850, 350, 170, 130, 'market stall (blue awning)'],
         [1170, 370, 190, 140, 'market stall (green awning)'], [1270, 460, 200, 140, 'market stall (striped awning)'],
@@ -245,7 +246,7 @@ window.E2Frost = (() => {
         [350, 140, 250, 180, 'igloo north-west'], [550, 70, 290, 200, 'igloo north'],
         [1170, 220, 530, 310, 'research station'], [350, 480, 390, 150, 'husky kennel fence'],
         [725, 445, 200, 90, 'cargo sled'], [1070, 290, 34, 130, 'weather mast'],
-        [1310, 510, 170, 90, 'snowmobile'], [1580, 430, 120, 80, 'fuel barrels'],
+        [1440, 560, 170, 90, 'snowmobile'], [1580, 430, 120, 80, 'fuel barrels'],
       ],
       doors: [[760, 560, 'frost-igloo', 'Igloo Home'], [1320, 545, 'frost-station', 'Aurora Research Station']],
       spots: [
@@ -259,7 +260,7 @@ window.E2Frost = (() => {
         [1070, 490, 44, 190, 'welcome arch post east'], [280, 610, 310, 180, 'moored fishing boat'],
         [540, 690, 230, 130, 'moored rowing boat'], [1640, 300, 190, 130, 'harbour crates'],
         [700, 90, 90, 280, 'harbour pines north'], [1720, 430, 100, 320, 'harbour pines east'],
-        [1180, 700, 330, 20, 'harbour fence south'],
+        [1480, 700, 190, 20, 'harbour fence south'],
       ],
       doors: [[1380, 655, 'frost-workshop', CHRISTMAS ? 'Toy Workshop' : 'Harbour Store']],
       spots: [
@@ -307,11 +308,11 @@ window.E2Frost = (() => {
       [260, 150, 44, 44, 'pine trunk NW'], [1720, 110, 44, 44, 'pine trunk NE'],
       [600, 540, 30, 30, 'street lamp base west'], [1500, 540, 30, 30, 'street lamp base east'],
       [1060, 730, 30, 30, 'street lamp base bridge'], [340, 600, 30, 30, 'lamp base pond path'],
-      [640, 480, 70, 50, 'barrels by red stall'], [1280, 580, 70, 50, 'barrels by striped stall'],
-      [540, 420, 80, 50, 'crates by bakery'], [680, 320, 90, 50, 'woodpile by bakery'],
+      [610, 505, 60, 40, 'barrels by red canopy'], [1280, 580, 70, 50, 'barrels by striped stall'],
+      [495, 420, 60, 50, 'crates by bakery'], [680, 320, 90, 50, 'woodpile by bakery'],
       [620, 630, 110, 60, 'market cart by pond'], [500, 750, 190, 26, 'pond fence west'],
       [740, 720, 170, 26, 'pond fence east'], [1210, 840, 110, 60, 'river rocks'],
-      [830, 290, 36, 36, 'signpost base square'], [1620, 760, 90, 50, 'dock crates east'],
+      [830, 290, 36, 36, 'signpost base square'], [1620, 790, 70, 34, 'dock crates east'],
       [420, 560, 80, 50, 'bush planter SW cottage'], [1560, 470, 90, 50, 'woodpile east cottage'],
     ],
     harbour: [
@@ -337,7 +338,7 @@ window.E2Frost = (() => {
       [740, 610, 60, 44, 'tree stump centre2'], [1160, 340, 110, 50, 'log pile cabin west'],
       [1220, 420, 120, 54, 'logs cabin south'], [1010, 360, 190, 26, 'fence cabin path'],
       [1220, 520, 34, 34, 'lantern post base'], [800, 740, 34, 34, 'lantern post base south'],
-      [1310, 540, 100, 54, 'boulders east path'], [600, 840, 110, 54, 'rocks south bank'],
+      [1310, 610, 60, 30, 'boulders east path'], [600, 840, 110, 54, 'rocks south bank'],
       [340, 810, 150, 40, 'fallen log SW'], [980, 640, 90, 44, 'bridge rocks'],
       [1500, 300, 70, 50, 'barrel by cabin'], [860, 180, 90, 50, 'rocks north bank'],
     ],
@@ -421,8 +422,20 @@ window.E2Frost = (() => {
     }
     if (/fence|arch post|mast|pole|bench/.test(L)) return s.slice();
     if (/cliff|glacier/.test(L)) return [x, Math.round(y + h * 0.45), w, Math.round(h * 0.55), label];
-    if (/cottage|house|lodge|hotel|station|cabin|igloo|hut|hall|bakery|stall|pergola|kennel|tower|observatory|workshop|shed/.test(L)) {
-      return [Math.round(x + w * 0.06), Math.round(y + h * 0.52), Math.round(w * 0.88), Math.round(h * 0.48), label];
+    if (/covered bridge/.test(L)) { // bridge deck corridor stays open; only south rail/base blocks
+      return [x, Math.round(y + h * 0.82), w, Math.round(h * 0.18), label];
+    }
+    if (/stall/.test(L)) { // canopy/umbrella overhead: only the counter base blocks, paths around stay open
+      return [Math.round(x + w * 0.22), Math.round(y + h * 0.68), Math.round(w * 0.56), Math.round(h * 0.32), label];
+    }
+    if (/pergola|kennel/.test(L)) {
+      return [Math.round(x + w * 0.06), Math.round(y + h * 0.45), Math.round(w * 0.88), Math.round(h * 0.55), label];
+    }
+    if (/cottage|house|lodge|hotel|station|cabin|igloo|hut|hall|bakery|tower|observatory|workshop|shed|lighthouse/.test(L)) {
+      // FULL painted footprint incl. roof projection: shrinking to the wall
+      // base let players walk onto roofs from behind (playtest round 2).
+      // Rects are authored tight to the painting, so yards/roads stay open.
+      return [Math.round(x + w * 0.03), Math.round(y + h * 0.02), Math.round(w * 0.94), Math.round(h * 0.98), label];
     }
     if (/boat|snowmobile|cargo sled/.test(L)) {
       return [Math.round(x + w * 0.05), Math.round(y + h * 0.3), Math.round(w * 0.9), Math.round(h * 0.7), label];
@@ -461,8 +474,8 @@ window.E2Frost = (() => {
     ['christmas-tree', 4450, 5180, 96, 140, 34, 24, 'hotel Christmas tree', 1],
     ['christmas-tree', 1600, 6080, 84, 124, 30, 22, 'igloo Christmas tree', 1],
     ['gingerbread-house', 3380, 4780, 150, 140, 110, 60, 'gingerbread house', 1],
-    ['market-stall', 3050, 5080, 110, 96, 84, 44, 'Christmas market stall', 1],
-    ['market-stall', 3180, 5150, 110, 96, 84, 44, 'Christmas market stall 2', 1],
+    ['market-stall', 3050, 5080, 110, 96, 62, 28, 'Christmas market stall', 1],
+    ['market-stall', 3180, 5150, 110, 96, 62, 28, 'Christmas market stall 2', 1],
     ['nutcracker', 4200, 5080, 44, 92, 24, 20, 'nutcracker hotel door west', 1],
     ['nutcracker', 4360, 5080, 44, 92, 24, 20, 'nutcracker hotel door east', 1],
     ['candy-cane-lamp', 2922, 5050, 40, 84, 12, 14, 'candy cane lamp square', 1],
@@ -568,6 +581,10 @@ window.E2Frost = (() => {
       'frost-station': room('Aurora Research Station', 'interior-station', 600, 400, [1536, 1024],
         [[0, 400, 360, 280], [1020, 400, 516, 280], [520, 640, 320, 170]],
         [[760, 560, 46, 'Read', 'the aurora forecast', 'me', ['Tonight: green ribbons, purple edges, maximum wonder.']]]),
+      'frost-lighthouse': room('Penguin Point Lighthouse', 'interior-lighthouse', 600, 400, [1536, 1024],
+        [[0, 360, 330, 300], [1080, 360, 456, 300], [520, 120, 500, 240]],
+        [[760, 560, 48, 'Polish', 'the great lens', 'me', ['The lamp turns all night, sweeping the sea so ships find home.'], null, null, 'frost_photo'],
+         [330, 620, 46, 'Read', "the keeper's log", 'me', ['Forty winters of wind, ice, and one very punctual penguin inspection.']]]),
       'frost-workshop': room(CHRISTMAS ? 'Toy Workshop' : 'Harbour Store', 'interior-workshop', 600, 400, [1351, 901],
         [[0, 380, 330, 260], [900, 400, 451, 260], [450, 620, 300, 160]],
         [[640, 560, 46, 'Look at', CHRISTMAS ? 'the toy shelves' : 'the store shelves', 'me',
@@ -576,7 +593,7 @@ window.E2Frost = (() => {
   }
 
   /* ---------- activities data ---------- */
-  const SHARDS = [[1960, 4620], [2880, 4780], [4280, 4880], [5720, 4760], [1550, 5780], [2620, 6020],
+  const SHARDS = [[1937, 4790], [2880, 4780], [4280, 4880], [5720, 4760], [1550, 5780], [2620, 6020],
     [4550, 5920], [5600, 5920], [6100, 5780], [1780, 4880], [3600, 4950], [5200, 5600]];
   const PRESENTS = [[2760, 4980], [3380, 4700], [4450, 5100], [1600, 6000], [2900, 5960], [5450, 6160],
     [1960, 4900], [4650, 5900], [3050, 5000], [5720, 5000], [2620, 6180], [6100, 5900]];
@@ -786,6 +803,7 @@ window.E2Frost = (() => {
     W.WALKABLE.push({ x: 2400, y: 6050, w: 300, h: 210 });   // harbour dock + arch path
     W.WALKABLE.push({ x: 1320, y: 5050, w: 260, h: 170 });   // penguin dock
     W.WALKABLE.push({ x: 5240, y: 6000, w: 220, h: 120 });   // lake dock
+    W.WALKABLE.push({ x: 2960, y: 4945, w: 400, h: 95 });    // town covered-bridge deck
     // Minimap image (data URL) into the northern display band.
     try {
       const img = root.document && root.document.getElementById('mapFrostImg');
@@ -1024,7 +1042,13 @@ window.E2Frost = (() => {
       } else { a.wp++; a.pause = 0.6; a.moving = false; }
     }
     // Skating slide on Mirror Lake ice.
-    const onIce = Math.hypot((P.x - 5620) / 470, (P.y - 6000) / 300) < 1 && !P.car && !ride && !ferryRide;
+    const roomNow = g.room && g.room();
+    const onIce = !roomNow && Math.hypot((P.x - 5620) / 470, (P.y - 6000) / 300) < 1 && !P.car && !ride && !ferryRide;
+    if (!onIce || !P.mv) { /* no input / off ice: slide dies fast, never auto-walks */
+      iceVel.x *= Math.pow(0.001, dt); iceVel.y *= Math.pow(0.001, dt);
+      if (Math.abs(iceVel.x) < 3) iceVel.x = 0;
+      if (Math.abs(iceVel.y) < 3) iceVel.y = 0;
+    }
     if (onIce && P.mv) {
       const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]], d = dirs[P.dir] || [0, 0];
       iceVel.x = d[0] * 46; iceVel.y = d[1] * 46;
@@ -1094,8 +1118,11 @@ window.E2Frost = (() => {
   // walks behind it, so the player never vanishes inside a pillar/tree.
   function tallFade(x, yBottom, w, h) {
     const P = game() && game().P; if (!P || h < 70) return 1;
-    const behind = P.y < yBottom && P.y > yBottom - h && Math.abs(P.x - x) < w / 2;
-    return behind ? 0.45 : 1;
+    // Only when the player is genuinely behind/under the object (north of
+    // its base line and within its body) — standing nearby in front or
+    // beside it must look solid (playtest: arch went see-through nearby).
+    const behind = P.y < yBottom - 26 && P.y > yBottom - h && Math.abs(P.x - x) < w * 0.34;
+    return behind ? 0.55 : 1;
   }
   function drawAnimal(g, cam, a, clock) {
     // Walk-cycle frame from leg phase (assets sprite-<key>-f0..f3 if packed,
@@ -1183,8 +1210,69 @@ window.E2Frost = (() => {
   }
   // Overlay after lighting: aurora, snowfall, ferry fog, fireworks, flash.
   let snow = [];
+  /* Exit button (DOM) shown inside every Frosthaven interior. */
+  let exitBtn = null;
+  function syncExitButton(room) {
+    try {
+      const doc = root.document; if (!doc || !doc.body) return;
+      if (!exitBtn) {
+        exitBtn = doc.createElement('button');
+        exitBtn.id = 'frostExitBtn';
+        exitBtn.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:60;' +
+          'padding:10px 20px;border-radius:999px;border:2px solid rgba(255,255,255,.65);cursor:pointer;' +
+          'background:rgba(18,38,66,.88);color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)';
+        exitBtn.addEventListener('click', () => { const g = game(); if (g && g.leaveRoom) g.leaveRoom(); });
+        doc.body.appendChild(exitBtn);
+      }
+      const inFrostRoom = !!(room && /^frost-/.test(room.id || ''));
+      exitBtn.style.display = inFrostRoom ? 'block' : 'none';
+      if (inFrostRoom) exitBtn.textContent = '🚪 Exit ' + (room.name || 'Building');
+    } catch (e) {}
+  }
+  // Visible exit door + mat at the bottom entry point of Frosthaven rooms.
+  function drawExitDoor(g, cam, room) {
+    const dx = (room.dx || room.w * 8) - cam.x, baseY = room.h * T - cam.y;
+    g.save();
+    g.fillStyle = 'rgba(20,14,10,.85)'; g.fillRect(dx - 26, baseY - 58, 52, 58);      // doorway
+    g.fillStyle = '#6b4423'; g.fillRect(dx - 22, baseY - 54, 44, 54);                  // door
+    g.fillStyle = '#54341a'; g.fillRect(dx - 18, baseY - 50, 15, 46); g.fillRect(dx + 3, baseY - 50, 15, 46);
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(dx + 14, baseY - 26, 3, 0, 7); g.fill(); // knob
+    g.fillStyle = '#a63d40'; g.fillRect(dx - 30, baseY - 2, 60, 10);                   // welcome mat
+    g.fillStyle = '#ffd23f'; g.font = 'bold 13px system-ui,sans-serif'; g.textAlign = 'center';
+    g.fillText('EXIT ↓', dx, baseY - 66);
+    g.restore();
+  }
+  // Rotating lighthouse beam + light pool reflecting on ground/sea.
+  const LAMP = { x: 1892, y: 4560 };
+  function drawLighthouseBeam(g, cam, clock) {
+    const lx = LAMP.x - cam.x, ly = LAMP.y - cam.y;
+    if (lx < -900 || ly < -700 || lx > 2600 || ly > 2000) return;
+    const ang = clock * 0.45; // one sweep ~14s
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const off of [0, Math.PI]) {
+      const a = ang + off, len = 760, spread = 0.13;
+      const grad = g.createRadialGradient(lx, ly, 10, lx, ly, len);
+      grad.addColorStop(0, 'rgba(255,236,170,.34)');
+      grad.addColorStop(0.55, 'rgba(255,220,140,.12)');
+      grad.addColorStop(1, 'rgba(255,220,140,0)');
+      g.fillStyle = grad; g.beginPath(); g.moveTo(lx, ly);
+      g.arc(lx, ly, len, a - spread, a + spread); g.closePath(); g.fill();
+      // reflected light pool where the beam lands
+      const px = lx + Math.cos(a) * len * 0.72, py = ly + Math.sin(a) * len * 0.72 + 26;
+      const pool = g.createRadialGradient(px, py, 4, px, py, 150);
+      pool.addColorStop(0, 'rgba(255,232,165,.22)'); pool.addColorStop(1, 'rgba(255,232,165,0)');
+      g.fillStyle = pool; g.beginPath(); g.ellipse(px, py, 150, 52, a, 0, 7); g.fill();
+    }
+    const core = g.createRadialGradient(lx, ly, 2, lx, ly, 46);
+    core.addColorStop(0, 'rgba(255,248,210,.95)'); core.addColorStop(1, 'rgba(255,248,210,0)');
+    g.fillStyle = core; g.beginPath(); g.arc(lx, ly, 46, 0, 7); g.fill();
+    g.restore();
+  }
   function drawOverlay(g, cam, VW, VH, clock, room) {
     const P = game() && game().P; if (!P) return;
+    syncExitButton(room);
+    if (room && /^frost-/.test(room.id || '')) drawExitDoor(g, cam, room);
+    if (!room && inFrost(P.x, P.y)) drawLighthouseBeam(g, cam, clock);
     const here = !room && inFrost(P.x, P.y);
     if (here) {
       // Aurora ribbons across the top of the view.
@@ -1243,7 +1331,7 @@ window.E2Frost = (() => {
     data: () => ({ panels: PANELS, panelData: PANEL_DATA, folk: CHRISTMAS ? FOLK.concat(FOLK_XMAS) : FOLK,
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
-    buildGrid, tileAt, walkableAt, solidAt, state: () => state,
+    buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, state: () => state,
     debug: () => ({ animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed } }),
     forceSanta: (mode, dir) => { santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; },
     TX0, TY0, TW, TH, X0, Y0, X1, Y1,

@@ -4,7 +4,7 @@ A permanent snow island for E2 World 2D, built on this branch for review.
 Not merged, not live. Based on main `34bc0458`.
 
 ## What it is
-- 6 districts west→east: Penguin Point, Igloo Village, Frosthaven Town,
+- 6 districts west→east: Penguin Point (enterable lighthouse with rotating beam), Igloo Village, Frosthaven Town,
   Aurora Grand Lodge (enterable hotel + hot spring/sauna/glass igloos),
   Pinewood & Reindeer Valley, Mirror Lake + ice cave, Aurora Peaks +
   chairlift. Lit cottages, winter villagers with roles/dialogue, snow
@@ -31,9 +31,10 @@ is acceptable. Tiles are written at runtime by `E2Frost.applyTiles`
 into only that ocean rectangle; `world.js`/`art.js`/`euroville.js`/
 `map.json` are untouched, no existing coordinate shifts, zero WALLS
 rects, every solid labelled with its visible painted footprint
-(`E2Frost.AUDIT`, 292 Christmas-on / 276 off). Solids are BASE
-footprints only (building wall base, tree trunk, prop base) so yards
-and roads around houses stay walkable; ~180 painted props (small pines,
+(`E2Frost.AUDIT`, 293 Christmas-on / 277 off). Buildings block their
+FULL painted footprint including roof projection (no roof-walking);
+trees/props/stalls block only their base/counter so yards, roads and
+market exits stay walkable; bridge decks are open corridors. ~180 painted props (small pines,
 barrels, crates, fences, lamps, rocks, logs) audited per district.
 
 ## Files
@@ -45,8 +46,8 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
   truth — with the 8 district paintings vignette-masked and composited
   in, then sliced into 8 seamless `ground-0..7` chunks). No rectangular
   panel/block edges anywhere; district solids/doors/spots unchanged.
-- Assets ship as base64 data URLs in `frosthaven-assets-1..4.js` (94 assets:
-  8 ground chunks, 41 sprites + 36 animal walk-cycle frames, 6 interiors,
+- Assets ship as base64 data URLs in `frosthaven-assets-1..4.js` (95 assets:
+  8 ground chunks, 41 sprites + 36 animal walk-cycle frames, 7 interiors (incl. lighthouse),
   seamless painted minimap island, 2 music tracks) because this push route is text-only.
   With git access the team can extract them to real `.webp`/`.mp3`
   files later; the loader already falls back to file paths.
@@ -80,3 +81,18 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
 - Still needs team eyes: real `map.json` dims/southern-ocean + marina
   moor clearance on the live map, multiplayer presence, audible music,
   full 28s ferry, solid-vs-painting nudges from real screenshots.
+
+## Playtest round 2 fixes
+- Doors enter ONLY at the actual entrance walking up into it (tight
+  trigger); every interior has a visible EXIT door/mat at the bottom
+  entry point plus an on-screen "Exit <Building>" button.
+- Arch/lamp fade only when the player is truly behind/under them.
+- Auto-walk-down root cause: chat/talk keyup guards swallowed the 's'
+  release, leaving it stuck in the keys set. Game keyup is now
+  capture-phase; focus/blur/visibility clear keys + stick; ice slide
+  dies immediately without input.
+- Town covered-bridge deck + pinewood bridge east exit cleared;
+  red-awning market stall exits widened.
+- Lighthouse: ground-composite alpha exemption (tower was half-blurred
+  by the panel edge ramp), enterable keeper/lamp room, rotating beam
+  with reflected light pools on ground/sea.

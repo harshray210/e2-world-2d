@@ -740,8 +740,10 @@
       }
     }
     keys.add(k); if (!playing) return; if (k === 'q' && !(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) { enterQuarters(); e.preventDefault(); } if (k === 'e' || k === ' ' || k === 'enter') { actQ = true; e.preventDefault(); } if (k === 'm') toggleMap(); if (k === 'escape') { $('#map').hidden = true; } if (k.startsWith('arrow')) e.preventDefault(); });
-  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()), true); /* capture: chat/talk guards stopPropagation keyup — a swallowed 's' release made the player auto-walk down forever */
+  document.addEventListener('focusin', e => { if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { keys.clear(); stick = { x: 0, y: 0 }; } });
+  addEventListener('blur', () => { keys.clear(); stick = { x: 0, y: 0 }; }); /* stuck-input guard: never auto-walk after focus loss */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); stick = { x: 0, y: 0 }; } });
   const js = $('#stick'), knob = $('#knob'); let jsId = null;
   const jsMove = e => { const r = js.getBoundingClientRect(), R = r.width / 2, dx = e.clientX - r.left - R, dy = e.clientY - r.top - R, l = Math.hypot(dx, dy) || 1, m = Math.min(l, R - 8); knob.style.transform = `translate(${dx / l * m}px,${dy / l * m}px)`; const v = Math.min(1, l / Math.max(R - 8, 46)); stick = v < .18 ? { x: 0, y: 0 } : { x: dx / l * v, y: dy / l * v }; };
   js.addEventListener('pointerdown', e => { jsId = e.pointerId; js.setPointerCapture(jsId); jsMove(e); e.preventDefault(); });
@@ -951,7 +953,7 @@
     }
     if (!room) {
       if (TR.v < 14) for (const c of TR.cars) { const d = Math.hypot(c.x - P.x, c.y - P.y); if (d < 40 && d < bd && (TR.at || !inTunnel(c.x, c.y))) { bd = d; best = { t: 'train', label: 'Board the', what: 'E2 Express' }; } }
-      for (const d of doors) { const dd = Math.hypot(d.x - P.x, d.y + 6 - P.y); if (dd < 32 && dd < bd) { bd = dd; best = d.closed ? { t: 'closed', d, label: 'Knock', what: '' } : { t: 'door', d, label: 'Enter', what: d.b.label }; } }
+      for (const d of doors) { const dd = Math.hypot(d.x - P.x, d.y + 6 - P.y); const dr = (d.b && /^frost-/.test(d.b.enter || '')) ? 24 : 32; if (dd < dr && dd < bd) { bd = dd; best = d.closed ? { t: 'closed', d, label: 'Knock', what: '' } : { t: 'door', d, label: 'Enter', what: d.b.label }; } }
       /* Grape juice at the Corner Grocery (Dave, Nov 22 2026): the spot
          sits just outside the grocery door (door at 1638,1462). The
          prompt already renders <kbd>E</kbd> for every action and E
@@ -1191,7 +1193,7 @@
       if (room && room.id === 'sky' && Math.hypot(P.x - 960, P.y - 165) < 28 && moving && iy < -.3) { goThrough(() => enterDoor(960, 'skycastle')); }
       if (room && room.id === 'skycastle' && window.E2ZeldaCastle) E2ZeldaCastle.checkStepOnSwitch(P.x, P.y);
       if (room) { if (!room.noExit && P.y > room.h * T - 3) goThrough(leaveRoom); else if (moving && iy < -.3 && room.doors) for (const [dx_, id] of room.doors) if (Math.abs(P.x - dx_) < 28 && P.y < (room.doorY || 60)) { goThrough(() => enterDoor(dx_, id)); break; } }
-      else if (moving && iy < -.3) for (const d of doors) if (!d.closed && Math.abs(P.x - d.x) < 30 && P.y - d.y > -4 && P.y - d.y < 16) { if (!foodGate(d)) goThrough(() => enterRoom(d)); break; }
+      else if (moving && iy < -.3) for (const d of doors) { const frostDoor = d.b && /^frost-/.test(d.b.enter || ''); /* Frosthaven: enter ONLY at the actual entrance, walking up into it — no random entry from nearby/outside */ const hit = frostDoor ? (iy < -.6 && Math.abs(P.x - d.x) < 16 && P.y - d.y > -18 && P.y - d.y < 15) : (Math.abs(P.x - d.x) < 30 && P.y - d.y > -4 && P.y - d.y < 16); if (!d.closed && hit) { if (!foodGate(d)) goThrough(() => enterRoom(d)); break; } }
     }
     if (piano && actQ) { actQ = false; closePiano(); }
     const near = dlg || piano || hubOn || assignOpen || !elMap.hidden || !elMis.hidden || (elLookout && !elLookout.hidden) || ($('#orange-store-overlay') && $('#orange-store-overlay').classList.contains('active')) ? null : nearest(), pr = elPrompt;
