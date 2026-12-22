@@ -77,7 +77,7 @@ window.E2Frost = (() => {
     defaultTrack: 'frost',              // permanent theme (Christmas off)
     crossfadeSec: 6,                    // overlap: out fades down, in fades up
     playlist: [                         // alternating pair, whole island
-      { track: 'frostx-carol', loops: 1, name: 'Carol of the Bells (FULL 180s portion, Bb-A-Bb-G ostinato)' },
+      { track: 'frostx-carol', loops: 1, name: 'Carol of the Bells (FULL 180s: ostinato intro, sung verse, Bb-major middle, climax, outro)' },
       { track: 'frostx',       loops: 2, name: 'Last Christmas (NES edit)' },
     ],
     santaSound: { enabled: true, audibleDist: 1150, fullDist: 340,
@@ -240,6 +240,10 @@ window.E2Frost = (() => {
       // Round 17: lighthouse west-coast snow plateau was ocean tile
       // (swimming on land). Painted land = walk; sea west/south stays swim.
       if (inE(x, y, [1680, 4780, 270, 250]) && g[i] <= K.LAKE) g[i] = K.SNOW;
+      // Round 20: NW of the tower the painting is sky/cloud, not ground —
+      // player stood above-left of the lamp. That plateau is not walkable
+      // (LAKE + no-swim below); south stairs/door approach stays open.
+      if (inE(x, y, [1640, 4590, 275, 185])) g[i] = K.LAKE;
     }
     // Harbour dock channel stays boat water right up to the planks.
     for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
@@ -1217,7 +1221,56 @@ window.E2Frost = (() => {
     const pond = ((x - 3080) / 210) ** 2 + ((y - 5150) / 125) ** 2 <= 1 ||
       ((x - 3400) / 320) ** 2 + ((y - 5200) / 165) ** 2 <= 1 ||
       ((x - 3200) / 240) ** 2 + ((y - 5015) / 58) ** 2 <= 1;
-    return zone(FERRY_E2) || zone(FERRY_FROST) || pond; // town pond/cliff: no swimming across, bridge only
+    const nwPlateau = ((x - 1640) / 285) ** 2 + ((y - 4590) / 195) ** 2 <= 1;
+    return zone(FERRY_E2) || zone(FERRY_FROST) || pond || nwPlateau; // pond bridge-only; NW lighthouse plateau is sky, not ground
+  }
+
+  /* ---------- bridge/dock side-entry guard (round 20) ----------
+     User: on the harbour bridge/dock (and similar bridges) you could
+     climb on from the side — from the water/ice/bank beside the
+     wooden part. Decks are WALKABLE rects over water, so a swimmer
+     could step on anywhere along the edge. Fix is a transition
+     guard, not new solids: crossing a deck boundary is allowed only
+     at the path-end gates below; walking ON the deck and everywhere
+     else is untouched (no body blocks added). Gates are circles at
+     the painted path ends of each deck. */
+  const DECKS = [
+    { name: 'harbour dock', rect: [2400, 6050, 300, 210], gates: [[2695, 6115, 62]] },
+    { name: 'penguin dock', rect: [1320, 5050, 260, 170], gates: [[1575, 5115, 62]] },
+    { name: 'lake dock', rect: [5240, 6000, 220, 120], gates: [[5245, 6055, 56], [5455, 6055, 56]] },
+    { name: 'town covered bridge', rect: [2960, 4945, 400, 95], gates: [[3320, 4952, 58]] }, // west end is bridge house; path entry at NE end from north-bank road
+    { name: 'town pond bridge', seg: [[3020, 4930], [3430, 5180], 42], gates: [[3020, 4930, 62], [3430, 5180, 62], [3200, 5120, 78]] }, // + south stall landing
+    // Hot spring: fenced deck — enter ONLY via the SW gate stairs,
+    // never over the north/east/south fence (round 20). Inside free.
+    { name: 'hot spring', poly: [[4300, 4540], [4830, 4540], [4830, 4820], [4760, 4860], [4300, 4860]], gates: [[4390, 4845, 82]] },
+  ];
+  const segDistPt = (x, y, a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+    let t = ((x - a[0]) * dx + (y - a[1]) * dy) / L2; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(x - (a[0] + dx * t), y - (a[1] + dy * t));
+  };
+  const inPoly = (poly, x, y) => { let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; }
+    return inside; };
+  const inDeck = (d, x, y) => d.poly ? inPoly(d.poly, x, y) : d.rect
+    ? (x >= d.rect[0] && x < d.rect[0] + d.rect[2] && y >= d.rect[1] && y < d.rect[1] + d.rect[3])
+    : segDistPt(x, y, d.seg[0], d.seg[1]) < d.seg[2];
+  // true = this move crosses a deck side (not a gate) and must stop.
+  function deckBlock(x0, y0, x1, y1) {
+    let fromDeck = false, toDeck = false;
+    for (const d of DECKS) { if (inDeck(d, x0, y0)) fromDeck = true; if (inDeck(d, x1, y1)) toDeck = true; }
+    if (fromDeck === toDeck) return false; // on-deck, off-deck, or deck->deck
+    for (const d of DECKS) {
+      if (inDeck(d, x0, y0) === inDeck(d, x1, y1)) continue;
+      // crossing this deck's boundary: allowed only through a gate
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      if (d.gates.some(([gx, gy, gr]) => Math.hypot(mx - gx, my - gy) < gr ||
+          Math.hypot(x0 - gx, y0 - gy) < gr || Math.hypot(x1 - gx, y1 - gy) < gr)) continue;
+      return true;
+    }
+    return false;
   }
 
   /* ---------- install into E2World ---------- */
@@ -1564,7 +1617,7 @@ window.E2Frost = (() => {
      Bear respawns in its
         Aurora Peaks region after a while (cooldown). */
   const PLAYER_RUN = 128;              // game.js run speed px/s
-  const BEAR_CHASE = 150;              // a bit faster than you (1.17x)
+  const BEAR_CHASE = 150;              // a bit faster than you (1.17x) — user: no change
   const BEAR_FLEE = 178;
   const bearEvent = { phase: 'idle', t: 0, cool: 3, spray: [],
     santaTx: 0, santaTy: 0, santaStopped: false, presentsDropped: false };
@@ -1583,10 +1636,26 @@ window.E2Frost = (() => {
   }
   function tickBear(dt, P) {
     const bear = bearRef(); if (!bear) return;
+    // Christmas OFF rarity (user): bear mostly ABSENT, only
+    // occasionally. Exact: hidden at start; first spawn roll after
+    // 4-8 min on Frosthaven, then a 25% roll every 2 min until it
+    // appears in Aurora Peaks; after a kill, next appearance is
+    // 8-12 min later. Christmas ON: present as before.
+    if (!CHRISTMAS && !bearEvent.offInit) {
+      bearEvent.offInit = true; bear.hidden = true; bear.gallop = false;
+      bearEvent.spawnT = 240 + Math.random() * 240;
+    }
+    if (!CHRISTMAS && bear.hidden && bearEvent.phase === 'idle' && inFrost(P.x, P.y)) {
+      bearEvent.spawnT = (bearEvent.spawnT || 300) - dt;
+      if (bearEvent.spawnT <= 0) {
+        if (Math.random() < 0.25) { bear.x = 5200; bear.y = 4520; bear.wp = 1;
+          bear.hidden = false; bear.pause = 2; bearEvent.cool = 0; }
+        else bearEvent.spawnT = 120;
+      }
+    }
     if (bearEvent.cool > 0) bearEvent.cool -= dt;
     for (const sp of bearEvent.spray) { sp.t -= dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 90 * dt; }
     bearEvent.spray = bearEvent.spray.filter(sp => sp.t > 0);
-    if (!CHRISTMAS) { if (bearEvent.phase !== 'idle') { bearEvent.phase = 'idle'; bear.hidden = false; bear.gallop = false; } return; }
     const dist = Math.hypot(P.x - bear.x, P.y - bear.y);
     const roomNow = game() && game().room && game().room();
     if (bearEvent.phase === 'idle') {
@@ -1622,7 +1691,16 @@ window.E2Frost = (() => {
       bear.moving = sp > 6; bear.flip = dx > 0; bear.gallop = sp > 6;
       bear.phase += sp * dt * 0.11; // gallop stride tied to ground covered
       if (sp > 40 && Math.random() < dt * 30) bearSpray(bear, ux, uy, 1, braking ? 78 : 52);
-      if (bearEvent.phase === 'chase' && dist < 105) { // very close
+      if (bearEvent.phase === 'chase' && !CHRISTMAS && dist < 64) {
+        // Christmas OFF: no Santa — the bear reaches you. Knockdown,
+        // screen fades to black, you wake at the ferry bridge.
+        bearEvent.phase = 'kill'; bearEvent.t = 2.0; bearEvent.respawned = false;
+        bearEvent.killX = P.x; bearEvent.killY = P.y;
+        bear.moving = false; bear.gallop = false;
+        tone(98, 0.7, 'sawtooth', 0.07);
+        return;
+      }
+      if (bearEvent.phase === 'chase' && CHRISTMAS && dist < 105) { // very close
         // Very close: Santa comes BETWEEN you and the bear.
         bearEvent.phase = 'santa-in'; bearEvent.santaStopped = false;
         santa.mode = 'rescue'; santa.t = 20; santa.landed = false; santa.giftGiven = false;
@@ -1665,6 +1743,23 @@ window.E2Frost = (() => {
       }
       return;
     }
+    if (bearEvent.phase === 'kill') {
+      // Pinned knockdown while the screen fades; teleport at full
+      // black to the left-side ferry bridge (harbour dock stand),
+      // then fade back in with controls restored.
+      bearEvent.t -= dt;
+      bear.moving = false; bear.gallop = false; bear.flip = P.x > bear.x;
+      if (!bearEvent.respawned) { P.x = bearEvent.killX; P.y = bearEvent.killY; P.car = null; }
+      if (bearEvent.t < 1.0 && !bearEvent.respawned) {
+        bearEvent.respawned = true;
+        P.x = FERRY_FROST.stand[0]; P.y = FERRY_FROST.stand[1]; P.car = null;
+        // bear wanders off / resets home with cooldown
+        bear.hidden = true; bear.x = 5200; bear.y = 4520; bear.wp = 1;
+        bearEvent.cool = 150;
+      }
+      if (bearEvent.t <= 0) { bearEvent.phase = 'gone'; bearEvent.t = 90; }
+      return;
+    }
     if (bearEvent.phase === 'flee') {
       const dx = bear.x - P.x, dy = bear.y - P.y, l = Math.hypot(dx, dy) || 1;
       bear.x += dx / l * BEAR_FLEE * dt; bear.y += dy / l * BEAR_FLEE * dt;
@@ -1683,8 +1778,10 @@ window.E2Frost = (() => {
     if (bearEvent.phase === 'gone') {
       bearEvent.t -= dt;
       if (bearEvent.t <= 0) { // respawn in its Aurora Peaks region
-        bear.x = 5200; bear.y = 4520; bear.wp = 1; bear.hidden = false; bear.pause = 2;
+        bear.x = 5200; bear.y = 4520; bear.wp = 1; bear.pause = 2;
         bearEvent.phase = 'idle';
+        if (CHRISTMAS) bear.hidden = false;
+        else { bear.hidden = true; bearEvent.spawnT = 480 + Math.random() * 240; } // 8-12 min
       }
     }
   }
@@ -1879,8 +1976,8 @@ window.E2Frost = (() => {
       const sp2 = Math.hypot(skating.vx, skating.vy);
       if (sp2 > 155) { skating.vx *= 155 / sp2; skating.vy *= 155 / sp2; }
       const nx = P.x + skating.vx * dt, ny = P.y + skating.vy * dt;
-      if (onLakeIce(nx, P.y, 0.98) && walkableAt(nx, P.y)) P.x = nx; else skating.vx *= -0.22;
-      if (onLakeIce(P.x, ny, 0.98) && walkableAt(P.x, ny)) P.y = ny; else skating.vy *= -0.22;
+      if (onLakeIce(nx, P.y, 0.98) && walkableAt(nx, P.y) && !deckBlock(P.x, P.y, nx, P.y)) P.x = nx; else skating.vx *= -0.22;
+      if (onLakeIce(P.x, ny, 0.98) && walkableAt(P.x, ny) && !deckBlock(P.x, P.y, P.x, ny)) P.y = ny; else skating.vy *= -0.22;
       skating.markT -= dt;
       if (sp2 > 55 && skating.markT <= 0) { skating.markT = 0.05;
         skating.marks.push({ x: P.x, y: P.y + 4, vx: skating.vx, vy: skating.vy, t: 2.6 });
@@ -2223,77 +2320,138 @@ window.E2Frost = (() => {
       g.restore();
     }
     function drawLiftStation(wx, wy, top) {
+      // Round 20 COMPLETE station: boarding platform at chair height,
+      // operator hut, queue rails, roof, sign, lamps, and the bullwheel
+      // at cable height (wy-96) with cables looping around it — no
+      // disconnected rope ends at either station.
       const x = wx - cam.x, y = wy - cam.y;
-      g.save(); g.translate(x, y + 30); g.scale(0.82, 0.82); g.translate(-x, -(y + 30));
       g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
-      // wooden platform deck + steps + snow edges
-      const deck = g.createLinearGradient(x - 62, y, x + 62, y);
-      deck.addColorStop(0, '#6e4a2c'); deck.addColorStop(0.5, '#9a6c40'); deck.addColorStop(1, '#5c3d24');
+      const dir = top ? -1 : 1; // line arrives from SW at base, NE at top
+      // ground shadow + snow apron
+      g.fillStyle = 'rgba(30,48,72,.20)'; g.beginPath(); g.ellipse(x, y + 38, 86, 10, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(240,248,255,.45)'; g.beginPath(); g.ellipse(x, y + 35, 72, 6, 0, 0, 7); g.fill();
+      // operator hut (side opposite the line)
+      const hx = x - dir * 74;
+      const hut = g.createLinearGradient(hx - 24, y, hx + 24, y);
+      hut.addColorStop(0, '#6e4a2c'); hut.addColorStop(0.5, '#96683c'); hut.addColorStop(1, '#54381e');
+      g.fillStyle = hut; g.fillRect(hx - 24, y - 34, 48, 62);
+      g.strokeStyle = 'rgba(40,24,12,.5)'; g.lineWidth = 1;
+      for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(hx + i * 10, y - 34); g.lineTo(hx + i * 10, y + 28); g.stroke(); }
+      const hroof = g.createLinearGradient(hx - 30, y - 52, hx + 30, y - 32);
+      hroof.addColorStop(0, '#5d748e'); hroof.addColorStop(1, '#24374e');
+      g.fillStyle = hroof; g.beginPath();
+      g.moveTo(hx - 30, y - 32); g.lineTo(hx, y - 54); g.lineTo(hx + 30, y - 32); g.lineTo(hx + 24, y - 27); g.lineTo(hx, y - 46); g.lineTo(hx - 24, y - 27); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(250,253,255,.95)';
+      g.beginPath(); g.moveTo(hx - 18, y - 42); g.lineTo(hx, y - 54); g.lineTo(hx + 16, y - 43); g.quadraticCurveTo(hx, y - 48, hx - 18, y - 42); g.fill();
+      // hut window (warm, operator inside) + door
+      const win = g.createLinearGradient(hx - 14, y - 24, hx + 2, y - 4);
+      win.addColorStop(0, '#ffe9ae'); win.addColorStop(1, '#d99a4e');
+      g.fillStyle = win; g.fillRect(hx - 15, y - 24, 17, 19);
+      g.strokeStyle = '#3a2812'; g.lineWidth = 2; g.strokeRect(hx - 15, y - 24, 17, 19);
+      g.beginPath(); g.moveTo(hx - 6.5, y - 24); g.lineTo(hx - 6.5, y - 5); g.moveTo(hx - 15, y - 14.5); g.lineTo(hx + 2, y - 14.5); g.stroke();
+      g.fillStyle = '#4a3018'; g.fillRect(hx + 7, y - 20, 14, 48);
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(hx + 18, y + 4, 1.8, 0, 7); g.fill();
+      // boarding platform deck (chair seat passes just above it) + ramp/steps
+      const deck = g.createLinearGradient(x - 66, y, x + 66, y);
+      deck.addColorStop(0, '#6e4a2c'); deck.addColorStop(0.5, '#a1713f'); deck.addColorStop(1, '#5c3d24');
       g.fillStyle = deck; g.beginPath();
-      g.moveTo(x - 62, y + 16); g.lineTo(x + 62, y + 16); g.lineTo(x + 50, y + 34); g.lineTo(x - 50, y + 34); g.closePath(); g.fill();
+      g.moveTo(x - 66, y + 14); g.lineTo(x + 66, y + 14); g.lineTo(x + 54, y + 36); g.lineTo(x - 54, y + 36); g.closePath(); g.fill();
       g.strokeStyle = 'rgba(40,24,12,.45)'; g.lineWidth = 1;
-      for (let i = -5; i <= 5; i++) { g.beginPath(); g.moveTo(x + i * 11, y + 17); g.lineTo(x + i * 9, y + 33); g.stroke(); }
-      g.fillStyle = 'rgba(248,252,255,.85)';
-      g.beginPath(); g.ellipse(x - 42, y + 18, 18, 3, 0, 0, 7); g.ellipse(x + 44, y + 19, 15, 2.6, 0, 0, 7); g.fill();
-      // queue rails
-      g.strokeStyle = g.strokeStyle = '#4a3520'; g.lineWidth = 2.6;
-      for (const sx of [-56, -38, 38, 56]) { g.beginPath(); g.moveTo(x + sx, y + 30); g.lineTo(x + sx, y + 12); g.stroke(); }
-      g.lineWidth = 2; g.beginPath(); g.moveTo(x - 56, y + 14); g.lineTo(x - 38, y + 14);
-      g.moveTo(x + 38, y + 14); g.lineTo(x + 56, y + 14); g.stroke();
-      // posts + pitched roof/arch over loading area
-      for (const sx of [-46, 46]) {
+      for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(x + i * 11, y + 15); g.lineTo(x + i * 9, y + 35); g.stroke(); }
+      g.fillStyle = 'rgba(248,252,255,.8)';
+      g.beginPath(); g.ellipse(x - 46, y + 16, 17, 2.8, 0, 0, 7); g.ellipse(x + 47, y + 17, 14, 2.4, 0, 0, 7); g.fill();
+      // boarding ramp on the entry side + yellow safety line
+      g.fillStyle = '#7d5630'; g.beginPath();
+      g.moveTo(x - dir * 66, y + 14); g.lineTo(x - dir * 92, y + 34); g.lineTo(x - dir * 54, y + 36); g.closePath(); g.fill();
+      g.strokeStyle = '#ffd23f'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(x - 30, y + 22); g.lineTo(x + 30, y + 22); g.stroke();
+      // queue rails with rope
+      g.strokeStyle = '#4a3520'; g.lineWidth = 2.6;
+      for (const sx of [-60, -42, 42, 60]) { g.beginPath(); g.moveTo(x + sx, y + 34); g.lineTo(x + sx, y + 14); g.stroke(); }
+      g.strokeStyle = '#a63d40'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x - 60, y + 17); g.quadraticCurveTo(x - 51, y + 21, x - 42, y + 17);
+      g.moveTo(x + 42, y + 17); g.quadraticCurveTo(x + 51, y + 21, x + 60, y + 17); g.stroke();
+      // bullwheel support column + machinery housing
+      const bg = g.createLinearGradient(x - 8, y, x + 8, y);
+      bg.addColorStop(0, '#77879a'); bg.addColorStop(0.5, '#46586e'); bg.addColorStop(1, '#26374c');
+      g.fillStyle = bg; g.beginPath();
+      g.moveTo(x - 8, y + 16); g.lineTo(x - 4, y - 88); g.lineTo(x + 4, y - 88); g.lineTo(x + 8, y + 16); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(20,32,48,.5)'; g.lineWidth = 1.6;
+      for (let i = 0; i < 4; i++) { const y1 = y + 8 - i * 22;
+        g.beginPath(); g.moveTo(x - 7 + i * 0.6, y1); g.lineTo(x + 7 - i * 0.6, y1 - 22);
+        g.moveTo(x + 7 - i * 0.6, y1); g.lineTo(x - 7 + i * 0.6, y1 - 22); g.stroke(); }
+      g.fillStyle = '#33465e'; g.beginPath(); g.roundRect(x - 15, y - 74, 30, 20, 4); g.fill(); // drive housing
+      g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(x - 8, y - 64, 2.2, 0, 7); g.arc(x + 8, y - 64, 2.2, 0, 7); g.fill();
+      // BULLWHEEL at cable height: horizontal wheel the cable loops around
+      const by = y - 96;
+      g.save(); g.translate(x, by); g.rotate(Math.PI / 4);
+      g.strokeStyle = '#1d2c40'; g.lineWidth = 4.5;
+      g.beginPath(); g.ellipse(0, 0, 11, 24, 0, 0, 7); g.stroke();
+      g.strokeStyle = 'rgba(190,212,234,.55)'; g.lineWidth = 1.4;
+      g.beginPath(); g.ellipse(0, 0, 11, 24, 0, Math.PI * 0.9, Math.PI * 1.7); g.stroke();
+      g.lineWidth = 2; g.strokeStyle = '#33465e';
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + clock * 0.55 * dir;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 10, Math.sin(a) * 22); g.stroke(); }
+      g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill();
+      g.fillStyle = '#7a5c1e'; g.beginPath(); g.arc(0, 0, 1.8, 0, 7); g.fill();
+      g.restore();
+      // roof over bullwheel + platform, on posts
+      for (const sx of [-52, 52]) {
         const pg = g.createLinearGradient(x + sx - 4, y, x + sx + 4, y);
         pg.addColorStop(0, '#5c3d24'); pg.addColorStop(0.5, '#8a5f36'); pg.addColorStop(1, '#4a3018');
-        g.fillStyle = pg; g.fillRect(x + sx - 4, y - 62, 8, 80);
-        g.fillStyle = 'rgba(248,252,255,.9)'; g.fillRect(x + sx - 4, y - 62, 8, 3);
+        g.fillStyle = pg; g.fillRect(x + sx - 4, y - 104, 8, 120);
+        g.fillStyle = 'rgba(248,252,255,.85)'; g.fillRect(x + sx - 4, y - 104, 8, 3);
       }
-      const roof = g.createLinearGradient(x - 60, y - 92, x + 60, y - 58);
-      roof.addColorStop(0, '#5d748e'); roof.addColorStop(0.45, '#33465e'); roof.addColorStop(1, '#1f3049');
+      const roof = g.createLinearGradient(x - 68, y - 138, x + 68, y - 100);
+      roof.addColorStop(0, '#637b97'); roof.addColorStop(0.45, '#33465e'); roof.addColorStop(1, '#1f3049');
       g.fillStyle = roof; g.beginPath();
-      g.moveTo(x - 62, y - 58); g.lineTo(x, y - 94); g.lineTo(x + 62, y - 58);
-      g.lineTo(x + 54, y - 52); g.lineTo(x, y - 84); g.lineTo(x - 54, y - 52); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(250,253,255,.95)'; // snow ridge + patches
-      g.beginPath(); g.moveTo(x - 34, y - 74); g.lineTo(x, y - 94); g.lineTo(x + 30, y - 76);
-      g.quadraticCurveTo(x, y - 84, x - 34, y - 74); g.fill();
-      g.beginPath(); g.ellipse(x - 42, y - 62, 13, 3, -0.35, 0, 7); g.ellipse(x + 44, y - 63, 11, 2.6, 0.35, 0, 7); g.fill();
+      g.moveTo(x - 68, y - 100); g.lineTo(x, y - 140); g.lineTo(x + 68, y - 100);
+      g.lineTo(x + 59, y - 93); g.lineTo(x, y - 128); g.lineTo(x - 59, y - 93); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(250,253,255,.95)';
+      g.beginPath(); g.moveTo(x - 38, y - 119); g.lineTo(x, y - 140); g.lineTo(x + 34, y - 121);
+      g.quadraticCurveTo(x, y - 130, x - 38, y - 119); g.fill();
+      g.beginPath(); g.ellipse(x - 48, y - 105, 13, 3, -0.35, 0, 7); g.ellipse(x + 49, y - 106, 11, 2.6, 0.35, 0, 7); g.fill();
       g.strokeStyle = 'rgba(16,28,44,.8)'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x - 62, y - 58); g.lineTo(x + 62, y - 58); g.stroke();
-      // bullwheel under roof centre
-      g.strokeStyle = '#22344c'; g.lineWidth = 3;
-      g.beginPath(); g.arc(x, y - 62, 15, 0, 7); g.stroke();
-      g.lineWidth = 1.8;
-      for (let i = 0; i < 6; i++) { const a = i * 1.047 + clock * 0.25;
-        g.beginPath(); g.moveTo(x, y - 62); g.lineTo(x + Math.cos(a) * 15, y - 62 + Math.sin(a) * 15); g.stroke(); }
-      g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(x, y - 62, 3.4, 0, 7); g.fill();
-      // sign board
-      g.fillStyle = '#4a3018'; g.fillRect(x - 34, y - 50, 68, 17);
-      g.strokeStyle = '#c9a24e'; g.lineWidth = 1.4; g.strokeRect(x - 34, y - 50, 68, 17);
-      g.fillStyle = '#ffe9ae'; g.font = '700 9.5px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(top ? 'AURORA SUMMIT' : 'CHAIRLIFT', x, y - 41.5);
-      g.fillStyle = 'rgba(248,252,255,.9)'; g.fillRect(x - 34, y - 52, 68, 2.4);
+      g.beginPath(); g.moveTo(x - 68, y - 100); g.lineTo(x + 68, y - 100); g.stroke();
+      // sign board on platform front (bullwheel stays visible above)
+      g.fillStyle = '#4a3018'; g.fillRect(x - 34, y + 24, 68, 15);
+      g.strokeStyle = '#c9a24e'; g.lineWidth = 1.3; g.strokeRect(x - 34, y + 24, 68, 15);
+      g.fillStyle = '#ffe9ae'; g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(top ? 'AURORA SUMMIT' : 'CHAIRLIFT', x, y + 31.5);
+      g.fillStyle = 'rgba(248,252,255,.9)'; g.fillRect(x - 34, y + 22, 68, 2.2);
       // warm lamps on posts
-      for (const sx of [-46, 46]) {
-        const lg = g.createRadialGradient(x + sx, y - 34, 1, x + sx, y - 34, 15);
+      for (const sx of [-52, 52]) {
+        const lg = g.createRadialGradient(x + sx, y - 46, 1, x + sx, y - 46, 16);
         lg.addColorStop(0, 'rgba(255,224,150,.8)'); lg.addColorStop(1, 'rgba(255,224,150,0)');
-        g.fillStyle = lg; g.beginPath(); g.arc(x + sx, y - 34, 15, 0, 7); g.fill();
-        g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x + sx, y - 34, 3, 0, 7); g.fill();
-        g.strokeStyle = '#22344c'; g.lineWidth = 1.4; g.strokeRect(x + sx - 3.6, y - 38, 7.2, 8);
+        g.fillStyle = lg; g.beginPath(); g.arc(x + sx, y - 46, 16, 0, 7); g.fill();
+        g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x + sx, y - 46, 3.2, 0, 7); g.fill();
+        g.strokeStyle = '#22344c'; g.lineWidth = 1.4; g.strokeRect(x + sx - 3.8, y - 50, 7.6, 8.6);
       }
-      g.restore(); g.restore();
+      g.restore();
     }
     if (near(5585, 5015)) {
       // cables (two lines, dark + highlight, sagging) — drawn high, y-sorted late
       list.push({ y: 99990, draw: () => {
+        // ONE continuous rope: up-line -> loop arc around TOP bullwheel
+        // -> down-line -> loop arc around BASE bullwheel (round 20).
         g.save(); g.lineCap = 'round';
-        for (const off of [-7, 7]) {
-          for (const [col, wdt, dy] of [['rgba(18,28,42,.95)', 2.8, 0], ['rgba(215,232,248,.65)', 1, -1.1]]) {
-            g.strokeStyle = col; g.lineWidth = wdt; g.beginPath();
-            for (let i = 0; i <= 60; i++) { const u = i / 60, p = liftPt(u);
-              const px = p.x + off * 0.707 - cam.x, py = cableY(u) + off * 0.707 + dy - cam.y;
-              i ? g.lineTo(px, py) : g.moveTo(px, py); }
-            g.stroke();
-          }
-        }
+        const cpt = (u, off) => { const p = liftPt(u);
+          return [p.x + off * 0.707 - cam.x, cableY(u) + off * 0.707 - cam.y]; };
+        const rope = dy => {
+          g.beginPath();
+          for (let i = 0; i <= 60; i++) { const [px, py] = cpt(i / 60, -7);
+            i ? g.lineTo(px, py + dy) : g.moveTo(px, py + dy); }
+          const [tx, ty] = cpt(1, 0);
+          for (let i = 1; i <= 16; i++) { const a = -Math.PI * 0.75 + (i / 16) * Math.PI;
+            g.lineTo(tx + Math.cos(a) * 9.9, ty + dy + Math.sin(a) * 9.9); }
+          for (let i = 60; i >= 0; i--) { const [px, py] = cpt(i / 60, 7); g.lineTo(px, py + dy); }
+          const [bx, by] = cpt(0, 0);
+          for (let i = 1; i <= 16; i++) { const a = Math.PI * 0.25 + (i / 16) * Math.PI;
+            g.lineTo(bx + Math.cos(a) * 9.9, by + dy + Math.sin(a) * 9.9); }
+          g.closePath();
+        };
+        g.strokeStyle = 'rgba(18,28,42,.95)'; g.lineWidth = 2.8; rope(0); g.stroke();
+        g.strokeStyle = 'rgba(215,232,248,.65)'; g.lineWidth = 1; rope(-1.1); g.stroke();
         g.restore();
       } });
       // support pylons
@@ -2316,9 +2474,13 @@ window.E2Frost = (() => {
           g.beginPath(); g.moveTo(x - 17, ty + 9); g.lineTo(x + 17, ty - 9); g.stroke();
           g.strokeStyle = 'rgba(215,232,248,.5)'; g.lineWidth = 1.2;
           g.beginPath(); g.moveTo(x - 17, ty + 7.4); g.lineTo(x + 17, ty - 10.6); g.stroke();
-          for (const off of [-7, 7]) { const wx = x + off * 0.707, wy = ty + off * 0.707;
-            g.fillStyle = '#1d2c40'; g.beginPath(); g.arc(wx, wy + 3.4, 4.6, 0, 7); g.fill();
-            g.fillStyle = '#9fb4c8'; g.beginPath(); g.arc(wx, wy + 3.4, 1.7, 0, 7); g.fill(); }
+          // sheave trains: 3 small wheels under each cable, rope rests on them
+          for (const off of [-7, 7]) for (let wi = -1; wi <= 1; wi++) {
+            const wx = x + off * 0.707 + wi * 9 * 0.707, wy = ty + off * 0.707 - wi * 9 * 0.707;
+            g.fillStyle = '#1d2c40'; g.beginPath(); g.arc(wx, wy + 3.4, 4.4, 0, 7); g.fill();
+            g.strokeStyle = 'rgba(190,212,234,.55)'; g.lineWidth = 1;
+            g.beginPath(); g.arc(wx, wy + 3.4, 4.4, Math.PI, Math.PI * 1.65); g.stroke();
+            g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(wx, wy + 3.4, 1.5, 0, 7); g.fill(); }
           g.restore();
         } });
       }
@@ -2326,11 +2488,21 @@ window.E2Frost = (() => {
       list.push({ y: LIFT_A[1] + 36, draw: () => drawLiftStation(LIFT_A[0], LIFT_A[1], false) });
       list.push({ y: LIFT_B[1] + 36, draw: () => drawLiftStation(LIFT_B[0], LIFT_B[1], true) });
     }
-    // Ambient chairs gliding both cable directions.
+    // Ambient chairs circulate the FULL loop around both bullwheels —
+    // arriving/departing through the stations, never teleporting.
     for (let i = 0; i < 4; i++) {
-      const up = i % 2 === 0, u0 = (clock * 0.022 + i / 4) % 1, u = up ? u0 : 1 - u0, p = liftPt(u);
-      const off = up ? -7 : 7, wx = p.x + off * 0.707, cy = cableY(u) + off * 0.707;
-      if (near(wx, cy + 60)) list.push({ y: p.y + 2, draw: () => drawLiftChair(wx, cy, cy + 62) });
+      const t = (clock * 0.011 + i / 4) % 1;
+      let wx, cy, sortY;
+      if (t < 0.46) { const u = t / 0.46, p = liftPt(u);
+        wx = p.x - 7 * 0.707; cy = cableY(u) - 7 * 0.707; sortY = p.y; }
+      else if (t < 0.5) { const a = -Math.PI * 0.75 + ((t - 0.46) / 0.04) * Math.PI;
+        wx = LIFT_B[0] + Math.cos(a) * 9.9; cy = LIFT_B[1] - 96 + Math.sin(a) * 9.9; sortY = LIFT_B[1]; }
+      else if (t < 0.96) { const u = 1 - (t - 0.5) / 0.46, p = liftPt(u);
+        wx = p.x + 7 * 0.707; cy = cableY(u) + 7 * 0.707; sortY = p.y; }
+      else { const a = Math.PI * 0.25 + ((t - 0.96) / 0.04) * Math.PI;
+        wx = LIFT_A[0] + Math.cos(a) * 9.9; cy = LIFT_A[1] - 96 + Math.sin(a) * 9.9; sortY = LIFT_A[1]; }
+      if (near(wx, cy + 60)) { const fx = wx, fy = cy;
+        list.push({ y: sortY + 2, draw: () => drawLiftChair(fx, fy, fy + 62) }); }
     }
     // Ski gates.
     if (skiRun) SKI_GATES.forEach((gate, i) => {
@@ -2363,17 +2535,22 @@ window.E2Frost = (() => {
       if (inFrostRoom) exitBtn.textContent = '🚪 Exit ' + (room.name || 'Building');
     } catch (e) {}
   }
-  // Visible exit door + mat at the bottom entry point of Frosthaven rooms.
+  // Exit marker (round 20, user: no door needed inside buildings —
+  // just exit text + direction arrow). Trigger unchanged: walk to
+  // the arrow at the bottom entry point, or use the named Exit button.
   function drawExitDoor(g, cam, room) {
     const dx = (room.dx || room.w * 8) - cam.x, baseY = room.h * T - cam.y;
-    g.save();
-    g.fillStyle = 'rgba(20,14,10,.85)'; g.fillRect(dx - 26, baseY - 58, 52, 58);      // doorway
-    g.fillStyle = '#6b4423'; g.fillRect(dx - 22, baseY - 54, 44, 54);                  // door
-    g.fillStyle = '#54341a'; g.fillRect(dx - 18, baseY - 50, 15, 46); g.fillRect(dx + 3, baseY - 50, 15, 46);
-    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(dx + 14, baseY - 26, 3, 0, 7); g.fill(); // knob
-    g.fillStyle = '#a63d40'; g.fillRect(dx - 30, baseY - 2, 60, 10);                   // welcome mat
-    g.fillStyle = '#ffd23f'; g.font = 'bold 13px system-ui,sans-serif'; g.textAlign = 'center';
-    g.fillText('EXIT ↓', dx, baseY - 66);
+    const bob = Math.sin(performance.now() / 280) * 3;
+    g.save(); g.textAlign = 'center';
+    g.font = 'bold 15px system-ui,sans-serif';
+    g.lineWidth = 4; g.strokeStyle = 'rgba(10,20,36,.85)';
+    g.strokeText('EXIT', dx, baseY - 34 + bob);
+    g.fillStyle = '#ffd23f'; g.fillText('EXIT', dx, baseY - 34 + bob);
+    // direction arrow pointing down to the exit point
+    g.beginPath();
+    g.moveTo(dx - 11, baseY - 26 + bob); g.lineTo(dx + 11, baseY - 26 + bob);
+    g.lineTo(dx, baseY - 10 + bob); g.closePath();
+    g.lineWidth = 3; g.stroke(); g.fill();
     g.restore();
   }
   // Rotating lighthouse beam + light pool reflecting on ground/sea.
@@ -2404,6 +2581,9 @@ window.E2Frost = (() => {
        stone gallery, iron railing, warm glass with lens, slate dome, patchy
        snow, small finial. Deterministic strokes (no per-frame flicker). */
     g.globalCompositeOperation = 'source-over'; g.lineJoin = 'round'; g.lineCap = 'round';
+    // Round 20: cap at painted tower width (was a small cartoon hat),
+    // muted warm glass instead of flat yellow bars.
+    g.translate(lx, ly + 14); g.scale(1.5, 1.3); g.translate(-lx, -(ly + 14));
     const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
     // gallery stone corbel + platform (tower-top width, not wider)
     let gr = g.createLinearGradient(lx - 30, ly + 10, lx + 30, ly + 24);
@@ -2423,8 +2603,8 @@ window.E2Frost = (() => {
       g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 7); g.stroke(); }
     // lamp glass: cylindrical shading, warm lens centre, pane reflections
     gr = g.createLinearGradient(lx - 20, ly, lx + 20, ly);
-    gr.addColorStop(0, '#5d4630'); gr.addColorStop(0.22, '#c98f4e'); gr.addColorStop(0.46, '#ffe9ae');
-    gr.addColorStop(0.58, '#fff7d2'); gr.addColorStop(0.8, '#e8b26a'); gr.addColorStop(1, '#54402c');
+    gr.addColorStop(0, '#4e3d2c'); gr.addColorStop(0.22, '#a67c4a'); gr.addColorStop(0.46, '#e6cf9c');
+    gr.addColorStop(0.58, '#f2e2b8'); gr.addColorStop(0.8, '#c49a5e'); gr.addColorStop(1, '#463625');
     g.fillStyle = gr;
     g.beginPath(); g.moveTo(lx - 20, ly - 13); g.quadraticCurveTo(lx, ly - 16, lx + 20, ly - 13);
     g.lineTo(lx + 20, ly + 11); g.quadraticCurveTo(lx, ly + 14, lx - 20, ly + 11); g.closePath(); g.fill();
@@ -2508,6 +2688,13 @@ window.E2Frost = (() => {
         g.fillRect(f.x * VW, f.y * VH, f.s * 2, f.s * 2);
       }
     }
+    // Bear kill fade (Christmas off): black in, respawn, black out.
+    if (bearEvent.phase === 'kill') {
+      const t = bearEvent.t; // 2.0 -> 0
+      const a = t > 1.0 ? Math.min(1, (2.0 - t) / 0.85) : Math.max(0, t / 0.85);
+      g.fillStyle = 'rgba(4,8,16,' + a.toFixed(3) + ')';
+      g.fillRect(0, 0, VW, VH);
+    }
     // Ferry fog beat: thickest mid-crossing, so the sail reads as mist.
     if (ferryRide) {
       const u = ferryRide.t / ferryRide.dur, fog = Math.sin(Math.PI * Math.min(1, Math.max(0, u)));
@@ -2583,7 +2770,7 @@ window.E2Frost = (() => {
   install();
   return {
     CHRISTMAS, install, applyTiles, inFrost, musicKey, nextSong, isFrostSong, boardAt, spot, tick, tickRide,
-    drawList, drawOverlay, ferryActive, ferryProgress, ferrySkip: rideSkip, rideActive, ferryNoSwim,
+    drawList, drawOverlay, ferryActive, ferryProgress, ferrySkip: rideSkip, rideActive, ferryNoSwim, deckBlock, DECKS,
     bindFerry: c => { if (c) ferryCar = c; }, bindSleds, sleds: () => sledCars, onLakeIce,
     mapXY, mapInv, DW, DH, DY0, AUDIT: activeAudit(), ALL_AUDIT: AUDIT,
     FERRY_E2, FERRY_FROST, CENTRE, PLACES, SHARDS, PRESENTS, QUEST,
@@ -2591,7 +2778,7 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, skating: () => skating, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN, christmas: CHRISTMAS, spawnT: Math.round(bearEvent.spawnT || 0) } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; santa.bannerShown = true; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
     forceBear: () => { const P = game() && game().P, b = bearRef(); if (!P || !b) return false;
       b.hidden = false; b.x = P.x + 170; b.y = P.y; bearEvent.phase = 'idle'; bearEvent.cool = 0; return true; },
