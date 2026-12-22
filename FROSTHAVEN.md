@@ -240,3 +240,42 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   Multiplayer note: sleds ride the existing vehicle presence sync, so
   driver/passenger/parked positions sync like cars; not live-tested
   with two real clients this round.
+
+## Round 10 (2026-12-22) — body blocks island-wide, sled, doors, lighthouse
+- Body blocking (user escalation "almost everywhere, can't move toward
+  where the user is looking", bakery alley shot): root causes were
+  authored solids larger/shifted vs the painting + corner-probe traps.
+  Building diamond strips narrowed (alleys/yard corners/gaps open,
+  roofs/walls still blocked), generic prop solids shrunk to visible
+  base (centred 70% w, bottom 62% h), sprite solids 76%/80%, stall
+  counters narrower, cliffs narrower. Player movement: centre-probe
+  fallback so corner overlap against a prop can never trap you.
+  Re-authored misplaced solids: harbour rowing boat (was ~110px east,
+  sealing the dock planks), dock crates/barrels to painted props,
+  town square lamp planter + signpost (notice-board surround),
+  bakery crates, street lamp east. Harbour ferry stand moved onto
+  the lower dock planks (was standing on the rowing-boat painting);
+  dock path centreline across the deck; workshop fence got a gate gap
+  at the door. Proof: verify/r10-verify.js — 24 directional keyboard
+  walks (bakery alley, square, stalls, dock, bridges, arch, yards),
+  dock end-to-end, notice-planter full perimeter, path centrelines
+  0/1251 blocked, BFS ~100% of non-solid land, 0 pageerrors.
+- Lake sled transparency: the blue Lake Sled was a source-atop blue
+  wash over the sprite (milky/faded look). Now red parts are repainted
+  blue at full opacity; sled shadow is a soft ellipse (was a dark bar);
+  drawCar forces alpha=1 for frostsled. Tree-light anchors filtered
+  off the harbour dock / Mirror Lake / water for every source (no
+  floating coloured dots over sleds/dock).
+- Milo's Cottage auto-entry: door trigger sat ~79px south-west of the
+  painted door, on the path in front. Door coords moved to painted
+  entrances (Milo, bakery, Mayor, Ana & Ben, Noor, hotel carpet,
+  workshop) and the frost door trigger tightened to the exact
+  doorstep (|dx|<11, dy -8..7, walking up). Walking past the front,
+  across the porch or north beside the door never enters; stepping
+  on the doorstep enters; exit works. All 11 doors keyboard-verified.
+- Lighthouse: beam origin was LAMP y4560 (glow halfway down tower);
+  painted lamp-room centre is y4495, x1897. Twin rotating beams +
+  pools now start at the lamp; a drawn cap covers the panel-clipped
+  flat lamp roof so the tower reads full-height.
+- Santa banner: max-width 92vw + box-sizing + tighter letter-spacing;
+  verified inside a 390px mobile viewport (left 98, right 293).
