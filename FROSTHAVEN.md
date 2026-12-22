@@ -388,3 +388,22 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   encounter choreography unchanged) — not photo stickers.
   Assets v14. Proof: r14 animals ALL PASS (59fps, 0 pageerrors),
   r13 bear ALL PASS, contact sheet regenerated.
+
+## Round 16 (2026-12-22): animals + Santa STRONG realistic redraw
+- User confirmed "yes more realistic" — round-15 texture pass was too
+  subtle. All species redrawn from scratch in
+  tools/make-realistic-animals.py with anatomical proportions:
+  polar bear (long neck/muzzle, shoulder hump, muscular jointed legs,
+  paws+claws; walk + gallop), white fox (slender, huge flowing tail),
+  husky (dog anatomy, curled plume tail, harness), penguin + chick,
+  seal (sleek, wet sheen, whiskers), reindeer (deer anatomy, branching
+  antlers, hooves), hare, owl (facial disc, talons), robin, whale tail.
+- Painted multi-tone gradient shading, directional fur/feather
+  strands, rim/key light, small realistic eyes, NO cartoon outline,
+  NO photo cutout/halo. Higher-res canvases (~1.5x shipped).
+- Santa: realistic painted man (face, rosy nose/cheeks, flowing
+  layered beard, fur suit + belt/boots), detailed sleigh (curved body,
+  gold trim/runner), gift sack, reindeer team with harness bells.
+- Scale: bear 70px (bigger than player), reindeer 64, husky 48, fox 44.
+  Animation/encounter choreography unchanged. Assets v15,
+  frosthaven.js v18. Before/after: verify/shots/r16-before-after.png.

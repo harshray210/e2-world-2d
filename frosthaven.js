@@ -877,14 +877,14 @@ window.E2Frost = (() => {
   // Ambient animals: [sprite, homeX, homeY, range, speed, height, name]
   const ANIMALS = [
     ['penguin', 1650, 5150, 70, 14, 38, 'penguin'], ['penguin', 1720, 5200, 70, 13, 38, 'penguin'],
-    ['penguin', 1580, 5220, 60, 15, 36, 'penguin'], ['penguin', 1760, 5110, 70, 14, 37, 'penguin'], ['seal', 1450, 5350, 50, 8, 36, 'seal'], ['seal', 2050, 5250, 60, 8, 36, 'seal'],
-    ['reindeer', 4750, 5920, 110, 18, 56, 'reindeer'], ['reindeer', 4880, 5980, 110, 17, 56, 'reindeer'],
-    ['reindeer', 4620, 6020, 100, 16, 54, 'reindeer'],
-    ['arctic-fox', 4200, 6050, 130, 30, 36, 'fox'],  // round 14: game-sprite white fox, bushy tail trot
+    ['penguin', 1580, 5220, 60, 15, 36, 'penguin'], ['penguin', 1760, 5110, 70, 14, 37, 'penguin'], ['seal', 1450, 5350, 50, 8, 42, 'seal'], ['seal', 2050, 5250, 60, 8, 42, 'seal'],
+    ['reindeer', 4750, 5920, 110, 18, 64, 'reindeer'], ['reindeer', 4880, 5980, 110, 17, 64, 'reindeer'],
+    ['reindeer', 4620, 6020, 100, 16, 62, 'reindeer'],
+    ['arctic-fox', 4200, 6050, 130, 30, 44, 'fox'],  // round 16: realistic anatomical white fox
     ['snow-hare', 3300, 5250, 90, 34, 34, 'hare'],
     ['snow-hare', 5000, 5650, 90, 34, 34, 'hare'], ['snowy-owl', 3350, 4650, 8, 4, 38, 'owl'],
-    ['polar-bear', 5200, 4520, 90, 10, 56, 'polar bear'],
-    ['husky-dog', 1380, 5980, 45, 20, 42, 'husky'], ['husky-dog', 1480, 6020, 45, 20, 42, 'husky'],  // round 14: game-sprite white husky, red harness
+    ['polar-bear', 5200, 4520, 90, 10, 70, 'polar bear'],
+    ['husky-dog', 1380, 5980, 45, 20, 48, 'husky'], ['husky-dog', 1480, 6020, 45, 20, 48, 'husky'],  // round 16: realistic anatomical white husky, red harness
     ['robin', 2960, 4880, 80, 40, 26, 'robin'], ['robin', 4350, 4950, 80, 40, 26, 'robin'],
     ['whale-tail', 1050, 4750, 0, 0, 62, 'whale'],
   ];
@@ -1562,7 +1562,7 @@ window.E2Frost = (() => {
       if (sp > 40 && Math.random() < dt * 30) bearSpray(bear, ux, uy, 1, braking ? 78 : 52);
       if (bearEvent.phase === 'chase' && dist < 105) { // very close
         // Very close: Santa comes BETWEEN you and the bear.
-        bearEvent.phase = 'santa-in';
+        bearEvent.phase = 'santa-in'; bearEvent.santaStopped = false;
         santa.mode = 'rescue'; santa.t = 20; santa.landed = false; santa.giftGiven = false;
         const side = P.x >= bear.x ? 1 : -1;
         santa.x = P.x + 430 * side; santa.y = P.y - 320; // swoops in from the side
@@ -1583,7 +1583,10 @@ window.E2Frost = (() => {
       return;
     }
     if (bearEvent.phase === 'between') {
-      // Santa holds position between you; bear decides to run.
+      // Santa holds position between you (tracks the midpoint if you
+      // keep running); bear decides to run.
+      bearEvent.santaTx = (bear.x + P.x) / 2;
+      bearEvent.santaTy = (bear.y + P.y) / 2 + 16;
       bear.moving = false; bear.flip = santa.x > bear.x;
       bearEvent.t -= dt;
       if (bearEvent.t <= 0) {
