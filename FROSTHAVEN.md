@@ -508,3 +508,14 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
 - Bakery/cottage gap: roof triangles in gap blocked (player stood on
   cottage roof between bakery and cottage); paths + bakery door open.
 - frosthaven.js v25. Verify: verify/r23-pond-bridge.js ALL PASS.
+
+## Round 24 (lighthouse top FINAL: painted sprite, no drawn cap)
+- User: drawn cap still looked the same flat cartoon dome/yellow band.
+  Removed ALL drawn cap shapes. Lamp top is now the original painted
+  lighthouse sprite (sprite-lighthouse asset) cropped to dome+glass+
+  gallery (src x82..212 y2..140), drawn 90x76 world px over the panel
+  tower, rotated 0.035 rad with the tower lean, glass centre on LAMP
+  (1897,4495) so beam origin unchanged. No asset repack needed.
+- frosthaven.js v26. Verify: verify/r24-lighthouse.js ALL PASS (door
+  enter/exit, NW/above blocked, approaches, 0 pageerrors); before/after
+  verify/shots/r24-lighthouse-before-after.png.

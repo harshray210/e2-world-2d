@@ -2747,49 +2747,20 @@ window.E2Frost = (() => {
     const core = g.createRadialGradient(lx, ly, 1, lx, ly, 19);
     core.addColorStop(0, 'rgba(255,250,220,.65)'); core.addColorStop(1, 'rgba(255,250,220,0)');
     g.fillStyle = core; g.beginPath(); g.arc(lx, ly, 19, 0, 7); g.fill();
-    /* Round 23: clean minimal lamp top, tilted with the painted tower
-       (tower leans a bit; straight fussy cap looked pasted on). Few
-       shapes only: gallery, warm glass, slate dome + snow, finial. */
-    g.globalCompositeOperation = 'source-over'; g.lineJoin = 'round'; g.lineCap = 'round';
-    g.translate(lx, ly + 16); g.rotate(0.062); g.scale(1.38, 1.22); g.translate(-lx, -(ly + 16));
-    // gallery platform
-    let gr = g.createLinearGradient(lx - 28, ly, lx + 28, ly);
-    gr.addColorStop(0, '#6d7d90'); gr.addColorStop(0.5, '#46566a'); gr.addColorStop(1, '#2b3a4e');
-    g.fillStyle = gr; g.beginPath();
-    g.moveTo(lx - 27, ly + 11); g.lineTo(lx + 27, ly + 11); g.lineTo(lx + 24, ly + 19);
-    g.quadraticCurveTo(lx, ly + 23, lx - 24, ly + 19); g.closePath(); g.fill();
-    // lamp glass, warm and simple
-    gr = g.createLinearGradient(lx - 19, ly, lx + 19, ly);
-    gr.addColorStop(0, '#7a5a34'); gr.addColorStop(0.35, '#e8cf9e');
-    gr.addColorStop(0.55, '#f6e7bc'); gr.addColorStop(1, '#8a683c');
-    g.fillStyle = gr; g.beginPath();
-    g.moveTo(lx - 19, ly - 12); g.quadraticCurveTo(lx, ly - 15, lx + 19, ly - 12);
-    g.lineTo(lx + 19, ly + 11); g.quadraticCurveTo(lx, ly + 13, lx - 19, ly + 11);
-    g.closePath(); g.fill();
-    const lens = g.createRadialGradient(lx, ly - 1, 1, lx, ly - 1, 12);
-    lens.addColorStop(0, 'rgba(255,255,240,.95)'); lens.addColorStop(1, 'rgba(255,232,160,0)');
-    g.fillStyle = lens; g.beginPath(); g.ellipse(lx, ly - 1, 11, 10, 0, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(31,42,58,.85)'; g.lineWidth = 1.6;
-    for (const mx of [-19, -9.5, 0, 9.5, 19]) {
-      g.beginPath(); g.moveTo(lx + mx, ly - 13 + Math.abs(mx) * 0.06);
-      g.lineTo(lx + mx, ly + 12 - Math.abs(mx) * 0.04); g.stroke(); }
-    // thin railing line in front of gallery
-    g.strokeStyle = 'rgba(22,34,50,.9)'; g.lineWidth = 1.4;
-    g.beginPath(); g.ellipse(lx, ly + 10, 27, 5, 0, 0.1, Math.PI - 0.1); g.stroke();
-    // slate dome + one snow cap
-    gr = g.createLinearGradient(lx - 25, ly - 34, lx + 25, ly - 10);
-    gr.addColorStop(0, '#71859c'); gr.addColorStop(0.45, '#42566e'); gr.addColorStop(1, '#24364c');
-    g.fillStyle = gr; g.beginPath();
-    g.moveTo(lx - 25, ly - 12);
-    g.bezierCurveTo(lx - 24, ly - 26, lx - 13, ly - 34, lx, ly - 35);
-    g.bezierCurveTo(lx + 13, ly - 34, lx + 24, ly - 26, lx + 25, ly - 12);
-    g.quadraticCurveTo(lx, ly - 9, lx - 25, ly - 12); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(246,251,255,.94)'; g.beginPath();
-    g.ellipse(lx - 5, ly - 31, 13, 4.6, -0.16, 0, 7); g.fill();
-    // finial
-    g.strokeStyle = '#22344c'; g.lineWidth = 1.8;
-    g.beginPath(); g.moveTo(lx, ly - 35); g.lineTo(lx, ly - 41); g.stroke();
-    g.fillStyle = '#334a63'; g.beginPath(); g.arc(lx, ly - 42, 2.6, 0, 7); g.fill();
+    /* Round 24: NO drawn cap. The lamp top is the ORIGINAL painted
+       lighthouse sprite's top (assets sprite-lighthouse), cropped to
+       dome+glass+gallery and laid over the panel tower, tilted with
+       it. Drawn dome/yellow-band iterations all looked cartoon. */
+    g.globalCompositeOperation = 'source-over';
+    const topIm = spriteImg('lighthouse');
+    if (topIm) {
+      g.imageSmoothingEnabled = true;
+      g.translate(lx, ly + 38); g.rotate(0.035);
+      // crop x82..212 y2..140 of 288x393 sprite -> 90x76 world px,
+      // glass centre lands on LAMP, gallery base on the tower top
+      g.drawImage(topIm, 82, 2, 130, 138, -45, -76, 90, 76);
+      g.imageSmoothingEnabled = false;
+    }
     g.restore();
   }
   function drawOverlay(g, cam, VW, VH, clock, room) {
