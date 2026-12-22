@@ -424,20 +424,36 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
 - Penguins/seals flee player within home shore; seals flee to water;
   calm waypoint return after. frosthaven.js v19.
 
-## Round 18 (2026-12-22): lighthouse top, chairlift, skating
-- Lighthouse lamp top repainted at tower scale: stone gallery, iron
-  railing, warm fresnel glass, ribbed slate dome, patchy snow, small
-  finial; beam softened. Full tower+keeper-house footprint solid
-  (door corridor open): cannot walk above/onto tower from any side.
-- Chairlift: visible double sagging cables, 3 lattice pylons with
-  crossarms/wheels, hangers/seats/footrests, painted start + summit
-  stations (platform, roof, sign, bullwheel, lamps, queue rails).
-- Mirror Lake skating: E equips visible skates, prompt toggles to
-  take off; glide physics (accel/drift/spray/scratch marks) on frozen
-  lake only; stepping off ice auto-unequips. frosthaven.js v20.
-
-## Round 19 (2026-12-22): fox flee + top waves removed
-- Arctic fox flees player within ~135px (gallop, boundary steering:
-  runs around inside its Pinewood home, never leaves, calm return).
-- Screen-space aurora ribbons at top of view removed (faint fixed
-  wavy overlay user reported). frosthaven.js v21.
+## Round 20 (2026-12-22): deck side-entry guard + Carol full portion v2
+- Bridge/dock entry only from path ends: transition guard (no new
+  solids) on harbour dock, penguin dock, lake dock, town covered
+  bridge, town pond bridge (+ stall landing). Side climb from
+  water/ice/bank blocked on foot, skating and land vehicles; deck
+  walking and gate entry/exit open; elsewhere untouched.
+- Carol of the Bells reworked into a true full portion with distinct
+  parts (user: was "like a loop, just a single piece"): 0:00 ostinato
+  intro, 0:18 sung verse melody (ostinato out), 0:36 verse octave up,
+  0:54 Bb-major lyrical middle (no ostinato), 1:12 return, 1:30 build,
+  1:48 climax, 2:06 climax 2, 2:24 breakdown melody, 2:42 outro ->
+  loop. 180s, rotation unchanged. frosthaven.js v22, assets v16.
+- Lighthouse top at painted tower width, muted glass (was small
+  cartoon hat); NW sky plateau blocked, door approach open.
+- Interiors: EXIT door visual removed; exit text + down arrow +
+  named Exit button only, trigger unchanged.
+- Both glass igloos show Enter prompt at entrance (prompt radius
+  24->48px for frost doors + south dome spot); both enter.
+- Chairlift completed end-to-end: proper entrance + summit stations
+  (boarding/unload platform, operator hut, queue rails, roof, sign,
+  lamps), ONE continuous rope looping around both bullwheels (no
+  disconnected ends), ambient chairs circulate around both
+  bullwheels through the stations, tower sheave trains (3 wheels
+  per cable, rope rests on them). Ride unchanged.
+- Hot spring fenced deck: enter only via SW gate stairs; north/
+  east/south fence perimeter blocks over-fence entry; inside free.
+- Polar bear: chase speed UNCHANGED 150px/s (user: no change).
+  Christmas ON: Santa rescue as before. Christmas OFF: bear mostly
+  absent (hidden; first spawn roll after 4-8 min on island, 25%
+  roll every 2 min; after a kill next appearance 8-12 min later),
+  and no Santa: bear catches player -> knockdown, screen fades to
+  black, respawn at left-side ferry bridge (harbour dock stand
+  2470,6230), controls restored, bear resets with cooldown.
