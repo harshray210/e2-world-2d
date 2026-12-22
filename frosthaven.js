@@ -1455,86 +1455,142 @@ window.E2Frost = (() => {
       path, wp: (i + 1) % path.length, phase: Math.random() * 6, moving: false, pause: Math.random() * 2 };
   });
   let iceVel = { x: 0, y: 0 }, clockT = 0;
-  /* Round 11 cinematic polar-bear encounter (Christmas only):
-     spot -> red ! + 2s pause -> chase at 3x -> Santa rescue swoop ->
-     bear flees out of sight, absent a while -> present drop. */
-  const bearEvent = { phase: 'idle', t: 0, cool: 20, santaCalled: false, scared: false, presentDropped: false, spray: [] };
+  /* Round 12 polar-bear encounter — user's exact choreography
+     (Christmas only):
+     1. Bear FULLY on screen -> it turns and looks at you, red !
+        above its face, brief beat.
+     2. It runs at you, a bit faster than your run, realistic
+        4-leg gallop. No giving up, ever — chase always resolves
+        through Santa.
+     3. Very close -> Santa swoops in BETWEEN bear and player and
+        STOPS there, facing the bear. Bear skids to a halt, then
+        gallops away out of sight and disappears.
+     4. Santa drops presents, then leaves. Bear respawns in its
+        Aurora Peaks region after a while (cooldown). */
+  const PLAYER_RUN = 128;              // game.js run speed px/s
+  const BEAR_CHASE = 150;              // a bit faster than you (1.17x)
+  const BEAR_FLEE = 178;
+  const bearEvent = { phase: 'idle', t: 0, cool: 3, spray: [],
+    santaTx: 0, santaTy: 0, santaStopped: false, presentsDropped: false };
   const bearRef = () => animals.find(a => a.key === 'polar-bear');
+  let lastView = null; // {x,y,w,h} world rect, set every draw
+  function bearFullyOnScreen(bear) {
+    if (!lastView) return false;
+    const halfW = 52, top = bear.y - bear.h - 8, bottom = bear.y + 5;
+    return bear.x - halfW >= lastView.x && bear.x + halfW <= lastView.x + lastView.w &&
+           top >= lastView.y && bottom <= lastView.y + lastView.h;
+  }
+  function bearSpray(bear, ux, uy, n, power) {
+    for (let i = 0; i < n; i++)
+      bearEvent.spray.push({ x: bear.x - ux * 30 + (Math.random() - .5) * 22, y: bear.y + 2,
+        vx: -ux * power + (Math.random() - .5) * 36, vy: -36 - Math.random() * 30, t: .55 });
+  }
   function tickBear(dt, P) {
     const bear = bearRef(); if (!bear) return;
     if (bearEvent.cool > 0) bearEvent.cool -= dt;
     for (const sp of bearEvent.spray) { sp.t -= dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 90 * dt; }
     bearEvent.spray = bearEvent.spray.filter(sp => sp.t > 0);
-    if (!CHRISTMAS) { if (bearEvent.phase !== 'idle') { bearEvent.phase = 'idle'; bear.hidden = false; } return; }
+    if (!CHRISTMAS) { if (bearEvent.phase !== 'idle') { bearEvent.phase = 'idle'; bear.hidden = false; bear.gallop = false; } return; }
     const dist = Math.hypot(P.x - bear.x, P.y - bear.y);
     const roomNow = game() && game().room && game().room();
     if (bearEvent.phase === 'idle') {
-      if (!bear.hidden && bearEvent.cool <= 0 && !roomNow && !P.car && inFrost(P.x, P.y) && dist < 200) {
-        bearEvent.phase = 'alert'; bearEvent.t = 2; bear.moving = false; bear.pause = 2.2;
-        bear.flip = P.x > bear.x;
-        banner('⚠ A polar bear spotted you!', 'It is watching you…', 2600); tone(196, 0.35, 'sawtooth', 0.05);
+      bear.gallop = false;
+      // Trigger: the WHOLE bear is on screen — not a proximity radius.
+      if (!bear.hidden && bearEvent.cool <= 0 && !roomNow && !P.car &&
+          inFrost(P.x, P.y) && bearFullyOnScreen(bear)) {
+        bearEvent.phase = 'look'; bearEvent.t = 1.15;
+        bear.moving = false; bear.pause = 1.4;
+        bear.flip = P.x > bear.x; // turns and looks straight at you
+        banner('🐻‍❄️ The polar bear sees you!', 'It turns and stares…', 2400);
+        tone(196, 0.35, 'sawtooth', 0.05);
       }
       return;
     }
-    if (bearEvent.phase === 'alert') {
-      bear.moving = false; bear.flip = P.x > bear.x; bearEvent.t -= dt;
-      if (bearEvent.t <= 0) {
-        bearEvent.phase = 'chase'; bearEvent.t = 16; bearEvent.santaCalled = false;
-        bearEvent.scared = false; bearEvent.presentDropped = false;
-        banner('🐻‍❄️ The polar bear is charging!', 'Run!', 2400); tone(147, 0.4, 'sawtooth', 0.06);
-      }
-      return;
-    }
-    if (bearEvent.phase === 'chase') {
+    if (bearEvent.phase === 'look') {
+      bear.moving = false; bear.flip = P.x > bear.x; // keeps looking at you
       bearEvent.t -= dt;
+      if (bearEvent.t <= 0) {
+        bearEvent.phase = 'chase'; bear.gallop = true;
+        bearEvent.santaStopped = false; bearEvent.presentsDropped = false;
+        banner('🐻‍❄️ The polar bear is running at you!', 'Run!', 2400);
+        tone(147, 0.4, 'sawtooth', 0.06);
+      }
+      return;
+    }
+    if (bearEvent.phase === 'chase' || bearEvent.phase === 'santa-in') {
       const dx = P.x - bear.x, dy = P.y - bear.y, l = Math.hypot(dx, dy) || 1;
-      const sp = 98; // ~3x its wander pace, gains on a walker, runner escapes
-      if (dist > 44) { bear.x += dx / l * sp * dt; bear.y += dy / l * sp * dt; } // paws at 44px: never catches/overlaps player
-      bear.moving = dist > 44; bear.flip = dx > 0; bear.phase += sp * dt * 0.055;
-      if (Math.random() < dt * 22) bearEvent.spray.push({ x: bear.x - dx / l * 26, y: bear.y + 2, vx: -dx / l * 46 + (Math.random() - .5) * 30, vy: -34 - Math.random() * 26, t: .55 });
-      if (!bearEvent.santaCalled && dist < 165) {
-        bearEvent.santaCalled = true;
-        santa.mode = 'rescue'; santa.t = 14; santa.landed = false; santa.giftGiven = false;
-        santa.dir = P.x >= bear.x ? 1 : -1;
-        santa.x = P.x - 640 * santa.dir; santa.y = P.y - 300;
+      const ux = dx / l, uy = dy / l;
+      // Once Santa is swooping in, the bear brakes to a skid-stop
+      // short of the player; before that it gains on you at 150px/s.
+      const braking = bearEvent.phase === 'santa-in';
+      const sp = braking ? Math.max(0, Math.min(BEAR_CHASE, (dist - 78) * 2.2)) : BEAR_CHASE;
+      if (dist > 62 && sp > 0) { bear.x += ux * sp * dt; bear.y += uy * sp * dt; }
+      bear.moving = sp > 6; bear.flip = dx > 0; bear.gallop = sp > 6;
+      bear.phase += sp * dt * 0.11; // gallop stride tied to ground covered
+      if (sp > 40 && Math.random() < dt * 30) bearSpray(bear, ux, uy, 1, braking ? 78 : 52);
+      if (bearEvent.phase === 'chase' && dist < 105) { // very close
+        // Very close: Santa comes BETWEEN you and the bear.
+        bearEvent.phase = 'santa-in';
+        santa.mode = 'rescue'; santa.t = 20; santa.landed = false; santa.giftGiven = false;
+        const side = P.x >= bear.x ? 1 : -1;
+        santa.x = P.x + 430 * side; santa.y = P.y - 320; // swoops in from the side
+        santa.dir = bear.x >= santa.x ? 1 : -1;
         santaSnd.hohoDone = false; santaSnd.bellTimer = 0;
-        banner('🔔 Sleigh bells above!', 'Santa is coming to help!', 3000);
+        banner('🔔 Sleigh bells!', 'Santa is coming between you!', 2800);
       }
-      if (dist > 540 || bearEvent.t <= 0) {
-        bearEvent.phase = 'idle'; bearEvent.cool = 45; bear.pause = 2;
-        if (santa.mode === 'rescue') { santa.mode = 'depart'; santa.t = 8; }
-        banner('The polar bear loses interest', 'You are safe… for now', 2600);
-        return;
-      }
-      const santaNear = santa.mode === 'rescue' && Math.hypot(santa.x - P.x, santa.y - (P.y - 68)) < 210;
-      if (dist < 52 && santaNear && !bearEvent.scared) {
-        bearEvent.scared = true; bearEvent.phase = 'flee'; bearEvent.t = 7;
-        banner('🎅 Santa swoops in!', 'The polar bear turns and runs!', 3200);
-        jingle([659, 784, 1047]);
-        if (!bearEvent.presentDropped) {
-          bearEvent.presentDropped = true;
-          santa.drops.push({ x: P.x + 34, y: P.y + 26, rescue: true });
-          setTimeout(() => banner('🎁 Santa dropped a present for you!', 'Pick it up — ho ho ho!', 3400), 1300);
+      if (bearEvent.phase === 'santa-in') {
+        // Santa's stop point: on the line between bear and player.
+        bearEvent.santaTx = (bear.x + P.x) / 2;
+        bearEvent.santaTy = (bear.y + P.y) / 2 + 16;
+        if (bearEvent.santaStopped) {
+          bearEvent.phase = 'between'; bearEvent.t = 1.5;
+          bear.moving = false; bear.gallop = false;
+          bear.flip = santa.x > bear.x; // bear stares up at Santa
+          banner('🎅 Santa stops between you!', 'Ho ho ho — not today, bear!', 3200);
+          jingle([659, 784, 1047]);
         }
       }
       return;
     }
-    if (bearEvent.phase === 'flee') {
+    if (bearEvent.phase === 'between') {
+      // Santa holds position between you; bear decides to run.
+      bear.moving = false; bear.flip = santa.x > bear.x;
       bearEvent.t -= dt;
+      if (bearEvent.t <= 0) {
+        bearEvent.phase = 'flee'; bear.gallop = true;
+        banner('🐻‍❄️ The polar bear runs away!', 'Santa scared it off!', 3000);
+        if (!bearEvent.presentsDropped) {
+          bearEvent.presentsDropped = true;
+          santa.drops.push({ x: P.x + 36, y: P.y + 28, rescue: true });
+          santa.drops.push({ x: P.x - 40, y: P.y + 34, rescue: true });
+          santa.drops.push({ x: P.x + 2, y: P.y + 52, rescue: true });
+          setTimeout(() => banner('🎁 Santa dropped presents for you!', 'Pick them up — ho ho ho!', 3600), 1100);
+        }
+        setTimeout(() => { if (santa.mode === 'rescue') {
+          santa.mode = 'depart'; santa.t = 8; santa.vx = 155 * santa.dir;
+          banner('🎅 Ho ho ho — stay safe!', 'Santa waves and flies on', 3000);
+        } }, 2400);
+      }
+      return;
+    }
+    if (bearEvent.phase === 'flee') {
       const dx = bear.x - P.x, dy = bear.y - P.y, l = Math.hypot(dx, dy) || 1;
-      const sp = 155;
-      bear.x += dx / l * sp * dt; bear.y += dy / l * sp * dt;
-      bear.moving = true; bear.flip = dx > 0; bear.phase += sp * dt * 0.06;
-      if (Math.random() < dt * 30) bearEvent.spray.push({ x: bear.x - dx / l * 26, y: bear.y + 2, vx: -dx / l * 60 + (Math.random() - .5) * 36, vy: -40 - Math.random() * 30, t: .6 });
-      if (dist > 680 || bearEvent.t <= 0) {
-        bear.hidden = true; bear.moving = false;
+      bear.x += dx / l * BEAR_FLEE * dt; bear.y += dy / l * BEAR_FLEE * dt;
+      bear.moving = true; bear.gallop = true; bear.flip = dx > 0;
+      bear.phase += BEAR_FLEE * dt * 0.11;
+      if (Math.random() < dt * 34) bearSpray(bear, dx / l, dy / l, 1, 66);
+      // Gone once fully out of sight (off-screen), with a long
+      // safety cap so it can never run forever.
+      bearEvent.t = (bearEvent.t || 0) + dt;
+      if ((!bearFullyOnScreen(bear) && dist > 420) || bearEvent.t > 14) {
+        bear.hidden = true; bear.moving = false; bear.gallop = false;
         bearEvent.phase = 'gone'; bearEvent.t = 90; bearEvent.cool = 150;
       }
       return;
     }
     if (bearEvent.phase === 'gone') {
       bearEvent.t -= dt;
-      if (bearEvent.t <= 0) { // respawn in its region after a while
+      if (bearEvent.t <= 0) { // respawn in its Aurora Peaks region
         bear.x = 5200; bear.y = 4520; bear.wp = 1; bear.hidden = false; bear.pause = 2;
         bearEvent.phase = 'idle';
       }
@@ -1542,17 +1598,23 @@ window.E2Frost = (() => {
   }
   function tickRescueSanta(dt, P) {
     if (santa.mode !== 'rescue') return;
-    santa.t -= dt;
-    const tx = P.x, ty = P.y - 68; // hover/swoop just above the player, sleigh in frame
+    const bear = bearRef();
+    // Fly to the between-point and STOP there, facing the bear.
+    const tx = bearEvent.santaTx, ty = bearEvent.santaTy;
     const dx = tx - santa.x, dy = ty - santa.y, l = Math.hypot(dx, dy) || 1;
-    const sp = Math.min(330, 130 + l * 0.55);
-    santa.dir = dx >= 0 ? 1 : -1; santa.vx = sp * santa.dir;
-    santa.x += dx / l * Math.min(l, sp * dt);
-    santa.y += dy / l * Math.min(l, sp * dt) + Math.sin(clockT * 3.2) * 10 * dt;
+    if (l > 7) {
+      const sp = Math.min(560, 240 + l * 1.1); // fast swoop, soft arrival
+      const step = Math.min(l, sp * dt);
+      santa.x += dx / l * step; santa.y += dy / l * step;
+      santa.dir = dx >= 0 ? 1 : -1; santa.vx = sp * santa.dir;
+      bearEvent.santaStopped = false;
+    } else {
+      santa.x = tx; santa.y = ty + Math.sin(clockT * 2.6) * 2.5; // stopped, gentle hover
+      if (bear) santa.dir = bear.x >= santa.x ? 1 : -1; // faces the bear
+      santa.vx = 0;
+      bearEvent.santaStopped = true;
+    }
     tickSantaSound(dt, P);
-    if (bearEvent.scared && l < 60) { santa.mode = 'depart'; santa.t = 8; santa.vx = 150 * santa.dir;
-      setTimeout(() => banner('🎅 Ho ho ho — stay safe!', 'Santa waves and flies on', 3000), 2600); }
-    else if (santa.t <= 0) { santa.mode = 'depart'; santa.t = 8; }
   }
   function tick(dt) {
     const g = game(), P = g && g.P; if (!P) return false;
@@ -1797,6 +1859,7 @@ window.E2Frost = (() => {
     const aspect = im.naturalWidth / im.naturalHeight;
     const h = a.h, w = h * aspect;
     const bob = a.key === 'whale-tail' ? Math.sin(clock * 1.4) * 5
+      : a.gallop && a.moving ? Math.abs(Math.sin(a.phase * Math.PI / 2)) * 4.6
       : a.moving ? Math.abs(Math.sin(a.phase * Math.PI / 2)) * 2.2 : Math.sin(clock * 2 + a.hx) * 0.5;
     // contact shadow grounds the animal (no sticker float)
     g.fillStyle = 'rgba(30,45,75,.28)';
@@ -1814,12 +1877,20 @@ window.E2Frost = (() => {
       g.drawImage(im, 0, im.naturalHeight * 0.66, im.naturalWidth, im.naturalHeight * 0.34, -w / 2, -legH, w, legH);
       g.restore(); g.restore();
       g.imageSmoothingEnabled = false;
+    } else if (a.gallop && a.moving) {
+      // Gallop body pitch: nose dips/rises with the stride.
+      const pitch = Math.sin(a.phase * Math.PI / 2) * 0.05 * (a.flip ? -1 : 1);
+      g.save(); g.translate(a.x - cam.x, a.y - cam.y); g.rotate(pitch);
+      g.translate(-(a.x - cam.x), -(a.y - cam.y));
+      drawSprite(g, cam, key, a.x, a.y - bob, w, h, a.flip);
+      g.restore();
     } else {
       drawSprite(g, cam, key, a.x, a.y - bob, w, h, a.flip);
     }
   }
   // Y-sorted custom layer: called from game.js draw() before list.sort.
   function drawList(list, g, cam, VW, VH, clock, room) {
+    lastView = { x: cam.x, y: cam.y, w: VW, h: VH };
     if (room) return;
     const near = (x, y) => x > cam.x - 220 && x < cam.x + VW + 220 && y > cam.y - 260 && y < cam.y + VH + 220;
     for (const s of activeSprites()) {
@@ -1860,10 +1931,10 @@ window.E2Frost = (() => {
     if (bearEvent.spray.length) list.push({ y: 99999, draw: () => {
       g.fillStyle = 'rgba(255,255,255,.92)';
       for (const sp of bearEvent.spray) { g.beginPath(); g.arc(sp.x - cam.x, sp.y - cam.y, 2.6, 0, 7); g.fill(); } } });
-    if (bearEvent.phase === 'alert' || bearEvent.phase === 'chase') {
+    if (bearEvent.phase === 'look' || bearEvent.phase === 'chase' || bearEvent.phase === 'santa-in') {
       const bear = bearRef();
       if (bear && near(bear.x, bear.y)) list.push({ y: bear.y + 2, draw: () => {
-        const pop = bearEvent.phase === 'alert' ? 1 + Math.max(0, 2 - bearEvent.t) * 0.0 + Math.sin(Math.min(1, (2 - bearEvent.t) * 3) * Math.PI) * 0.35 : 1;
+        const pop = bearEvent.phase === 'look' ? 1 + Math.sin(Math.min(1, (1.15 - bearEvent.t) * 3.2) * Math.PI) * 0.4 : 1;
         const fx = bear.x + (bear.flip ? 42 : -42) - cam.x, fy = bear.y - bear.h - 14 - cam.y;
         g.save(); g.translate(fx, fy); g.scale(pop, pop);
         g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fillStyle = 'rgba(255,255,255,.94)'; g.fill();
@@ -1871,8 +1942,9 @@ window.E2Frost = (() => {
         g.fillStyle = '#d7263d'; g.font = '900 16px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText('!', 0, 1); g.restore(); } });
     }
-    if (CHRISTMAS && santa.mode !== 'wait' && near(santa.x, santa.y))
-      list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, 168, 58, santa.dir > 0) });
+    if (CHRISTMAS && santa.mode !== 'wait' && near(santa.x, santa.y)) {
+      const sw = santa.mode === 'rescue' ? 134 : 168, sh = santa.mode === 'rescue' ? 46 : 58;
+      list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, sw, sh, santa.dir > 0) }); }
     // Snow spray behind a moving sled (descent or lake driving). The
     // sled itself is a vehicle drawn by game.js drawCar — one sled,
     // exactly one place, never duplicated.
@@ -2132,10 +2204,13 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving } : null; })(), santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; santa.bannerShown = true; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
     forceBear: () => { const P = game() && game().P, b = bearRef(); if (!P || !b) return false;
       b.hidden = false; b.x = P.x + 170; b.y = P.y; bearEvent.phase = 'idle'; bearEvent.cool = 0; return true; },
+    placeBear: (x, y) => { const b = bearRef(); if (!b) return false;
+      b.hidden = false; b.x = x; b.y = y; b.moving = false; b.pause = 30;
+      bearEvent.phase = 'idle'; bearEvent.cool = 0; return true; },
     TX0, TY0, TW, TH, X0, Y0, X1, Y1, FROST_MUSIC,
   };
 })();

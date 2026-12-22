@@ -315,3 +315,24 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   enter/exit, far/near Santa, minimap zoom/cap/All/E2, scripted bear
   timeline alert->chase->flee->gone + present collect, Christmas-off
   calm, 60fps, 0 pageerrors).
+
+## Round 12 (2026-12-22): polar bear encounter rewrite (user choreography)
+- Trigger is now the bear being FULLY on screen (whole sprite inside
+  the viewport, checked against the live camera rect) — no proximity
+  radius. It turns and looks at you, red ! above its face, ~1.15s beat.
+- Then it runs at you at 150px/s — a bit faster than your 128px/s
+  run — with a realistic 4-leg gallop (stride tied to ground covered,
+  body pitch/bob, snow spray). NO loses-interest, NO timeout, NO
+  escape ending: the chase always resolves through Santa.
+- When it gets very close (<105px), Santa swoops in BETWEEN bear and
+  player and STOPS there facing the bear (bells + ho-ho, top-centre
+  text); the bear skids to a halt, stares, then gallops away out of
+  sight and disappears (absent 90s, respawns in Aurora Peaks region,
+  150s cooldown).
+- Santa drops 3 sparkling presents near you, waves, leaves.
+  Christmas only; Christmas off = calm bear. frosthaven.js v15.
+  Proof: verify/r12-bear.js ALL PASS (partially off-screen = no
+  trigger, full-on-screen look + flip, measured chase 150px/s = 1.17x
+  player run, Santa between-geometry t=0.50, flee -> gone, 3 presents,
+  0 pageerrors) + shots r12-bear-look/chase, r12-santa-between,
+  r12-bear-flee, r12-presents.
