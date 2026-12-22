@@ -230,10 +230,9 @@
       const seen = new Uint8Array(w * h);
       for (let i = 0; i < w * h; i++) if (tl[i] >= K.ROCK && !seen[i]) { const q = [i]; seen[i] = 1; for (let n = 0; n < q.length; n++) { const c = q[n], cx = c % w; for (const d of [-1, 1, -w, w]) { const o = c + d; if (o < 0 || o >= w * h || (d === -1 && cx === 0) || (d === 1 && cx === w - 1)) continue; if (tl[o] >= K.ROCK && !seen[o]) { seen[o] = 1; q.push(o); } } } if (q.length < 260 && !q.some(c => (c % w) >= 312 || ((c / w) | 0) >= 160)) for (const c of q) tl[c] = K.GRASS; }
     }
-    const EM = W.SCENES.find(s => s.id === 'euromaster');
-    let emSnap = null, emGrid = null;
-    if (EM) { const tx0 = EM.x >> 4, ty0 = EM.y >> 4, tw = ((EM.x + EM.w - 1) >> 4) - tx0 + 1, th = ((EM.y + EM.h - 1) >> 4) - ty0 + 1; emGrid = [tx0, ty0, tw, th]; emSnap = new Uint8Array(tw * th); for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) emSnap[ty * tw + tx] = M.tiles[(ty0 + ty) * M.w + tx0 + tx]; }
-    for (const s of W.SCENES) { // painted scenes: the ground under them is made walkable, and their trees are cleared like any decal
+    for (const s of W.SCENES) {
+      if (s.id === 'euromaster') continue; // The illustrated atlas belongs only on the map.
+      // painted scenes: the ground under them is made walkable, and their trees are cleared like any decal
       const k = s.w / s.ref[0]; if (!s.nodecal) M.decals.push({ t: 'scene', x: s.x, y: s.y, w: s.w, h: s.h });
       for (let ty = s.y >> 4; ty <= (s.y + s.h) >> 4; ty++) for (let tx = s.x >> 4; tx <= (s.x + s.w) >> 4; tx++) { const i = ty * M.w + tx; if (M.tiles[i] <= K.LAKE || M.tiles[i] >= K.ROCK) M.tiles[i] = K.GRASS; }
       for (const [x, y, w, h] of s.solids) addRect(Math.round(s.x + x * k), Math.round(s.y + y * k), Math.round(w * k), Math.round(h * k));
@@ -258,23 +257,11 @@
         for (let ty = ty0; ty <= ((RS.y + RS.h) >> 4); ty++) { const i = ty * M.w + ex; if (M.tiles[i] === K.GRASS) M.tiles[i] = K.OCEAN; }
       }
     }
-    { /* Euroville master tiles (Dave, Dec 2 2026): inside a painted band's box the original tiles are restored untouched;
-         in the open country between bands the master painting's own sea, shallows and sand shape the ground. */
-      if (EM && EM.mask2 && emSnap) {
-        const mb = dec(EM.mask2), tx0 = emGrid[0], ty0 = emGrid[1], tw = emGrid[2], th = emGrid[3];
-        const BOX = [[6950, 1360, 8390, 2447], [8530, 2230, 10030, 2770], [10450, 2450, 11950, 2990], [7090, 2510, 8590, 3050], [8410, 1750, 9910, 2290], [7106, 738, 8606, 1278], [11426, 1218, 12926, 1758], [12866, 1938, 14366, 2478], [7106, 3010, 8606, 3550], [12866, 738, 14366, 1278], [9986, 738, 11486, 1278], [8546, 258, 10046, 798], [8546, 738, 10046, 1278], [8546, 1218, 10046, 1758]];
-        for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
-          const n = ty * tw + tx, i = (ty0 + ty) * M.w + tx0 + tx, px = (tx0 + tx) * 16 + 8, py = (ty0 + ty) * 16 + 8;
-          if (BOX.some(b => px >= b[0] && px < b[2] && py >= b[1] && py < b[3])) { M.tiles[i] = emSnap[n]; continue; }
-          const v = (mb[n >> 2] >> (6 - 2 * (n & 3))) & 3;
-          if (v === 1) M.tiles[i] = K.OCEAN; else if (v === 2) M.tiles[i] = K.SHALLOW; else if (v === 3 && M.tiles[i] === K.GRASS) M.tiles[i] = K.SAND;
-        }
-      }
-    }
     { /* a sandy shore path west of the Arcade, so you can walk all the way around it (Dave, Nov 18; tiles moved +72 by the two Nov 23 2026 west ocean extensions) */
       for (let ty = 62; ty <= 80; ty++) for (let tx = 88; tx <= 91; tx++) { const i = ty * M.w + tx; if (M.tiles[i] <= K.LAKE) M.tiles[i] = K.SAND; } }
     { /* Monster Truck track lot south of the Studio (Dave, Nov 30 2026): grass under the painted oval so its fringe blends into the field */
       for (let ty = (1980 / 16) | 0; ty <= (2490 / 16) | 0; ty++) for (let tx = (2215 / 16) | 0; tx <= (3245 / 16) | 0; tx++) { const i = ty * M.w + tx; if (M.tiles[i] === K.SAND || M.tiles[i] === K.SHALLOW) M.tiles[i] = K.GRASS; } }
+    const worldTrees = window.E2Euro ? E2Euro.terrain(M, map.trees, K) : map.trees;
     if (window.E2Frost) E2Frost.applyTiles(M, K); // Frosthaven tile truth: runtime tiles in the empty southern ocean only, after every other tile pass
     WW = M.w * T; WH = M.h * T; A.setMap(M);
     for (const b of W.BUILDINGS) {
@@ -285,10 +272,24 @@
         y: b.y + b.h,
         draw: () => {
           if (bImg && ok(bImg)) {
-            g.imageSmoothingEnabled = true;
+            g.imageSmoothingEnabled = !b.id.startsWith('euro-');
             g.drawImage(bImg, b.x - cam.x, b.y - cam.y, b.w, b.h);
             g.imageSmoothingEnabled = false;
             drawCampusSign(b);
+            if (b.enter && b.id.startsWith('euro-')) {
+              const x = Math.round(b.x + b.door - cam.x), y = Math.round(b.y + b.h - cam.y);
+              const label = b.label.replace(/^the /i, '');
+              g.save();
+              g.font = 'bold 9px sans-serif';
+              g.textAlign = 'center';
+              const w = Math.ceil(g.measureText(label).width / 2) + 5;
+              g.fillStyle = '#492e20';
+              g.fillRect(x - w, y - 47, w * 2, 15);
+              g.fillStyle = '#ffe2a1';
+              g.fillText(label, x, y - 36);
+              for (let j = 0; j < 4; j++) g.fillRect(x - 4 + j, y - 31 + j, 9 - 2*j, 1);
+              g.restore();
+            }
           } else {
             g.drawImage(spr.c, b.x + spr.ox - cam.x, b.y + spr.oy - cam.y);
           }
@@ -306,7 +307,7 @@
       if (name === 'gazebo') { addRect(x + 4, y + 40, 4, 6); addRect(x + 42, y + 40, 4, 6); }
       statics.push({ y: flat ? y : y + spr.height - 2, y1: y + spr.height, draw: () => { const s2 = anim ? anim[wf] : spr; if (s2) g.drawImage(s2, x - 1 - cam.x, y - 1 - cam.y); }, x0: x, x1: x + spr.width, y0: y }); // y1 = true bottom edge for the view cull: a tall flat prop (the dirt track painting) sorts by its top but must stay visible while any part of it is on screen (Dave, Nov 30 2026)
     }
-    for (const t of map.trees) { const tx = t[0], ty = Math.min(M.h * T - 1, t[1]); if (rectHit(tx, ty) || rectHit(tx, ty - 10) || M.decals.some(d => tx > d.x - 10 && tx < d.x + d.w + 10 && ty > d.y - 6 && ty < d.y + d.h + 12) || railNear(tx, ty, 16) || (tx >= 272 && tx <= 424 && ty >= 988 && ty <= 1078) || (tx >= 272 && tx <= 330 && ty > 1078 && ty <= 1284)) continue; const e = [tx, ty, t[2] * 2 + ((tx * 7 + ty) & 1)], k = cellKey(tx >> 5, ty >> 5); let a = treeGrid.get(k); if (!a) treeGrid.set(k, a = []); a.push(e); }
+    for (const t of worldTrees) { const tx = t[0], ty = Math.min(M.h * T - 1, t[1]); if (rectHit(tx, ty) || rectHit(tx, ty - 10) || M.decals.some(d => tx > d.x - 10 && tx < d.x + d.w + 10 && ty > d.y - 6 && ty < d.y + d.h + 12) || railNear(tx, ty, 16) || (tx >= 272 && tx <= 424 && ty >= 988 && ty <= 1078) || (tx >= 272 && tx <= 330 && ty > 1078 && ty <= 1284)) continue; const e = [tx, ty, t[2] * 2 + ((tx * 7 + ty) & 1)], k = cellKey(tx >> 5, ty >> 5); let a = treeGrid.get(k); if (!a) treeGrid.set(k, a = []); a.push(e); }
     for (const [name, kind, body, accent, x, y, home] of W.VEHICLES) { let bCol = body, aCol = accent; if (kind === 'monster' && name === "Sam's Monster Truck") { try { const sc = JSON.parse(localStorage.getItem('e2w2d-monster-customs')); if (sc && sc.body) { bCol = sc.body; if (sc.accent) aCol = sc.accent; } } catch (e) {} } const boat = kind === 'boat' || kind === 'ferry' || kind === 'cigarette' || kind === 'sailboat' || kind === 'pirate' || kind === 'jetski', c = { id: cars.length, name, kind, boat, balloon: kind === 'balloon', fly: kind === 'plane', x, y, dir: 2, v: 0, body: bCol, accent: aCol, spr: kind === 'sailboat' ? A.sailboat() : kind === 'pirate' ? A.pirateShip() : kind === 'ferry' ? A.ferry(body) : kind === 'cigarette' ? A.cigarette(bCol, aCol) : kind === 'jetski' ? A.jetski(bCol, aCol) : kind === 'plane' ? A.plane(bCol, aCol) : kind === 'tractor' ? A.tractor(bCol, aCol) : boat ? A.boat(bCol) : kind === 'balloon' ? A.balloon() : A.car(kind, bCol, aCol), room: home ? W.ROOMS[home] : null }; if (!home) { const p = freeSpot(x, y - 5, 9, 7, boat ? 2 : 1, c); if (p) { c.x = p[0]; c.y = p[1] + 5; } } c.homeX = x; c.homeY = y; cars.push(c); }
     /* NPC drivers (V0.72): townsfolk with a drive route take their car out
        onto its street at load. The VEHICLES list itself is untouched: same
@@ -385,7 +386,7 @@
     for (const r of [24, 36, 50, 68, 88]) for (let a = 0; a < 16; a++) { const cand = freeSpot(Math.round(P.x + Math.cos(a * Math.PI / 8) * r), Math.round(P.y + Math.sin(a * Math.PI / 8) * r), 5, 3, 0, null, 60); if (cand && clearOf(cand[0], cand[1])) { P.x = cand[0]; P.y = cand[1]; return; } }
   }
   function teleport(x, y) {
-    let best = null, bd = 170; for (const q of W.PLACES) { const d = Math.hypot(q[2] - x, q[3] - y); if (d < bd && q[4]) { bd = d; best = q; } } if (best) { x = best[2]; y = best[3]; }
+    let best = null, bd = 170; for (const q of W.PLACES) { const d = Math.hypot(q[2] - x, q[3] - y); if (d < bd && q[4]) { bd = d; best = q; } } if (best) { x = best[2]; y = best[3] + (best[0].startsWith('euro') ? 24 : 0); }
     // Teleporting leaves the vehicle behind, exactly where it was: only
     // the player moves (Harsh, Dec 2 2026). The one exception is the RC
     // plane: flown by remote control, it comes with its pilot, and the
@@ -1468,19 +1469,10 @@
     if (!room) {
       const fr = wf, c0 = Math.floor(cam.x / 256), c1 = Math.floor((cam.x + VW) / 256), r0 = Math.floor(cam.y / 256), r1 = Math.floor((cam.y + VH) / 256);
       for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } g.drawImage(A.chunk(cx, cy, fr), cx * 256 - cam.x, cy * 256 - cam.y); }
-      // The Euroville atlas has been prepared at its world size, so it can be
-      // drawn one source pixel per world pixel without browser enlargement.
-      // District paintings stay above it to preserve their interactive layout.
       for (const s of grounds) if (ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) {
-        if (s.id === 'euromaster') {
-          const x = Math.max(s.x, cam.x), y = Math.max(s.y, cam.y);
-          const w = Math.min(s.x + s.w, cam.x + VW) - x, h = Math.min(s.y + s.h, cam.y + VH) - y;
-          g.drawImage(s.im, x - s.x, y - s.y, w, h, x - cam.x, y - cam.y, w, h);
-        } else {
-          g.imageSmoothingEnabled = true;
-          g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h);
-          g.imageSmoothingEnabled = false;
-        }
+        g.imageSmoothingEnabled = true;
+        g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h);
+        g.imageSmoothingEnabled = false;
       }
       if (window.E2Frost && E2Frost.drawSea) E2Frost.drawSea(g, cam, VW, VH, clock); // Frosthaven round 22: cold sea surroundings blending smoothly to normal sea, over tiles/ground edge, under entities
       if (window.E2Euro) { E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
@@ -1647,7 +1639,7 @@
   // Euroville move): Euroville is drawn higher on the world map, basically
   // east of E2. Every Euroville map element (pins, player dot, rail loop,
   // framing, click teleport) goes through this shift.
-  const EV_X0 = 6992, EV_DY = -176;
+  const EV_X0 = 6624, EV_DY = -176;
   const mapY = (x, y) => x >= EV_X0 ? y - EV_DY : y;
   // Frosthaven minimap: display space DW x DH with a northern band above both
   // islands; existing display shifted down intact (E2Frost.mapXY/mapInv).
@@ -1704,10 +1696,10 @@
     } else {
     { const mi = $('#mapImg'); if (mi && mi.dataset.src) { mi.src = mi.dataset.src; delete mi.dataset.src; } } // the real island render loads on first open, not on page load
     if (!railDrawn) { railDrawn = true; const c = $('#mapRail'), q = c.getContext('2d'), k = c.width / WW, r = M.rail; const solid = new Path2D(), dash = new Path2D(); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], p = i >= TUN_A && i < TUN_B ? dash : solid; p.moveTo(a[0] * k, a[1] * k); p.lineTo(b[0] * k, b[1] * k); } q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(solid); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(solid); q.strokeStyle = '#2e2620'; q.lineWidth = 1.4; q.setLineDash([1.5, 4.5]); q.stroke(dash); q.setLineDash([]); /* Dave, Dec 1 2026: the rail overlay was big and blurry; keep it thin, sharp and minimal */ for (const st of TR.stops) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(st.x * k, st.y * k, 2.6, 0, 7); /* tiny station dots, not white blobs (Dave, Dec 1 2026) */ q.fill(); q.stroke(); } if (window.E2Euro && E2Euro.LOOP && E2Euro.Z) { const ep = new Path2D(); const pts = E2Euro.LOOP.map(n => E2Euro.Z[n]); if (pts.length > 1) { pts.forEach((p, i) => i ? ep.lineTo(p[0] * k, (p[1] - EV_DY) * k) : ep.moveTo(p[0] * k, (p[1] - EV_DY) * k)); ep.closePath(); q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(ep); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(ep); } } }
-    mapLive(); const MT1 = new Set(['mountains', 'lake', 'starvard', 'studio', 'french', 'tugboat', 'bank', 'welcome', 'farm', 'beach', 'euro-paris', 'euro-london', 'euro-rome', 'euro-venice', 'euro-alps', 'euroville', 'frosthaven', 'frost-town', 'frost-hotel-place', 'frost-lake', 'frost-peaks']), MT2 = new Set(['tawny', 'rue', 'arcade', 'theater', 'grocery', 'garden', 'radio', 'rail-station', 'marina', 'park', 'town', 'raj', 'comedy', 'customs', 'amph', 'lookout', 'lighthouse', 'westdock', 'forest', 'biggym', 'coffee', 'euro-berlin', 'euro-barcelona', 'euro-pisa', 'euro-dutch', 'euro-geneva', 'euro-observatory', 'euro-greek', 'euro-castle', 'euro-sagrada', 'euro-blackforest', 'euro-village', 'euro-tuscany', 'euro-provence', 'euro-bridge', 'euro-beaches', 'euro-eurolight', 'euro-windmills', 'euro-station']);
-    const LBLB = new Set(['welcome', 'arcade', 'tugboat', 'biggym', 'kaintayo', 'tawny', 'garden', 'orange', 'town', 'park', 'customs', 'marina', 'westdock']), LBLL = new Set(['rue', 'photo']), LBLR = new Set(['comedy', 'gallery']); const lblCls = id => LBLB.has(id) ? ' lblbelow' : LBLL.has(id) ? ' lbll' : LBLR.has(id) ? ' lblr' : '';
-    const MAPN = { 'euro-paris': 'Paris', 'euro-london': 'London', 'euro-rome': 'Rome', 'euro-venice': 'Venice', 'euro-alps': 'Swiss Alps', 'euro-berlin': 'Berlin', 'euro-barcelona': 'Barcelona', 'euro-pisa': 'Pisa', 'euro-dutch': 'Dutch Coast', 'euro-geneva': 'Geneva', 'euro-observatory': 'Observatory', 'euro-greek': 'Greek Ruins', 'euro-castle': 'Neuschwanstein', 'euro-sagrada': 'Sagrada Familia', 'euro-blackforest': 'Black Forest', 'euro-village': 'Alpine Village', 'euro-tuscany': 'Tuscany', 'euro-provence': 'Provence', 'euro-bridge': 'Millau Bridge', 'euro-beaches': 'French Riviera', 'euro-eurolight': 'Lighthouse Point', 'euro-windmills': 'Windmills', 'euro-station': 'Euroville Station', 'euroville': 'Euroville' };
-    $('#mapPins').innerHTML = W.PLACES.filter(([id]) => id !== 'euroville').map(([id, name, px, py]) => { const [mx, my] = mapXY(px, py); return `<i class="${MT1.has(id) ? 't1' : MT2.has(id) ? 't2' : 't3'}${lblCls(id)}" style="left:${mx / DW * 100}%;top:${my / DH * 100}%"><b></b><span>${MAPN[id] || name}</span></i>`; }).join('') + `<i class="area" style="left:${mapXY(2496, 1280)[0] / DW * 100}%;top:${mapXY(2496, 1280)[1] / DH * 100}%"><b></b><span>E2 Island</span></i>` + `<i class="area" style="left:${mapXY(10208, 2144)[0] / DW * 100}%;top:${mapXY(10208, 2144)[1] / DH * 100}%"><b></b><span>Euroville</span></i>` + `<i class="area" style="left:${mapXY(3584, 4700)[0] / DW * 100}%;top:${mapXY(3584, 4700)[1] / DH * 100}%"><b></b><span>Frosthaven Isle</span></i>` + (inSkyMap()
+    mapLive(); const MT1 = new Set(['mountains', 'lake', 'starvard', 'studio', 'french', 'tugboat', 'bank', 'welcome', 'farm', 'beach', 'euro-paris', 'euro-london', 'euro-rome', 'euro-venice', 'euro-alps', 'euro-berlin', 'euro-barcelona', 'euro-dutch', 'frosthaven', 'frost-town', 'frost-hotel-place', 'frost-lake', 'frost-peaks']), MT2 = new Set(['tawny', 'rue', 'arcade', 'theater', 'grocery', 'garden', 'radio', 'rail-station', 'marina', 'park', 'town', 'raj', 'comedy', 'customs', 'amph', 'lookout', 'lighthouse', 'westdock', 'forest', 'biggym', 'coffee', 'euro-station', 'euro-harbor', 'euro-provence', 'euro-tuscany', 'euro-observatory', 'euro-geneva', 'euro-beaches', 'euro-greek', 'euro-village', 'euro-blackforest', 'euro-lighthouse']);
+    const LBLB = new Set(['welcome', 'arcade', 'tugboat', 'biggym', 'kaintayo', 'tawny', 'garden', 'orange', 'town', 'park', 'customs', 'marina', 'westdock', 'euro-airfield', 'euro-tuscany-town', 'euro-beaches']), LBLL = new Set(['rue', 'photo', 'euro-harbor', 'euro-lighthouse']), LBLR = new Set(['comedy', 'gallery', 'euro-pantheon', 'euro-tunnel']); const lblCls = id => LBLB.has(id) ? ' lblbelow' : LBLL.has(id) ? ' lbll' : LBLR.has(id) ? ' lblr' : '';
+    const MAPN = { 'euro-paris': 'Paris', 'euro-london': 'London', 'euro-rome': 'Rome', 'euro-venice': 'Venice', 'euro-alps': 'Swiss Alps', 'euro-berlin': 'Berlin', 'euro-barcelona': 'Barcelona', 'euro-dutch': 'Dutch Coast', 'euro-station': 'Station', 'euro-airfield': 'Airfield', 'euro-harbor': 'Harbour', 'euro-provence': 'Provence', 'euro-tuscany': 'Pisa', 'euro-tuscany-town': 'Tuscany', 'euro-observatory': 'Observatory', 'euro-geneva': 'Geneva', 'euro-beaches': 'Riviera', 'euro-greek': 'Greek Ruins', 'euro-village': 'Alpine Village', 'euro-blackforest': 'Black Forest', 'euro-lighthouse': 'Lighthouse', 'euro-pine': 'Pine Forest', 'euro-tunnel': 'Tunnel', 'euro-castle-w': 'West Castle', 'euro-castle-e': 'East Castle', 'euro-pantheon': 'Pantheon', 'ferry-e2': 'E2 Ferry', 'ferry-euro': 'Euro Ferry', 'euroville': 'Euroville' };
+    $('#mapPins').innerHTML = W.PLACES.filter(([id]) => id !== 'euroville').map(([id, name, px, py]) => { const [mx, my] = mapXY(px, py); return `<i data-x="${px}" data-y="${py}" class="${MT1.has(id) ? 't1' : MT2.has(id) ? 't2' : 't3'}${lblCls(id)}" style="left:${mx / DW * 100}%;top:${my / DH * 100}%"><b></b><span>${MAPN[id] || name}</span></i>`; }).join('') + `<i data-frame="e2" class="area" style="left:${mapXY(2496, 1280)[0] / DW * 100}%;top:${mapXY(2496, 1280)[1] / DH * 100}%"><b></b><span>E2 Island</span></i>` + `<i data-frame="euro" class="area" style="left:${mapXY(10208, 2144)[0] / DW * 100}%;top:${mapXY(10208, 2144)[1] / DH * 100}%"><b></b><span>Euroville</span></i>` + `<i data-frame="frost" class="area" style="left:${mapXY(3584, 4700)[0] / DW * 100}%;top:${mapXY(3584, 4700)[1] / DH * 100}%"><b></b><span>Frosthaven Isle</span></i>` + (inSkyMap()
         ? `<i class="on t1 lblbelow homepin" title="Back to E2 Island" style="left:3%;top:29.2%;width:14px;height:14px;margin:-7px;background:#7fd8ff;box-shadow:0 0 10px #bff0ff;pointer-events:auto;cursor:pointer;z-index:5"><span style="opacity:1;color:#bff0ff">☁ Sky Islands (click to go back)</span></i>`
         : `<i class="on t1 lblbelow skypin" title="Go to the Sky Islands" style="left:3%;top:29.2%;width:14px;height:14px;margin:-7px;background:#7fd8ff;box-shadow:0 0 10px #bff0ff;pointer-events:auto;cursor:pointer;z-index:5"><span style="opacity:1;color:#bff0ff">☁ Sky Islands (click)</span></i>`);
       $('#mapHint').innerHTML = MAP_HINT; if (inSkyMap()) $('#mapHint').textContent = 'You are in the Sky Islands';
@@ -1720,9 +1712,9 @@
     else if (window.__mapFrame) window.__mapFrame('all');
 
   }
-  $('#mapPins').addEventListener('pointerdown', e => { const pin = e.target.closest && e.target.closest('i'); document.querySelectorAll('#mapPins i.sel').forEach(p => p.classList.remove('sel')); if (pin) pin.classList.add('sel'); });
+  $('#mapPins').addEventListener('pointerdown', e => { const pin = e.target.closest && e.target.closest('i'); if (!pin) return; if (pin.dataset.frame) { e.stopPropagation(); if (window.__mapFrame) window.__mapFrame(pin.dataset.frame); return; } if (e.target.tagName === 'SPAN' && pin.dataset.x) { e.stopPropagation(); const tx = +pin.dataset.x, ty = +pin.dataset.y; if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); return; } document.querySelectorAll('#mapPins i.sel').forEach(p => p.classList.remove('sel')); pin.classList.add('sel'); });
   $('#bMap').onclick = toggleMap; $('#map').onclick = e => { if (e.target === $('#map') || e.target.id === 'mapX') $('#map').hidden = true; };
-  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.id === 'mapAll' || (e.target.closest && e.target.closest('.mapzb'))) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapZoom').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; const [tx, ty0] = mapInv((e.clientX - b.left) / b.width * DW, (e.clientY - b.top) / b.height * DH); let ty = Math.min(WH - 20, ty0); if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
+  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.closest && (e.target.closest('#mapNav') || e.target.closest('.mapzb') || e.target.closest('#mapPins i.area'))) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapZoom').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return; const [tx, ty0] = mapInv((e.clientX - b.left) / b.width * DW, (e.clientY - b.top) / b.height * DH); let ty = Math.min(WH - 20, ty0); if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
   $('#bSound').onclick = () => setSound(!S.sound);
   { let mz = 1, mtx = 0, mty = 0; const zw = $('#mapZoom'), zb = $('#mapBox');
     const E2W = 4992, E2H = 2560, EU = { x: 6624, y: 528 + 2368, w: 7168, h: 3584 }; // Frosthaven: Euro display rect shifted down by DY0
@@ -1742,7 +1734,7 @@
     const clampZ = () => {
       // Breathe margin (Dave, Nov 30 2026): the map may pan 70px past each
       // edge so a coast never jams hard against the frame.
-      const M = 70;
+      const M = Math.max(70, zb.clientHeight * .26);
       const w = zb.clientWidth, h = zb.clientHeight, zwW = zw.offsetWidth * mz, zwH = zw.offsetHeight * mz;
       mtx = Math.min(M, Math.max(w - zwW - M, mtx));
       mty = Math.min(M, Math.max(h - zwH - M, mty));
@@ -1771,19 +1763,26 @@
         mz = Math.min(w / ew, h / eh);
         mtx = -ex * mz - (ew * mz - w) / 2;
         mty = -ey * mz - (eh * mz - h) / 2;
+      } else if (which === 'e2') {
+        mz = 1; mtx = 0; mty = -2368 / E2H * h; // Frosthaven: E2 sits below the northern band
       } else if (which === 'all') {
         mz = mzMin();
         mtx = (w - zw.offsetWidth * mz) / 2;
-        mty = (h - zw.offsetHeight * mz) / 2;
+        mty = (h - zw.offsetHeight * mz * .6) / 2;
       } else {
         mz = 1; mtx = 0; mty = -2368 / E2H * h; // Frosthaven: default frame is E2, below the northern band
       }
       clampZ(); applyZ();
+      const ba = $('#mapAll'), be = $('#mapE2'), bu = $('#mapEu'), bf = $('#mapFrost');
+      if (ba) ba.classList.toggle('on', which === 'all'); if (be) be.classList.toggle('on', which === 'e2'); if (bu) bu.classList.toggle('on', which === 'euro'); if (bf) bf.classList.toggle('on', which === 'frost');
     };
     zb.addEventListener('wheel', e => { e.preventDefault(); const r = zb.getBoundingClientRect(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; const f = Math.min(1.22, Math.max(1 / 1.22, Math.exp(-dy * 0.0011))); setZ(mz * f, e.clientX - r.left, e.clientY - r.top); }, { passive: false }); // gentle zoom: proportional to the scroll, trackpads no longer lurch (Dave, Nov 30 2026)
     $('#mapAll').onclick = e => { e.stopPropagation(); frame('all'); };
+    if ($('#mapE2')) $('#mapE2').onclick = e => { e.stopPropagation(); frame('e2'); };
+    if ($('#mapEu')) $('#mapEu').onclick = e => { e.stopPropagation(); frame('euro'); };
+    if ($('#mapFrost')) $('#mapFrost').onclick = e => { e.stopPropagation(); frame('frost'); };
     let drag = null;
-    zb.addEventListener('pointerdown', e => { if (mz > mzMin() + 0.02 && e.target.id !== 'mapX' && e.target.id !== 'mapAll' && e.target.id !== 'mapSkyBtn' && !(e.target.closest && e.target.closest('.mapzb'))) drag = { x: e.clientX - mtx, y: e.clientY - mty }; });
+    zb.addEventListener('pointerdown', e => { if (mz > mzMin() + 0.02 && e.target.id !== 'mapX' && e.target.id !== 'mapSkyBtn' && !(e.target.closest && (e.target.closest('#mapNav') || e.target.closest('.mapzb')))) drag = { x: e.clientX - mtx, y: e.clientY - mty }; });
     addEventListener('pointermove', e => { if (drag) { mtx = e.clientX - drag.x; mty = e.clientY - drag.y; clampZ(); applyZ(); } });
     addEventListener('pointerup', () => { drag = null; });
     let pinch = null;
@@ -2211,10 +2210,10 @@
     lastPlace = ''; hud(); playing = true; setSound(S.sound); save();
     const at0 = new URLSearchParams(location.search).get('at');
     const EURO_AT = { euroville: 1, paris: 1, rome: 1, london: 1, venice: 1, alps: 1, berlin: 1, barcelona: 1, pisa: 1, dutch: 1, windmills: 1, station: 1, geneva: 1, observatory: 1, greek: 1, eurolight: 1, beaches: 1, castle: 1, sagrada: 1, blackforest: 1, village: 1, tuscany: 1, provence: 1, bridge: 1, 'ferry-e2': 1, 'ferry-euro': 1, harbor: 1, harbour: 1 };
-    if (at0 && EURO_AT[at0] && window.E2Euro) E2Euro.goto(at0);
+    if (at0 && window.E2Euro && (EURO_AT[at0] || Object.hasOwn(E2Euro.Z, at0))) E2Euro.goto(at0);
     else if (at0 === 'ski' && window.E2Euro) { E2Euro.goto('ski'); setTimeout(() => { if (window.E2Ski) E2Ski.open(); }, 200); }
     const INTERIOR_AT = { 'eiffel-in': 'eiffel', 'eiffel-top': 'eiffel-top', 'colosseum-in': 'colosseum', 'bigben-in': 'bigben', 'sagrada-in': 'sagradain', 'pantheon-in': 'pantheon', 'pisa-in': 'pisain', 'observatory-in': 'euroobs', 'castle-in': 'eurocastle', 'e2-lookout': 'e2lookout', 'e2lookout': 'e2lookout' };
-    if (at0 && INTERIOR_AT[at0] && W.ROOMS[INTERIOR_AT[at0]]) { const rid = INTERIOR_AT[at0]; const spawnMap = { eiffel: [7892, 5440], 'eiffel-top': [7892, 5440], colosseum: [10512, 5900], bigben: [9272, 4720], sagradain: [9742, 6220], pantheon: [10352, 5760], pisain: [10172, 5450], euroobs: [9412, 4300], eurocastle: [10892, 4400], e2lookout: [4448, 1680] }; const sp2 = spawnMap[rid]; if (sp2) { P.x = sp2[0]; P.y = sp2[1]; } enterDoor(P.x, rid); }
+    if (at0 && INTERIOR_AT[at0] && W.ROOMS[INTERIOR_AT[at0]]) { const rid = INTERIOR_AT[at0]; const entry = doors.find(d => d.b.enter === (rid === 'eiffel-top' ? 'eiffel' : rid)); const sp2 = entry ? [entry.x, entry.y + 12] : null; if (sp2) { P.x = sp2[0]; P.y = sp2[1]; } enterDoor(P.x, rid); }
     if (!S.found.length && !S.met.length) setTimeout(() => banner('Explore the whole island', 'Welcome to E2 World 2D', 3600), 500);
   }
   let last = 0; const t0 = () => { last = performance.now(); };

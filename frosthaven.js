@@ -1554,13 +1554,13 @@ window.E2Frost = (() => {
   const DW = 14720, DH = 9280, DY0 = 2368;
   function mapXY(x, y) {
     if (inFrost(x, y)) return [1024 + (x - X0) * 2, 128 + (y - Y0) * 0.75];
-    const my = x >= 6992 ? y + 176 : y; // existing Euroville EV_DY=-176 shift
+    const my = x >= 6624 ? y + 176 : y; // Euroville EV_DY=-176 shift (EV_X0 6624 since main PR #10)
     return [x, my + DY0];
   }
   function mapInv(dx, dy) {
     if (dy < 2240 && dx >= 1024 && dx < 12288) return [X0 + (dx - 1024) / 2, Y0 + (dy - 128) / 0.75];
     let y = dy - DY0;
-    if (dx >= 6992) y -= 176;
+    if (dx >= 6624) y -= 176;
     return [dx, y];
   }
   function musicKey(P, room) {

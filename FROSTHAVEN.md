@@ -662,3 +662,19 @@ climax to ~2:45, diminuendo, quiet G-major reprise. New 195.6s synthesis
 (music/render-carol-close.py) follows those notes/timings/dynamics,
 piano-forward + NES theme pattern. Original synthesis, no recording/sample;
 Carol melody public domain. frosthaven.js v32, assets v19.
+
+## Round 31 — main sync (2026-12-23)
+Merged latest main `0022d13` (PR #10, commit `fbb895c` "Align playable
+Euroville with the illustrated map and connect shops, stations and ferry
+routes") into `jishal-frosthaven-island`. Main changed only
+`euroville.js` (new aligned Euroville, taken wholesale — branch copy was
+unchanged from base), `game.js` and `index.html`. Conflicts (minimap pins/
+nav/pointer, script versions, tile-pass order) resolved keeping main's
+Euroville alignment, shop labels, map nav (All/E2/Euroville + Frosthaven),
+clickable pins and terrain, with all Frosthaven hooks, northern minimap
+band and display transform preserved. Frosthaven `mapXY/mapInv` Euroville
+threshold updated 6992 -> 6624 to match main's EV_X0. Versions:
+euroville.js v31, game.js v217, frosthaven.js v33.
+Carol reverted (user, 2026-12-23) to the pre-Rousseau 180s full-portion
+loop/rotation version (round 20 render, `music/render-xmas-zones.py`);
+assets v20. Rotation Carol (180s) <-> Last Christmas unchanged.
