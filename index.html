@@ -40,7 +40,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #bAct{position:absolute;right:max(24px,env(safe-area-inset-right,0px));bottom:max(44px,calc(env(safe-area-inset-bottom,0px) + 34px));width:68px;height:68px;border-radius:50%;border:0;background:var(--gold);color:var(--ink);font:900 13px var(--ui);letter-spacing:.04em;box-shadow:0 6px 0 #b98f14,0 10px 22px rgba(8,18,40,.4);display:none;touch-action:none}
 .touch #stick,.touch #bAct{display:block}.titleOn #stick,.titleOn #bAct,.titleOn #hudL,.titleOn #hudR,.titleOn #prompt,.titleOn #bFull{display:none}
 #map{position:absolute;inset:0;background:rgba(8,18,40,.72);display:grid;place-items:center;cursor:pointer;z-index:5}
-#mapBox{position:relative;width:min(94vw,calc(86vh * 1.5));aspect-ratio:3/2;border-radius:22px;overflow:hidden;border:3px solid #fff;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#mapBox{position:relative;width:min(94vw,calc(86vh * 1.5));aspect-ratio:3/2;border-radius:22px;overflow:hidden;border:3px solid #fff;box-shadow:0 20px 60px rgba(0,0,0,.5);background:#2573d5}
 #mapBox img{width:100%;height:100%;display:block;object-fit:fill}
 #mapDot{position:absolute;width:15px;height:15px;margin:-7.5px;scale:var(--mzi,1);border-radius:50%;background:var(--gold);border:2px solid #fff;box-shadow:0 0 0 3px rgba(255,210,63,.35);animation:pulse 1s infinite alternate}@keyframes pulse{to{box-shadow:0 0 0 7px rgba(255,210,63,0)}}
 #mapSky{width:100%;height:100%;display:block;object-fit:fill}#mapSky[hidden]{display:none}
@@ -70,6 +70,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #mapPins span{display:none;position:absolute;left:0;top:-8px;transform:translate(-50%,-100%) scale(var(--mzi,1));transform-origin:50% 100%;white-space:nowrap;font:700 11px/1 var(--ui);color:#fff;background:rgba(13,24,48,.88);padding:4px 7px;border-radius:999px;box-shadow:0 2px 8px rgba(10,20,40,.35);pointer-events:none;z-index:6}
 #mapPins.zv1 i.t1 span,#mapPins.zv2 i.t1 span,#mapPins.zv2 i.t2 span,#mapPins.zv3 i span,#mapPins i:hover span,#mapPins i.sel span{display:block}
 #mapPins.zv0 i span{display:none}
+#mapPins.zv0 i b,#mapPins.zv1 i.t2 b,#mapPins.zv1 i.t3 b,#mapPins.zv2 i.t3 b{display:none}
 #mapPins.zv0 i.area span{display:block;font-size:30px;letter-spacing:.12em;text-transform:uppercase;background:rgba(20,30,20,.45);border-color:transparent}
 #mapPins i.area b{display:none}
 #mapPins i.area span{font-size:15px;letter-spacing:.1em;text-transform:uppercase}
@@ -205,6 +206,11 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #bSound{display:none!important}
 .touch #dialog{bottom:calc(148px + env(safe-area-inset-bottom,0px))}
 #mapZoom{position:absolute;inset:0;transform-origin:0 0}
+#mapAll{position:absolute;left:10px;top:10px;z-index:3;padding:8px 12px;border:0;border-radius:18px;background:rgba(255,255,255,.94);color:#18365d;font:800 13px var(--ui);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#mapBox #mapEuroMat{position:absolute;left:42%;top:0;width:58%;height:100%;background:#2573d5;pointer-events:none}
+#mapBox #mapEuroImg{position:absolute;left:45%;top:7.64%;width:48.7%;height:51.85%;object-fit:fill;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
+#mapBox #mapBottomMat{position:absolute;left:0;top:59%;width:100%;height:41%;background:#2573d5;pointer-events:none}
+#mapRail{display:none}
 .mapzb{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:3}
 .mapzb button{width:38px;height:38px;border-radius:50%;border:1px solid rgba(30,40,30,.07);background:rgba(255,255,255,.92);color:#23262b;box-shadow:0 4px 14px rgba(23,43,28,.18);font:800 20px/1 var(--ui);cursor:pointer}
 #pmenu{position:fixed;top:calc(76px + env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));width:min(332px,calc(100vw - 28px));background:rgba(248,250,248,.86);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35);border:1px solid rgba(255,255,255,.65);border-radius:26px;box-shadow:0 18px 44px rgba(23,43,28,.35),inset 0 1px 0 rgba(255,255,255,.8);z-index:72;padding:16px;color:#23262b;font-family:var(--ui)}
@@ -370,7 +376,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div id="stick"><div id="knob"></div></div>
 <button id="bAct" type="button">ACTION</button>
 <div id="fade"></div>
-<div id="map" hidden><div id="mapBox"><div id="mapZoom"><img id="mapImg" data-src="map.webp?v=18" alt="Map of the E2 island" draggable="false"><canvas id="mapSky" width="1616" height="864" hidden></canvas><canvas id="mapRail" width="1616" height="864"></canvas><div id="mapPins" class="zv1"></div><div id="mapTrain"></div><div id="mapDot"></div><div id="mapHere">You are here</div><div id="mapSkyBox" class="skypin" hidden><canvas id="mapSkyCv" width="288" height="192"></canvas><span>☁ Sky World</span></div><div id="mapHomeBox" class="homepin" hidden><img id="mapHomeImg" alt="Map of the E2 island"><span>⌂ E2 Island · Main Street</span></div></div><button id="mapX" type="button" aria-label="Close map">&times;</button><div class="mapzb"><button id="mapZo" type="button" aria-label="Zoom out">&minus;</button><button id="mapZi" type="button" aria-label="Zoom in">+</button></div></div><div id="mapHint" class="pill"><span class="kb">Double click</span><span class="tc">Double tap</span> anywhere to travel there</div></div>
+<div id="map" hidden><div id="mapBox"><div id="mapZoom"><img id="mapImg" data-src="map.webp?v=18" alt="Map of the E2 island" draggable="false"><div id="mapEuroMat"></div><img id="mapEuroImg" src="euro-master.webp?v=1" alt="Euroville map" draggable="false"><div id="mapBottomMat"></div><canvas id="mapSky" width="1616" height="864" hidden></canvas><canvas id="mapRail" width="1616" height="864"></canvas><div id="mapPins" class="zv1"></div><div id="mapTrain"></div><div id="mapDot"></div><div id="mapHere">You are here</div><div id="mapSkyBox" class="skypin" hidden><canvas id="mapSkyCv" width="288" height="192"></canvas><span>☁ Sky World</span></div><div id="mapHomeBox" class="homepin" hidden><img id="mapHomeImg" alt="Map of the E2 island"><span>⌂ E2 Island · Main Street</span></div></div><button id="mapAll" type="button" aria-label="Show both islands">Both islands</button><button id="mapX" type="button" aria-label="Close map">&times;</button><div class="mapzb"><button id="mapZo" type="button" aria-label="Zoom out">&minus;</button><button id="mapZi" type="button" aria-label="Zoom in">+</button></div></div><div id="mapHint" class="pill"><span class="kb">Double click</span><span class="tc">Double tap</span> anywhere to travel there</div></div>
 
 <div id="lookout" hidden><button id="lookoutX" type="button" aria-label="Close">&times;</button><div id="lookoutBox"><canvas id="lookoutCv" width="720" height="720"></canvas></div><div id="lookoutHint" class="pill">E or Esc to close</div></div>
 <div id="missions" hidden><div id="misBox"><img id="misImg" src="mission-board.webp" alt="Mission Board"><div class="misRow" data-m="coin" style="top:29.44%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="oficina" style="top:42.86%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="monster" style="top:56.27%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="train" style="top:69.59%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="plane" style="top:82.90%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_train" style="top:29.44%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_paris" style="top:42.86%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_london" style="top:56.27%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_interior" style="top:69.59%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_return" style="top:82.90%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><button id="misX" type="button" aria-label="Close">&times;</button></div><div id="misHint" class="pill"></div></div>
@@ -420,10 +426,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div id="dropSheet" hidden><div class="dsCard"><div class="dsT">🎁 Airdrop Tippy pesos</div><div class="dsSub">From your Tippy balance. Whoever walks over the coin pile in the next 75 seconds shares it.</div><div class="dsRow"><button type="button" data-amt="1">₱1</button><button type="button" data-amt="5">₱5</button><button type="button" data-amt="10">₱10</button><button type="button" data-amt="20">₱20</button><button type="button" data-amt="50">₱50</button></div><button id="dropX" type="button">Cancel</button></div></div>
 <script src="chars.js?v=12"></script>
 <script src="art.js?v=75"></script>
-<script src="world.js?v=160"></script>
+<script src="world.js?v=161"></script>
 <script src="euro-fill.js?v=1"></script>
 <script src="euroville.js?v=27"></script>
-<script src="game.js?v=204"></script>
+<script src="game.js?v=207"></script>
 
 <script src="mqtt.min.js?v=1"></script>
 <script src="net.js?v=75"></script>

@@ -1439,9 +1439,20 @@
     if (!room) {
       const fr = wf, c0 = Math.floor(cam.x / 256), c1 = Math.floor((cam.x + VW) / 256), r0 = Math.floor(cam.y / 256), r1 = Math.floor((cam.y + VH) / 256);
       for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } g.drawImage(A.chunk(cx, cy, fr), cx * 256 - cam.x, cy * 256 - cam.y); }
-      // Euroville's terrain tiles already follow the master painting's coast mask.
-      // Draw the tiles instead of enlarging the low-resolution continent image.
-      for (const s of grounds) if (s.id !== 'euromaster' && ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) { g.imageSmoothingEnabled = true; g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h); g.imageSmoothingEnabled = false; }
+      // The Euroville atlas has been prepared at its world size, so it can be
+      // drawn one source pixel per world pixel without browser enlargement.
+      // District paintings stay above it to preserve their interactive layout.
+      for (const s of grounds) if (ok(s.im) && s.x < cam.x + VW && s.x + s.w > cam.x && s.y < cam.y + VH && s.y + s.h > cam.y) {
+        if (s.id === 'euromaster') {
+          const x = Math.max(s.x, cam.x), y = Math.max(s.y, cam.y);
+          const w = Math.min(s.x + s.w, cam.x + VW) - x, h = Math.min(s.y + s.h, cam.y + VH) - y;
+          g.drawImage(s.im, x - s.x, y - s.y, w, h, x - cam.x, y - cam.y, w, h);
+        } else {
+          g.imageSmoothingEnabled = true;
+          g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h);
+          g.imageSmoothingEnabled = false;
+        }
+      }
       if (window.E2Euro) { E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
       if (mowDoneAt && performance.now() - mowDoneAt > 180000) { mowed.clear(); mowDoneAt = 0; mowRound++; mowShared.clear(); mowSharedRound = mowRound; } if (mowed.size || mowShared.size) { g.fillStyle = '#c9b96a'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 - cam.y, 10, 10); } g.fillStyle = 'rgba(90,70,30,.35)'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 + 7 - cam.y, 10, 1); } }
       for (const s of statics) if (s.x1 > cam.x - 8 && s.x0 < cam.x + VW + 8 && (s.y1 === undefined ? s.y : s.y1) > cam.y - 8 && s.y0 < cam.y + VH + 8) list.push(s);
@@ -1656,20 +1667,12 @@
       $('#mapHint').innerHTML = MAP_HINT; if (inSkyMap()) $('#mapHint').textContent = 'You are in the Sky Islands';
     }
     mapLive();
-    if (window.__mapFrame) { // frame the landmass the player is on; over open ocean (flying, sailing) center on the player instead (Dave, Nov 30 2026)
-      let rb2 = back; while (rb2 && rb2.prev) rb2 = rb2.prev;
-      const fx = room ? rb2.x : P.x, fy = room ? rb2.y : P.y;
-      if (!room && tileAt(fx, fy) <= 2 && window.__mapFocus) window.__mapFocus(fx, fy, 1.4); // open water: center on the player; the landmass frames lose a boat at sea (Dave, Nov 30 2026)
-      else if (window.E2Euro && E2Euro.inEuro(fx, fy)) window.__mapFrame('euro');
-      else if (fx < 4992 && mapY(fx, fy) < 2560) window.__mapFrame('e2');
-      else if (window.__mapFocus) window.__mapFocus(fx, fy, 1);
-      else window.__mapFrame('e2');
-    }
+    if (window.__mapFrame) window.__mapFrame('all');
 
   }
   $('#mapPins').addEventListener('pointerdown', e => { const pin = e.target.closest && e.target.closest('i'); document.querySelectorAll('#mapPins i.sel').forEach(p => p.classList.remove('sel')); if (pin) pin.classList.add('sel'); });
   $('#bMap').onclick = toggleMap; $('#map').onclick = e => { if (e.target === $('#map') || e.target.id === 'mapX') $('#map').hidden = true; };
-  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.closest && e.target.closest('.mapzb')) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapImg').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; const tx = (e.clientX - b.left) / b.width * WW; let ty = (e.clientY - b.top) / b.height * WH; if (tx >= EV_X0) ty = Math.min(WH - 20, ty + EV_DY); if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
+  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.id === 'mapAll' || (e.target.closest && e.target.closest('.mapzb'))) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapImg').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; const tx = (e.clientX - b.left) / b.width * WW; let ty = (e.clientY - b.top) / b.height * WH; if (tx >= EV_X0) ty = Math.min(WH - 20, ty + EV_DY); if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
   $('#bSound').onclick = () => setSound(!S.sound);
   { let mz = 1, mtx = 0, mty = 0; const zw = $('#mapZoom'), zb = $('#mapBox');
     const E2W = 4992, E2H = 2560, EU = { x: 6624, y: 528, w: 7168, h: 3584 };
@@ -1712,14 +1715,19 @@
         mz = Math.min(w / ew, h / eh);
         mtx = -ex * mz - (ew * mz - w) / 2;
         mty = -ey * mz - (eh * mz - h) / 2;
+      } else if (which === 'all') {
+        mz = mzMin();
+        mtx = (w - zw.offsetWidth * mz) / 2;
+        mty = (h - zw.offsetHeight * mz) / 2;
       } else {
         mz = 1; mtx = 0; mty = 0;
       }
       clampZ(); applyZ();
     };
     zb.addEventListener('wheel', e => { e.preventDefault(); const r = zb.getBoundingClientRect(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; const f = Math.min(1.22, Math.max(1 / 1.22, Math.exp(-dy * 0.0011))); setZ(mz * f, e.clientX - r.left, e.clientY - r.top); }, { passive: false }); // gentle zoom: proportional to the scroll, trackpads no longer lurch (Dave, Nov 30 2026)
+    $('#mapAll').onclick = e => { e.stopPropagation(); frame('all'); };
     let drag = null;
-    zb.addEventListener('pointerdown', e => { if (mz > mzMin() + 0.02 && e.target.id !== 'mapX' && e.target.id !== 'mapSkyBtn' && !(e.target.closest && e.target.closest('.mapzb'))) drag = { x: e.clientX - mtx, y: e.clientY - mty }; });
+    zb.addEventListener('pointerdown', e => { if (mz > mzMin() + 0.02 && e.target.id !== 'mapX' && e.target.id !== 'mapAll' && e.target.id !== 'mapSkyBtn' && !(e.target.closest && e.target.closest('.mapzb'))) drag = { x: e.clientX - mtx, y: e.clientY - mty }; });
     addEventListener('pointermove', e => { if (drag) { mtx = e.clientX - drag.x; mty = e.clientY - drag.y; clampZ(); applyZ(); } });
     addEventListener('pointerup', () => { drag = null; });
     let pinch = null;
