@@ -1807,9 +1807,9 @@ window.E2Frost = (() => {
       if (a.hidden) { a.moving = false; continue; }
       if (a.key === 'polar-bear' && bearEvent.phase !== 'idle') continue; // encounter owns the bear
       if (a.key === 'whale-tail' || a.key === 'snowy-owl') { a.moving = false; continue; }
-      if ((a.key === 'penguin' || a.key === 'seal') && P && !(g.room && g.room())) {
+      if ((a.key === 'penguin' || a.key === 'seal' || a.key === 'arctic-fox') && P && !(g.room && g.room())) {
         const pd = Math.hypot(P.x - a.x, P.y - a.y);
-        if (pd < 135) { // flee player, stay in home shore area
+        if (pd < 135) { // flee player, stay in home area
           let fx = a.x - P.x, fy = a.y - P.y; const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
           if (a.key === 'seal') { // seals flee TO water, never inland
             let best = null;
@@ -1819,12 +1819,28 @@ window.E2Frost = (() => {
                 if (!best || score > best[0]) best = [score, Math.cos(ang), Math.sin(ang)]; } }
             if (best) { fx = best[1]; fy = best[2]; }
           }
-          const sp = a.key === 'penguin' ? 58 : 46, step = sp * dt;
+          const sp = a.key === 'penguin' ? 58 : a.key === 'arctic-fox' ? 108 : 46, step = sp * dt;
+          if (a.key === 'arctic-fox') {
+            // Fox runs around inside its Pinewood home: pick the best
+            // flee direction that stays home, on land, out of solids —
+            // at the boundary it turns and runs along it, never leaves.
+            let best = null;
+            for (let k = 0; k < 24; k++) {
+              const ang = k / 24 * 6.283, cx = Math.cos(ang), cy = Math.sin(ang);
+              const nx = a.x + cx * step, ny = a.y + cy * step;
+              const hd = Math.hypot(nx - a.hx, ny - a.hy);
+              if (hd >= a.range + 110 || tileAt(nx, ny) <= K.LAKE || solidAt(nx, ny)) continue;
+              const score = (cx * fx + cy * fy) * 2 - 0.35 * hd / (a.range + 110);
+              if (!best || score > best[0]) best = [score, cx, cy];
+            }
+            if (best) { fx = best[1]; fy = best[2]; } else { a.moving = false; a.pause = 0; continue; }
+          }
           const nx = a.x + fx * step, ny = a.y + fy * step;
           const homeOk = Math.hypot(nx - a.hx, ny - a.hy) < a.range + 110;
           const tileOk = a.key === 'seal' ? true : tileAt(nx, ny) > K.LAKE;
           if (homeOk && tileOk && !solidAt(nx, ny)) {
-            a.x = nx; a.y = ny; a.moving = true; a.phase += step * 0.16;
+            a.x = nx; a.y = ny; a.moving = true;
+            a.phase += step * (a.key === 'arctic-fox' ? 0.11 : 0.16); // fox gallop cycle
             if (Math.abs(fx) > 0.2) a.flip = fx > 0;
           } else a.moving = false;
           a.pause = 0; continue;
@@ -2326,7 +2342,7 @@ window.E2Frost = (() => {
       } });
     });
   }
-  // Overlay after lighting: aurora, snowfall, ferry fog, fireworks, flash.
+  // Overlay after lighting: snowfall, ferry fog, fireworks, flash.
   let snow = [];
   /* Exit button (DOM) shown inside every Frosthaven interior. */
   let exitBtn = null;
@@ -2472,18 +2488,8 @@ window.E2Frost = (() => {
     if (!room && inFrost(P.x, P.y)) drawLighthouseBeam(g, cam, clock);
     const here = !room && inFrost(P.x, P.y);
     if (here) {
-      // Aurora ribbons across the top of the view.
-      g.save(); g.globalCompositeOperation = 'lighter';
-      for (let band = 0; band < 3; band++) {
-        const grad = g.createLinearGradient(0, 0, 0, VH * 0.42);
-        grad.addColorStop(0, band === 0 ? 'rgba(80,255,170,.20)' : band === 1 ? 'rgba(140,90,255,.13)' : 'rgba(80,200,255,.10)');
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = grad; g.beginPath(); g.moveTo(0, 0);
-        for (let x = 0; x <= VW; x += 24)
-          g.lineTo(x, VH * 0.16 + band * 16 + Math.sin(x * 0.012 + clock * 0.7 + band * 2) * 16);
-        g.lineTo(VW, 0); g.closePath(); g.fill();
-      }
-      g.restore();
+      // Round 19: screen-space aurora ribbons removed (user: faint
+      // fixed wavy overlay at top of screen). No top waves.
       // Coloured light strings (Christmas) / warm lamp glow dots.
       if (CHRISTMAS) {
         const cols = ['#ff6b6b', '#ffd23f', '#7fd8ff', '#9dff8a', '#ff9df5'];

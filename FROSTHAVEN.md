@@ -435,3 +435,9 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
 - Mirror Lake skating: E equips visible skates, prompt toggles to
   take off; glide physics (accel/drift/spray/scratch marks) on frozen
   lake only; stepping off ice auto-unequips. frosthaven.js v20.
+
+## Round 19 (2026-12-22): fox flee + top waves removed
+- Arctic fox flees player within ~135px (gallop, boundary steering:
+  runs around inside its Pinewood home, never leaves, calm return).
+- Screen-space aurora ribbons at top of view removed (faint fixed
+  wavy overlay user reported). frosthaven.js v21.
