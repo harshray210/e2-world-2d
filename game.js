@@ -209,7 +209,7 @@
     if (mode === 3) return x < 8 || y < 8 || x > WW - 8 || y > WH - 8;
     if (mode === 2) return !(c <= K.LAKE) || walk || !!rectHit(x, y) || x < 8 || y < 8 || x > WW - 8 || y > WH - 8;
     if (mode === 0 && swimOK && (x < 8 || y < 8 || x > WW - 8 || y > WH - 8)) return true;
-    if (!walk && ((c >= K.ROCK && mode !== 0) || (c <= K.LAKE && !(mode === 0 && swimOK)))) /* Dave, Nov 30 2026: on foot you can climb the mountain, rock and snow are walkable when walking (mode 0); cars still cannot */ { if (!(window.E2Euro && E2Euro.ferryNoSwim && E2Euro.ferryNoSwim(x, y, mode))) return true; }
+    if (!walk && ((c >= K.ROCK && mode !== 0) || (c <= K.LAKE && !(mode === 0 && swimOK)))) /* Dave, Nov 30 2026: on foot you can climb the mountain, rock and snow are walkable when walking (mode 0); cars still cannot */ { if (!((window.E2Euro && E2Euro.ferryNoSwim && E2Euro.ferryNoSwim(x, y, mode)) || (window.E2Frost && E2Frost.ferryNoSwim && E2Frost.ferryNoSwim(x, y)))) return true; } // Frosthaven: ferry terminal no-swim zones, same as Euroville
     if (rectHit(x, y)) return true;
     return mode ? false : treeHit(x, y, 4); // cars slip between the trees, so the whole island is drivable
   }
@@ -262,6 +262,7 @@
     { /* Monster Truck track lot south of the Studio (Dave, Nov 30 2026): grass under the painted oval so its fringe blends into the field */
       for (let ty = (1980 / 16) | 0; ty <= (2490 / 16) | 0; ty++) for (let tx = (2215 / 16) | 0; tx <= (3245 / 16) | 0; tx++) { const i = ty * M.w + tx; if (M.tiles[i] === K.SAND || M.tiles[i] === K.SHALLOW) M.tiles[i] = K.GRASS; } }
     const worldTrees = window.E2Euro ? E2Euro.terrain(M, map.trees, K) : map.trees;
+    if (window.E2Frost) E2Frost.applyTiles(M, K); // Frosthaven tile truth: runtime tiles in the empty southern ocean only, after every other tile pass
     WW = M.w * T; WH = M.h * T; A.setMap(M);
     for (const b of W.BUILDINGS) {
       if (b.solids) for (const [sx, sy, sw, sh] of b.solids) addRect(b.x + sx, b.y + sy, sw, sh); else addRect(b.x, b.y + 6, b.w, b.h - 6); // a building can carry its own solids so transparent parts of its art stay walkable (E2 Radio's antenna, Dave, Nov 20 2026)
@@ -316,6 +317,8 @@
     const fy0 = cars.find(c => c.kind === 'ferry'); if (fy0) fy0.dir = 1;   // the ferry moors bow west at the end of the West Dock
     const fyE = cars.find(c => c.name === 'Euroville Ferry'); if (fyE && window.E2Euro) { fyE.scripted = true; fyE.dir = 2; fyE.x = 5060; fyE.y = 1705; E2Euro.bindFerry(fyE); }
     const et0 = cars.find(c => c.name === 'Euro Express'); if (et0 && window.E2Euro) { et0.scripted = true; E2Euro.bindTrain(et0); }
+    const fyF = cars.find(c => c.name === 'Frosthaven Ferry'); if (fyF && window.E2Frost) { fyF.scripted = true; fyF.dir = 1; fyF.x = 3000; fyF.y = 2440; E2Frost.bindFerry(fyF); } // Frosthaven ferry moors east of E2 Marina dock
+    if (window.E2Frost && E2Frost.bindSleds) E2Frost.bindSleds(cars.filter(c => c.kind === 'frostsled' || c.kind === 'frostmobile')); // Frosthaven lake sleds: real 2-seat vehicles, lake-only driving in frosthaven.js
     for (const id in W.ROOMS) { const r = W.ROOMS[id]; r.id = id; r.solids = []; if (r.bg) { const k = r.pw / r.ref[0]; r.w = r.pw / T; r.h = r.ph / T; r.im = null; r.in = r.inset.map(v => v * k); for (const [x, y, w, h] of r.rects) r.solids.push({ x: x * k, y: y * k, w: w * k, h: h * k }); if (r.water) r.waterW = r.water.map(([x, y, w, h]) => ({ x: x * k, y: y * k, w: w * k, h: h * k })); for (const q of r.spots || []) spots.push(mkSpot(q, 0, 0, k, r, r)); } if (!r.bg) for (const q of r.spots || []) spots.push(mkSpot(q, 0, 0, 1, r, r)); r.items = r.props.map(([name, x, y, sol, fr]) => { const spr = A.prop(name, fr || 0); if (name === 'picnicTree' || name === 'pineTree') r.solids.push({ x: x + (spr.width >> 1) - 5, y: y + spr.height - 12, w: 10, h: 10 }); else if (name === 'skyPond') r.solids.push({ x: x + 4, y: y + 8, w: spr.width - 8, h: spr.height - 12 }); else if (name === 'skyCastle') { r.solids.push({ x: x + 5, y: y + 30, w: 70, h: 110 }); r.solids.push({ x: x + spr.width - 75, y: y + 30, w: 70, h: 110 }); r.solids.push({ x: x + 60, y: y + 20, w: spr.width - 120, h: 50 }); } else if (sol) r.solids.push({ x: x + 1, y: y + Math.max(4, spr.height - 14), w: spr.width - 4, h: Math.min(spr.height - 4, 12) }); return { name, x, y, spr, flat: name === 'rug' || name === 'stageIn' || name === 'picnicBlanket' || name === 'picnicFood', top: name === 'chand' || name === 'lanterns', anim: name === 'turntables' || name === 'onair' || name === 'tv' || name === 'windmill' || name === 'fountain' || name === 'portal' || name === 'lanterns' || name === 'skyWell' || name === 'chime' || name === 'zeldaTorch' ? [A.prop(name, 0), A.prop(name, name === 'portal' ? 2 : 1)] : null }; }); }
     if (W.ROOMS.skycastle) {
       if (!W.ROOMS.skycastle.im) W.ROOMS.skycastle.im = img('room-skycastle.jpg?v=3');
@@ -707,7 +710,7 @@
     for (const id in W.CREW) { if (id === S.id) continue; const c = W.CREW[id], p = freeSpot(c.home[0], c.home[1], 5, 3, 0) || c.home; npcs.push({ id, name: C.CAST[id].name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: c.lines, li: 0, room: null, range: c.wander || 44, crew: MAIN.includes(id) }); }
     // room critters keep their authored home: the outdoor freeSpot rescue would drag them out of their room
     for (const c of W.CRITTERS) { const p = c.room ? c.home : (freeSpot(c.home[0], c.home[1], 8, 4, 0) || c.home); npcs.push({ id: c.id, kind: c.kind, name: c.name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: c.lines, li: 0, room: c.room ? W.ROOMS[c.room] : null, range: c.range, slow: !!c.slow }); }
-    for (const t of W.TOWNSFOLK || []) { if (t.id === S.id || t.drive) continue; const p = freeSpot(t.home[0], t.home[1], 5, 3, 0) || t.home; npcs.push({ id: t.id, name: t.name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: t.lines, li: 0, room: null, range: 30, blocky: true, look: t.look, street: t.street, job: t.job, fact: t.fact }); }
+    for (const t of W.TOWNSFOLK || []) { if (t.id === S.id || t.drive) continue; const rm = t.room ? W.ROOMS[t.room] : null; const p = rm ? t.home : (freeSpot(t.home[0], t.home[1], 5, 3, 0) || t.home); npcs.push({ id: t.id, name: t.name, x: p[0], y: p[1], hx: p[0], hy: p[1], dir: 0, t: Math.random() * 3, mv: 0, tx: p[0], ty: p[1], lines: t.lines, li: 0, room: rm, range: rm ? 24 : 30, blocky: true, look: t.look, street: t.street, job: t.job, fact: t.fact, sub: t.sub }); } // Frosthaven: roomed townsfolk (hotel staff) spawn in their room; outdoor folk unchanged
     for (const rid in W.ROOMS) for (const [id, x, y, lines, still] of (W.ROOMS[rid].npcs || [])) if (id !== S.id) npcs.push({ id, name: C.CAST[id].name, x, y, hx: x, hy: y, dir: 0, t: 1, mv: 0, tx: x, ty: y, lines, li: 0, room: W.ROOMS[rid], range: still ? 0 : 24 });
   }
 
@@ -739,8 +742,10 @@
       }
     }
     keys.add(k); if (!playing) return; if (k === 'q' && !(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) { enterQuarters(); e.preventDefault(); } if (k === 'e' || k === ' ' || k === 'enter') { actQ = true; e.preventDefault(); } if (k === 'm') toggleMap(); if (k === 'escape') { $('#map').hidden = true; } if (k.startsWith('arrow')) e.preventDefault(); });
-  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()), true); /* capture: chat/talk guards stopPropagation keyup — a swallowed 's' release made the player auto-walk down forever */
+  document.addEventListener('focusin', e => { if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { keys.clear(); stick = { x: 0, y: 0 }; } });
+  addEventListener('blur', () => { keys.clear(); stick = { x: 0, y: 0 }; }); /* stuck-input guard: never auto-walk after focus loss */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); stick = { x: 0, y: 0 }; } });
   const js = $('#stick'), knob = $('#knob'); let jsId = null;
   const jsMove = e => { const r = js.getBoundingClientRect(), R = r.width / 2, dx = e.clientX - r.left - R, dy = e.clientY - r.top - R, l = Math.hypot(dx, dy) || 1, m = Math.min(l, R - 8); knob.style.transform = `translate(${dx / l * m}px,${dy / l * m}px)`; const v = Math.min(1, l / Math.max(R - 8, 46)); stick = v < .18 ? { x: 0, y: 0 } : { x: dx / l * v, y: dy / l * v }; };
   js.addEventListener('pointerdown', e => { jsId = e.pointerId; js.setPointerCapture(jsId); jsMove(e); e.preventDefault(); });
@@ -846,7 +851,7 @@
   const mowMaskOf = set => { const b = new Uint8Array(13); for (const k of set) { const q = k.split(','); const i = (+q[1]) * 13 + (+q[0]); if (i >= 0 && i < 104) b[i >> 3] |= 1 << (i & 7); } let out = ''; for (const v of b) out += String.fromCharCode(v); return btoa(out); };
   window.E2MowGet = () => ({ m: mowMaskOf(mowed), e: mowRound });
   window.E2MowSync = (m, e) => { if (typeof m !== 'string' || !(e >= 1)) return; if (e < mowSharedRound) return; if (e > mowSharedRound) { mowShared.clear(); mowSharedRound = e; } let bin = ''; try { bin = atob(m); } catch (err) { return; } for (let i = 0; i < 104; i++) if ((bin.charCodeAt(i >> 3) >> (i & 7)) & 1) mowShared.add((i % 13) + ',' + ((i / 13) | 0)); };
-  function banner(big, small, ms = 2600) { const b = $('#banner'); b.innerHTML = `<small>${small}</small><b>${big}</b>`; b.classList.add('on'); clearTimeout(banT); banT = setTimeout(() => b.classList.remove('on'), ms); }
+  function banner(big, small, ms = 2600) { const b = $('#banner'); b.innerHTML = `<small>${small}</small><b>${big}</b>`; b.classList.toggle('frostTop', !!(window.E2Frost && P && E2Frost.inFrost(P.x, P.y))); b.classList.add('on'); clearTimeout(banT); banT = setTimeout(() => b.classList.remove('on'), ms); } // Frosthaven: ALL event banners top-centre while on the island; other islands unchanged
   function skyCount() { return (S.skyTalk && S.skyTalk.length) || 0; }
   function skyOpen() { return true; }
   function noteSkyTalk(n) {
@@ -918,7 +923,7 @@
   const TRACTOR_DRIVER = [-4, 0]; // on the yellow seat of Dave's tractor art, just behind the wheel
   function seatOff(c, f, s, sideTop) { const diag = c.ix !== undefined && c.v > 2 && Math.abs(c.ix) > .25 && Math.abs(c.iy) > .25, k = diag ? (c.iy > 0 ? 'd' : 'u') + (c.ix > 0 ? 'r' : 'l') : DIRNAMES[c.dir], spr = c.spr[k] || c.spr.down, side = k === 'left' || k === 'right'; let hx, hy; if (diag) { const m = Math.hypot(c.ix, c.iy) || 1; hx = c.ix / m; hy = c.iy / m; } else { const dv = [[0, 1], [-1, 0], [1, 0], [0, -1]][c.dir] || [0, 1]; hx = dv[0]; hy = dv[1]; } const cy = (side ? 5 : 8) - (spr ? spr.height : 0) / 2; return [Math.round(f * hx - s * hy), Math.round(sideTop && side ? 5 - (spr ? spr.height : 0) + (sideTop === 'bed' ? 14 : 3) : cy + f * hy + s * hx)]; }
   function seatAt(c, f, s, st) { const o = seatOff(c, f, s, st); return [c.x + o[0], c.y + o[1]]; }
-  function rideSeats(c) { if (c.kind === 'cigarette') return CIG_SEATS.map((pr, i) => cigSeat(c, pr, CIG_SEATS_V[i])); if (c.fly) { const st = []; for (let i = 0; i < 12; i++) st.push(seatOff(c, 3 - ((i / 2) | 0) * 5, i % 2 ? 4 : -4)); return st; } if (c.kind === 'foodtruck') return [[20, 2], [-20, 2], [20, 16], [-20, 16], [0, 18]]; if (c.kind === 'ferry') return ferryVert(c) ? ((ferryDiag(c) ? c.iy < 0 : c.dir === 3) ? FERRY_SEATS_UP : FERRY_SEATS_DOWN) : [[36, -4], [12, -4], [-12, -4], [-36, -4]]; if (c.kind === 'monster') return [[-13, -7], [-13, 7], [-21, 0]].map(([f, s2]) => seatOff(c, f, s2, 'bed')); if (c.kind === 'rickshaw') return [[11, 4], [-11, 4]]; if (c.kind === 'tractor') return [seatOff(c, -10, 11)]; if (c.boat) return [[13, -3], [-13, -3], [0, -6]]; if (c.balloon) return [[8, -11], [-8, -11]]; return [[12, -2], [-12, -2], [0, 12]]; }
+  function rideSeats(c) { if (c.kind === 'cigarette') return CIG_SEATS.map((pr, i) => cigSeat(c, pr, CIG_SEATS_V[i])); if (c.fly) { const st = []; for (let i = 0; i < 12; i++) st.push(seatOff(c, 3 - ((i / 2) | 0) * 5, i % 2 ? 4 : -4)); return st; } if (c.kind === 'foodtruck') return [[20, 2], [-20, 2], [20, 16], [-20, 16], [0, 18]]; if (c.kind === 'ferry') return ferryVert(c) ? ((ferryDiag(c) ? c.iy < 0 : c.dir === 3) ? FERRY_SEATS_UP : FERRY_SEATS_DOWN) : [[36, -4], [12, -4], [-12, -4], [-36, -4]]; if (c.kind === 'monster') return [[-13, -7], [-13, 7], [-21, 0]].map(([f, s2]) => seatOff(c, f, s2, 'bed')); if (c.kind === 'rickshaw') return [[11, 4], [-11, 4]]; if (c.kind === 'tractor') return [seatOff(c, -10, 11)]; if (c.kind === 'frostsled' || c.kind === 'frostmobile') { const dv = [[0, 1], [-1, 0], [1, 0], [0, -1]][c.dir] || [1, 0]; return [[dv[0] * -17, dv[1] * -17 - 2]]; } if (c.boat) return [[13, -3], [-13, -3], [0, -6]]; if (c.balloon) return [[8, -11], [-8, -11]]; return [[12, -2], [-12, -2], [0, 12]]; }
   /* A character played by a real person right now (or by me) is not an NPC:
      no talk panel for them, and their NPC twin stays offstage while they are
      in the world. (Dave, Nov 22 2026, after the Harsh panel popped up at the
@@ -928,6 +933,7 @@
   function nearest() { // what would ACTION do right now?
     if (P.train) return { t: 'offtrain', label: 'Hop off the', what: 'E2 Express' };
     if (!room && window.E2Euro && E2Euro.ferryActive && E2Euro.ferryActive()) return { t: 'ferryskip', label: 'Skip the', what: 'ferry ride' };
+    if (!room && window.E2Frost && E2Frost.rideActive && E2Frost.rideActive()) return { t: 'frostskip', label: 'Skip the', what: 'ride' }; // Frosthaven scripted rides
     if (!room && window.E2Euro && E2Euro.trainRiding && E2Euro.trainRiding()) return { t: 'trainoff', label: 'Hop off the', what: 'Euro Express' };
     if (P.car) return P.car.fly ? { t: 'exit', label: 'Land', what: 'Plane' } : { t: 'exit', label: (P.car.kind === 'monster' && room && room.id === 'customs') ? 'Hop out &bull; <kbd style="background:rgba(255,255,255,0.25);padding:1px 5px;border-radius:3px;margin:0 4px;">C</kbd>Customize Truck' : 'Hop out', what: '' };
     if (P.ride) return { t: 'exitride', label: 'Hop out', what: '' };
@@ -949,7 +955,7 @@
     }
     if (!room) {
       if (TR.v < 14) for (const c of TR.cars) { const d = Math.hypot(c.x - P.x, c.y - P.y); if (d < 40 && d < bd && (TR.at || !inTunnel(c.x, c.y))) { bd = d; best = { t: 'train', label: 'Board the', what: 'E2 Express' }; } }
-      for (const d of doors) { const dd = Math.hypot(d.x - P.x, d.y + 6 - P.y); if (dd < 32 && dd < bd) { bd = dd; best = d.closed ? { t: 'closed', d, label: 'Knock', what: '' } : { t: 'door', d, label: 'Enter', what: d.b.label }; } }
+      for (const d of doors) { const dd = Math.hypot(d.x - P.x, d.y + 6 - P.y); const dr = (d.b && /^frost-/.test(d.b.enter || '')) ? 48 : 32; /* round 20: Enter prompt shows at the entrance, not only on the exact doorstep (2nd glass igloo seemed to have none) */ if (dd < dr && dd < bd) { bd = dd; best = d.closed ? { t: 'closed', d, label: 'Knock', what: '' } : { t: 'door', d, label: 'Enter', what: d.b.label }; } }
       /* Grape juice at the Corner Grocery (Dave, Nov 22 2026): the spot
          sits just outside the grocery door (door at 1638,1462). The
          prompt already renders <kbd>E</kbd> for every action and E
@@ -960,7 +966,8 @@
     try { const DBG = window.E2NetDbg; if (DBG && DBG.peers) { const pw = room ? '2d:' + room.id : ''; for (const p of DBG.peers.values()) { if ((p.w || '') !== pw || p.cv >= 0 || p.pr >= 0) continue; const d = Math.hypot(p.x - P.x, p.y - P.y); if (d < 48 && d < bd) { bd = d; best = { t: 'ptalk', p, label: 'Talk to', what: p.nm || (C.CAST[p.c] || {}).name || 'player' }; } } } } catch (e) {}
     if (!room && window.E2Euro && E2Euro.ferryBoardAt) { const fb = E2Euro.ferryBoardAt(P.x, P.y); if (fb && 12 < bd) { bd = 12; best = { t: 'spot', sp: fb, label: fb.label, what: fb.what }; } }
     if (!room && window.E2Euro && E2Euro.trainBoardAt) { const tb = E2Euro.trainBoardAt(P.x, P.y); if (tb && 12 < bd) { bd = 12; best = { t: 'spot', sp: tb, label: tb.label, what: tb.what }; } }
-    for (const c of cars) { if (c.room !== room) continue; if (c.scripted) continue; if (c.remote && c.kind === 'bike') continue; const cspr = c.spr[DIRNAMES[c.dir]] || c.spr.down, crad = c.kind === 'ferry' ? 64 : c.kind === 'pirate' ? 76 : c.kind === 'sailboat' ? 56 : c.boat ? 48 : Math.max(30, Math.max(9, (cspr.width >> 1) - 3) + 12); const d = Math.hypot(c.x - P.x, c.y - 5 - P.y); if (d < crad && d < bd) { bd = d; best = c.remote ? { t: 'ride', c, label: 'Ride in the', what: c.name } : { t: 'car', c, label: (c.kind === 'monster' && room && room.id === 'customs') ? 'Drive &bull; <kbd style="background:rgba(255,255,255,0.25);padding:1px 5px;border-radius:3px;margin:0 4px;">C</kbd>Customize the' : c.kind === 'jetski' ? 'Ride the' : c.boat ? 'Sail the' : (c.balloon || c.fly) ? 'Fly the' : (c.kind === 'bike' || c.kind === 'scooter') ? 'Ride the' : 'Drive the', what: c.name }; } }
+    if (!room && window.E2Frost && E2Frost.boardAt) { const fb = E2Frost.boardAt(P.x, P.y); if (fb && 12 < bd) { bd = 12; best = { t: 'spot', sp: fb, label: fb.label, what: fb.what }; } } // Frosthaven ferry boarding, same priority as Euroville
+    for (const c of cars) { if (c.room !== room) continue; if (c.scripted) continue; if (c.remote && c.kind === 'bike') continue; const cspr = c.spr[DIRNAMES[c.dir]] || c.spr.down, crad = c.kind === 'ferry' ? 64 : c.kind === 'pirate' ? 76 : c.kind === 'sailboat' ? 56 : c.boat ? 48 : Math.max(30, Math.max(9, (cspr.width >> 1) - 3) + 12); const d = Math.hypot(c.x - P.x, c.y - 5 - P.y); if (d < crad && d < bd) { bd = d; best = c.remote ? { t: 'ride', c, label: 'Ride in the', what: c.name } : { t: 'car', c, label: (c.kind === 'monster' && room && room.id === 'customs') ? 'Drive &bull; <kbd style="background:rgba(255,255,255,0.25);padding:1px 5px;border-radius:3px;margin:0 4px;">C</kbd>Customize the' : (c.kind === 'jetski' || c.kind === 'frostsled' || c.kind === 'frostmobile') ? 'Ride the' : c.boat ? 'Sail the' : (c.balloon || c.fly) ? 'Fly the' : (c.kind === 'bike' || c.kind === 'scooter') ? 'Ride the' : 'Drive the', what: c.name }; } }
     return best;
   }
   let jokeI = 0;
@@ -976,10 +983,12 @@
     else if (a.t === 'car') { carDown.delete(cars.indexOf(a.c)); if (a.c.remote) { P.ride = a.c; sfx.car(); banner(a.c.name, 'Riding along', 1400); } else { P.car = a.c; a.c.v = 0; sfx.car(); banner(a.c.name, a.c.kind === 'pirate' ? 'All aboard · Q for the Captain\'s Quarters' : a.c.boat ? 'All aboard' : 'Buckle up', 1600); if (a.c.kind === 'monster') boardDone('monster'); if (a.c.kind === 'plane') boardDone('plane'); } }
     else if (a.t === 'ride') { carDown.delete(cars.indexOf(a.c)); P.ride = a.c; sfx.car(); banner(a.c.name, 'Riding along', 1400); }
     else if (a.t === 'ferryskip') { if (window.E2Euro && E2Euro.ferrySkip) E2Euro.ferrySkip(); }
+    else if (a.t === 'frostskip') { if (window.E2Frost && E2Frost.ferrySkip) E2Frost.ferrySkip(); }
     else if (a.t === 'trainoff') { if (window.E2Euro && E2Euro.alightTrain) E2Euro.alightTrain(); }
     else if (a.t === 'exitride') { const c = P.ride; P.ride = null; swimOK = true; const p = freeSpot(Math.round(c.x), Math.round(c.y + 22), 5, 3, 0, null, 150); swimOK = false; if (p) { P.x = p[0]; P.y = p[1]; } sfx.out(); }
     else if (a.t === 'exit') { const c = P.car, side = c.dir === 1 || c.dir === 2; const espr = c.spr[DIRNAMES[c.dir]] || c.spr.down, ehw = Math.max(9, (espr.width >> 1) - 3), ehh = Math.max(7, (espr.height >> 1) - 5); let p = null; swimOK = true; for (const [dx, dy] of side ? [[0, ehh + 16], [0, -ehh - 24], [-(ehw + 18), 0], [ehw + 18, 0]] : [[-(ehw + 14), 0], [ehw + 14, 0], [0, ehh + 18], [0, -ehh - 24]]) if (!blocked(c.x + dx, c.y + dy, 5, 3, 0)) { p = [c.x + dx, c.y + dy]; break; } if (!p) { for (let r = 24; r <= 104 && !p; r += 8) for (let k = 0; k < 16; k++) { const x = c.x + Math.cos(k * Math.PI / 8) * r, y = c.y + Math.sin(k * Math.PI / 8) * r; if (!blocked(x, y, 5, 3, 0)) { p = [x, y]; break; } } } swimOK = false; if (!p) { banner(c.boat ? 'Get closer to the shore' : c.balloon ? 'No clear spot to land below' : 'No room to hop out here', 'Hmm', 1500); return; } P.car = null; c.v = 0; P.x = p[0]; P.y = p[1]; sfx.out(); }
     else if (a.t === 'spot') { const sp = a.sp; if (window.E2Euro && E2Euro.inEuro(P.x, P.y) && /Eiffel Tower|Paris/i.test(sp.what || '')) boardDone('euro_paris'); if (sp.what === 'the Euroville welcome board') { openBoard(); return; } if (sp.snd === 'monstertruck') { const _mtn = (new URLSearchParams(location.search).get('name') || localStorage.getItem('e2w2d-nick') || '').trim() || C.CAST[S.id].name; openDesk('Monster Truck Alley', 'https://openarcade.lol/monstertruckalley/?name=' + encodeURIComponent(_mtn) + '&char=' + encodeURIComponent(S.id)); /* Dec 3 2026: pass identity so the Alley multiplayer shows your real name + avatar */ setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } if (sp.snd === 'dirtbike') { openDesk('E2 Dirtbike Ride', 'https://openarcade-api.dlaneycreative.workers.dev/play/e2-bike-racing/'); /* fixed Nov 30 2026: the old URL 404ed (uploads have no page on openarcade.lol; they play from the API worker) and Dave renamed the game E2 Dirtbike Ride */ setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } if (sp.snd === 'hoops') { if (window.E2Hoops) E2Hoops.open(); return; } if (sp.snd === 'ski_open') { openDesk('Ski Freeze', 'https://openarcade.lol/play/skifreeze/'); setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } /* Dave, Nov 30 2026: the Alps ski spot pops up Ski Freeze, the full Open Arcade game, instead of the built-in E2Ski mini run. ski.js is untouched; restore it by putting E2Ski.open() back here. */ if (sp.snd && sp.snd.startsWith('ferry_') && window.E2Euro && E2Euro.startFerry) { E2Euro.startFerry(sp.snd === 'ferry_to_e2' ? 'e2' : 'euro'); return; } if (sp.snd === 'eurotrain' && window.E2Euro && E2Euro.boardTrain) { E2Euro.boardTrain(); return; } if (sp.snd === 'enter_skycastle') { goThrough(() => enterDoor(960, 'skycastle')); return; } if (room && room.id === 'eiffel' && /stairs/.test(sp.what || '')) { const ent = (room.doors || []).find(dd => dd[1] === 'eiffel-top'); goThrough(() => enterDoor((ent && ent[0]) || 384, 'eiffel-top')); return; }
+    if (sp.snd && sp.snd.startsWith('frost_') && window.E2Frost && E2Frost.spot(sp.snd, sp)) return; // Frosthaven activities route
     if (sp.snd && sp.snd.startsWith('clothes')) { if (window.E2Clothes) window.E2Clothes.open(sp.snd); return; } if (sp.snd && sp.snd.startsWith('zelda_') && window.E2ZeldaCastle) { E2ZeldaCastle.interact(sp.snd, sp); return; }
     if (sp.snd && sp.snd.startsWith('orange_')) { if (window.OrangeStore) { OrangeStore.interact(sp.snd, sp); return; } loadOrange(() => { if (window.OrangeStore) OrangeStore.interact(sp.snd, sp); }); return; }
     if (sp.snd === 'empcart') { const was = !!S.foodie; if (!was) { S.foodie = true; save(); } grantItem('empanada'); if (window.E2PaintTippy) E2PaintTippy(); sfx.found(); banner(was ? 'Another empanada! Free' : 'Empanada! Restaurants unlocked', "Ermalieh's empanada cart", 2600); return; }
@@ -1136,13 +1145,14 @@
     if (P.train) { const c = TR.cars[1]; P.x = c.x; P.y = c.y; P.mv = false; }
     else if (window.E2Euro && E2Euro.trainRideTick && E2Euro.trainRideTick(dt, ix, iy)) { P.mv = moving; }
     else if (window.E2Euro && E2Euro.ferryTick && E2Euro.ferryTick(dt, ix, iy)) { P.mv = moving; }
+    else if (window.E2Frost && E2Frost.tickRide && E2Frost.tickRide(dt, ix, iy)) { P.mv = moving; } // Frosthaven ferry/husky/chairlift/sled own movement (sled driving uses car controls)
     else if (P.car) {
       const c = P.car, mode = c.fly || c.balloon ? 3 : c.boat ? 2 : 1, tc = tileAt(c.x, c.y), road = tc === K.PATH || M.decals.some(d => c.x >= d.x && c.x < d.x + d.w && c.y >= d.y && c.y < d.y + d.h);
       c.t = Date.now();   // newest-moved stamp: parked-car positions ride the heartbeat (review item 4)
       const top = room ? 110 : c.kind === 'cigarette' ? 320 : c.kind === 'plane' ? 300 : c.kind === 'jetski' ? 245 : c.kind === 'ferry' ? 120 : c.boat ? 170 : c.balloon ? 135 : c.kind === 'tractor' ? 95 : c.kind === 'scooter' ? 185 : road ? 215 : tc === K.SAND ? 150 : 135; const topF = c.kind === 'monster' && run ? Math.round(top * 1.6) : top; c.v += ((moving ? topF : 0) - c.v) * Math.min(1, dt * (moving ? 2.2 : 4)); // monster trucks boost on Shift (Dave, Nov 29 2026)
       if (moving) { c.ix = ix; c.iy = iy; c.dir = Math.abs(ix) >= Math.abs(iy) ? (ix < 0 ? 1 : 2) : (iy < 0 ? 3 : 0); }
       if (c.boat && moving && tileAt(c.x, c.y) > K.LAKE) { const hp3 = freeSpot(c.x, c.y, 9, 7, 2, c, 320); if (hp3) { c.x = hp3[0]; c.y = hp3[1]; } } // a beached boat pushes off the moment you steer (Dave, Nov 30 2026: a jet ski stuck on the resort beach would not move)
-      if (c.v > 2 && c.ix !== undefined) { const sx = c.ix * c.v * dt, sy = c.iy * c.v * dt; let hw = 9, hh = 7; if (c.boat) { const spr2 = c.spr[DIRNAMES[c.dir]] || c.spr.down; hw = Math.min(110, Math.max(9, (spr2.width >> 1) - 10)); hh = Math.min(110, Math.max(7, (spr2.height >> 1) - 8)); } let hit = 0; if (c.boat) { /* hull-sized probes so big boats keep their whole hull off the land (Dave, Nov 30 2026: the ferry beached across the E2 dock). A move is allowed when its probe corners are all water, or when it touches no more solid corners than the hull already does, so a boat that starts overlapped (moored at a pier) can always slide free. */ const corners = (x, y) => { let n2 = 0; for (let i = 0; i < 8; i++) if (solid(x + CORN8[i][0] * hw, y + CORN8[i][1] * hh, 2)) n2++; return n2; }; const cur = corners(c.x, c.y - 5); const landC = tileAt(c.x, c.y) > K.LAKE; if ((corners(c.x + sx, c.y - 5) <= cur || corners(c.x + sx, c.y - 5) === 0) && (landC || tileAt(c.x + sx, c.y) <= K.LAKE)) c.x += sx; else hit++; if ((corners(c.x, c.y - 5 + sy) <= cur || corners(c.x, c.y - 5 + sy) === 0) && (landC || tileAt(c.x, c.y + sy) <= K.LAKE)) c.y += sy; else hit++; } else { if (!blocked(c.x + sx, c.y - 5, hw, hh, mode, c)) c.x += sx; else hit++; if (!blocked(c.x, c.y - 5 + sy, hw, hh, mode, c)) c.y += sy; else hit++; if (hit === 2 && Math.abs(c.ix) > .2 && Math.abs(c.iy) > .2 && !blocked(c.x + sx, c.y - 5 + sy, hw, hh, mode, c)) { c.x += sx; c.y += sy; hit = 0; } } if (hit === 2 || (hit && (Math.abs(c.ix) < .2 || Math.abs(c.iy) < .2))) c.v *= .5; /* diagonal corner slip (Dave, Dec 5 2026: diagonal driving felt dead, the truck snagged on corners and fence ends instead of cutting across) */ }
+      if (c.v > 2 && c.ix !== undefined) { const sx = c.ix * c.v * dt, sy = c.iy * c.v * dt; let hw = 9, hh = 7; if (c.boat) { const spr2 = c.spr[DIRNAMES[c.dir]] || c.spr.down; hw = Math.min(110, Math.max(9, (spr2.width >> 1) - 10)); hh = Math.min(110, Math.max(7, (spr2.height >> 1) - 8)); } let hit = 0; if (c.boat) { /* hull-sized probes so big boats keep their whole hull off the land (Dave, Nov 30 2026: the ferry beached across the E2 dock). A move is allowed when its probe corners are all water, or when it touches no more solid corners than the hull already does, so a boat that starts overlapped (moored at a pier) can always slide free. */ const corners = (x, y) => { let n2 = 0; for (let i = 0; i < 8; i++) if (solid(x + CORN8[i][0] * hw, y + CORN8[i][1] * hh, 2)) n2++; return n2; }; const cur = corners(c.x, c.y - 5); const landC = tileAt(c.x, c.y) > K.LAKE; if ((corners(c.x + sx, c.y - 5) <= cur || corners(c.x + sx, c.y - 5) === 0) && (landC || tileAt(c.x + sx, c.y) <= K.LAKE)) c.x += sx; else hit++; if ((corners(c.x, c.y - 5 + sy) <= cur || corners(c.x, c.y - 5 + sy) === 0) && (landC || tileAt(c.x, c.y + sy) <= K.LAKE)) c.y += sy; else hit++; } else { const deckSideV = (x1, y1) => mode === 1 && window.E2Frost && E2Frost.deckBlock && E2Frost.deckBlock(c.x, c.y - 5, x1, y1); if (!deckSideV(c.x + sx, c.y - 5) && !blocked(c.x + sx, c.y - 5, hw, hh, mode, c)) c.x += sx; else hit++; if (!deckSideV(c.x, c.y - 5 + sy) && !blocked(c.x, c.y - 5 + sy, hw, hh, mode, c)) c.y += sy; else hit++; if (hit === 2 && Math.abs(c.ix) > .2 && Math.abs(c.iy) > .2 && !blocked(c.x + sx, c.y - 5 + sy, hw, hh, mode, c)) { c.x += sx; c.y += sy; hit = 0; } } if (hit === 2 || (hit && (Math.abs(c.ix) < .2 || Math.abs(c.iy) < .2))) c.v *= .5; /* diagonal corner slip (Dave, Dec 5 2026: diagonal driving felt dead, the truck snagged on corners and fence ends instead of cutting across) */ }
       P.x = c.x; P.y = c.y; P.dir = c.dir;
       if ((c.balloon || c.fly) && !room) { if (P.x < 1322 && P.y < 170) goThrough(enterSkyBalloon); else if (P.x < 1632 && P.y < 480 && clock - (enterSkyBalloon.hintAt || -99) > 30) { enterSkyBalloon.hintAt = clock; banner('Sky World', 'Fly to the very top-left corner', 2000); } }
       if (c.kind === 'tractor' && !room) { const FX = 1752, FY = 1604; if (P.x > FX - 20 && P.x < FX + 150 && P.y > FY - 16 && P.y < FY + 96) { for (let gx = Math.max(0, ((P.x - 15 - FX) / 10) | 0); gx <= Math.min(12, ((P.x + 15 - FX) / 10) | 0); gx++) for (let gy = Math.max(0, ((P.y - 11 - FY) / 10) | 0); gy <= Math.min(7, ((P.y + 11 - FY) / 10) | 0); gy++) { const k = gx + ',' + gy; if (!mowed.has(k)) { mowed.add(k); if (mowed.size >= 104 && !mowDoneAt) { mowDoneAt = performance.now(); grantItem('haybale'); banner('Field mowed! Golden Hay Bale earned', 'E2 Farm', 3400); sfx.win(); } } } } }
@@ -1180,12 +1190,30 @@
     } else {
       const swimming = room ? inWater(P.x, P.y) : (tileAt(P.x, P.y) <= K.LAKE && !inWalk(P.x, P.y));
       const sp = (run ? 128 : 76) * (document.body.classList.contains('touch') ? 1.2 : 1) * (swimming ? .42 : 1); P.mv = moving;
-      if (moving) { P.dir = Math.abs(ix) >= Math.abs(iy) ? (ix < 0 ? 1 : 2) : (iy < 0 ? 3 : 0); P.t += dt * (run ? 13 : 9); const sx = ix * sp * dt, sy = iy * sp * dt, ox = P.x, oy = P.y; swimOK = true; carOK = !room && !!carAt(P.x, P.y - 2, null); if (!blocked(P.x + sx, P.y - 2, 5, 3, 0)) P.x += sx; if (!blocked(P.x, P.y - 2 + sy, 5, 3, 0)) P.y += sy; swimOK = false; carOK = false; if (!room && P.x === ox && P.y === oy) { P.stuckT = (P.stuckT || 0) + dt; if (P.stuckT > 1 && blocked(P.x + 9, P.y - 2, 5, 3, 0) && blocked(P.x - 9, P.y - 2, 5, 3, 0) && blocked(P.x, P.y - 2 + 9, 5, 3, 0) && blocked(P.x, P.y - 2 - 9, 5, 3, 0)) { const p = freeSpot(P.x, P.y, 5, 3, 0, null, 170); if (p) { P.x = p[0]; P.y = p[1]; banner('You wiggle free', 'Stuck spot', 1400); } P.stuckT = 0; } } else P.stuckT = 0; } else { P.t = 0; P.stuckT = 0; }
+      if (moving) { P.dir = Math.abs(ix) >= Math.abs(iy) ? (ix < 0 ? 1 : 2) : (iy < 0 ? 3 : 0); P.t += dt * (run ? 13 : 9); const sx = ix * sp * dt, sy = iy * sp * dt, ox = P.x, oy = P.y; swimOK = true; carOK = !room && !!carAt(P.x, P.y - 2, null); const deckSide = (x1, y1) => !room && window.E2Frost && E2Frost.deckBlock && E2Frost.deckBlock(P.x, P.y - 2, x1, y1); /* Frosthaven round 20: bridge/dock entry only from path ends, no side climb */ if (!deckSide(P.x + sx, P.y - 2) && (!blocked(P.x + sx, P.y - 2, 5, 3, 0) || !blocked(P.x + sx, P.y - 2, 2, 2, 0))) P.x += sx; if (!deckSide(P.x, P.y - 2 + sy) && (!blocked(P.x, P.y - 2 + sy, 5, 3, 0) || !blocked(P.x, P.y - 2 + sy, 2, 2, 0))) P.y += sy; /* round 10: corner-probe overlap must never trap the player against a prop; centre probe still blocks walls */ swimOK = false; carOK = false; if (!room && P.x === ox && P.y === oy) { P.stuckT = (P.stuckT || 0) + dt; if (P.stuckT > 1 && blocked(P.x + 9, P.y - 2, 5, 3, 0) && blocked(P.x - 9, P.y - 2, 5, 3, 0) && blocked(P.x, P.y - 2 + 9, 5, 3, 0) && blocked(P.x, P.y - 2 - 9, 5, 3, 0)) { /* Frosthaven round 25: wiggle-free must actually free the player.
+       freeSpot() returned the SAME spot when its corners were clear
+       even though every move was blocked (lighthouse terrace trap:
+       banner showed, player stayed stuck). Search for a spot that is
+       not blocked AND has real exits, preferring dry land. */
+      let p = null, bestScore = 1e9;
+      for (let r = 12; r <= 420; r += 8) for (let a = 0; a < 24; a++) {
+        const px = Math.round(P.x + Math.cos(a * Math.PI / 12) * r), py = Math.round(P.y + Math.sin(a * Math.PI / 12) * r);
+        if (blocked(px, py - 2, 5, 3, 0)) continue;
+        let exits = 0;
+        for (const [ex, ey] of [[14, 0], [-14, 0], [0, 14], [0, -14]])
+          if (!blocked(px + ex, py - 2 + ey, 5, 3, 0)) exits++;
+        if (exits < 1) continue;
+        const water = tileAt(px, py) <= K.LAKE && !inWalk(px, py);
+        const score = r + (water ? 600 : 0) - exits * 25;
+        if (score < bestScore) { bestScore = score; p = [px, py]; }
+      }
+      if (!p) p = freeSpot(P.x, P.y, 5, 3, 0, null, 420);
+      if (p) { P.x = p[0]; P.y = p[1]; banner('You wiggle free', 'Stuck spot', 1400); } P.stuckT = 0; } } else P.stuckT = 0; } else { P.t = 0; P.stuckT = 0; }
       coinTick(); silverTick();
       if (room && room.id === 'sky' && Math.hypot(P.x - 960, P.y - 165) < 28 && moving && iy < -.3) { goThrough(() => enterDoor(960, 'skycastle')); }
       if (room && room.id === 'skycastle' && window.E2ZeldaCastle) E2ZeldaCastle.checkStepOnSwitch(P.x, P.y);
       if (room) { if (!room.noExit && P.y > room.h * T - 3) goThrough(leaveRoom); else if (moving && iy < -.3 && room.doors) for (const [dx_, id] of room.doors) if (Math.abs(P.x - dx_) < 28 && P.y < (room.doorY || 60)) { goThrough(() => enterDoor(dx_, id)); break; } }
-      else if (moving && iy < -.3) for (const d of doors) if (!d.closed && Math.abs(P.x - d.x) < 30 && P.y - d.y > -4 && P.y - d.y < 16) { if (!foodGate(d)) goThrough(() => enterRoom(d)); break; }
+      else if (moving && iy < -.3) for (const d of doors) { const frostDoor = d.b && /^frost-/.test(d.b.enter || ''); /* Frosthaven: enter ONLY at the actual entrance, walking up into it — no random entry from nearby/outside */ const hit = frostDoor ? (iy < -.65 && Math.abs(P.x - d.x) < 11 && P.y - d.y > -8 && P.y - d.y < 7) /* round 10: exact doorstep only, walking past/in front never enters */ : (Math.abs(P.x - d.x) < 30 && P.y - d.y > -4 && P.y - d.y < 16); if (!d.closed && hit) { if (!foodGate(d)) goThrough(() => enterRoom(d)); break; } }
     }
     if (piano && actQ) { actQ = false; closePiano(); }
     const near = dlg || piano || hubOn || assignOpen || !elMap.hidden || !elMis.hidden || (elLookout && !elLookout.hidden) || ($('#orange-store-overlay') && $('#orange-store-overlay').classList.contains('active')) ? null : nearest(), pr = elPrompt;
@@ -1281,11 +1309,12 @@
       else if (n.t <= 0 && n.range) { if (n.street) { n.tx = n.street[0] + Math.random() * (n.street[1] - n.street[0]); n.ty = n.hy + (Math.random() * 2 - 1) * 12; } else { n.tx = n.hx + (Math.random() * 2 - 1) * n.range; n.ty = n.hy + (Math.random() * 2 - 1) * n.range * .7; } n.mv = 1; n.t = 0; }
     }
     updateDrivers(dt);
+    if (window.E2Frost) E2Frost.tick(dt); // Frosthaven ambient: animals, Santa, quest/shards, skating
     /* places */
     if (!room) {
       const inEuroNow = window.E2Euro && E2Euro.inEuro(P.x, P.y);
       const onE2 = P.x < 4992 && P.y < 2560;
-      let here = onE2 ? 'E2 Island' : (inEuroNow ? 'Euroville' : 'Open Sea'), hd = 1e9;
+      let here = onE2 ? 'E2 Island' : (inEuroNow ? 'Euroville' : (window.E2Frost && E2Frost.inFrost(P.x, P.y) ? 'Frosthaven Isle' : 'Open Sea')), hd = 1e9; // Frosthaven zone label
       for (const [id, name, x, y, r] of W.PLACES) {
         let inside, d = Math.hypot(P.x - x, P.y - y);
         if (id === 'mountains') { inside = onE2 && P.y < 640 && [[0, -24], [-24, 0], [24, 0], [0, -40]].some(([a, b]) => tileAt(P.x + a, P.y + b) >= K.ROCK); d = 0; }
@@ -1400,7 +1429,7 @@
     g.textAlign = 'start';
   }
   function drawCar(c) { if (c.kind === 'bike' && c.room && room === c.room && P.car !== c && c.homeX !== undefined && c.x === c.homeX && c.y === c.homeY) return; /* painted into the room: while it sits at home it IS the painting, no second sprite on top (Dave, Nov 29 2026) */ if (c.kind === 'bike' && c === P.car && S.id === 'dave' && ok(extras)) { const a = c.ix === undefined ? Math.PI / 2 : Math.atan2(c.iy, c.ix), i = ((Math.round((a - Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8, X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y; g.fillStyle = 'rgba(20,30,50,.25)'; g.fillRect(X - 12, Y - 1, 24, 5); g.drawImage(extras, i * EW, 0, EW, EH, X - EW / 2, Y - EH + 8, EW, EH); return; }
-    const diag = c.ix !== undefined && c.v > 2 && Math.abs(c.ix) > .25 && Math.abs(c.iy) > .25, k = diag ? (c.iy > 0 ? 'd' : 'u') + (c.ix > 0 ? 'r' : 'l') : DIRNAMES[c.dir], s = c.spr[k] || c.spr[DIRNAMES[c.dir]], gs = (room && c.room === room && room.carScale && c.spr.right && c.spr.right.width <= 44) ? room.carScale : 1, dw0 = s.width * gs, dh0 = s.height * gs, X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y, side = !diag && (c.dir === 1 || c.dir === 2), bob = (c.boat ? Math.round(Math.sin(clock * 3 + c.x) * 1) : (c.balloon || c.fly) ? (() => { const occ = c === P.car || c.remote || P.ride === c; const tgt = occ ? (c.fly ? 24 : 30) : 0; c.alt = (c.alt || 0) + (tgt - (c.alt || 0)) * (1 - Math.exp(-frameDt * 2.4)); c._lift = c.alt + Math.sin(clock * .8) * 1.6 * (c.alt / 30); return -c._lift; })() : 0); if (!c.boat) { g.fillStyle = 'rgba(20,30,50,.25)'; if (side) g.fillRect(X - (dw0 >> 1) + 2, Y - 1, dw0 - 4, 4); else if (diag || c.kind === 'monster' || c.kind === 'rickshaw' || c.kind === 'foodtruck' || c.kind === 'tractor' || c.kind === 'jeep' || c.balloon || c.fly) { g.beginPath(); g.ellipse(X, Y + 3, Math.max(8, (dw0 >> 1) * .68), 3.2, 0, 0, 6.3); g.fill(); } /* diagonal sprites are square rotated canvases: the old rect shadow drew a weird gray box around them (Dave, Dec 5 2026) */ else g.fillRect(X - (dw0 >> 1) + 3, Y + 10 - dh0, dw0 - 6, dh0 - 8); } /* boats: no white foam line under the hull (Dave, Nov 29 2026) */ const ffT = carIsDown(c) ? 0.3 : 1; c._ff = c._ff === undefined ? ffT : c._ff + (ffT - c._ff) * 0.3; if (Math.abs(c._ff - ffT) < 0.02) c._ff = ffT; if (c._ff < 0.99) { const dw = dw0 * (1 + (1 - c._ff) * 0.35), dh = Math.max(4, dh0 * c._ff), base = side ? Y + 5 + bob : Y + 8 + bob; g.drawImage(s, Math.round(X - dw / 2), Math.round(base - dh), Math.round(dw), Math.round(dh)); } else if (side) g.drawImage(s, X - (dw0 >> 1), Y + 5 - dh0 + bob, dw0, dh0); else g.drawImage(s, X - (dw0 >> 1), Y + 8 - dh0 + bob, dw0, dh0); }
+    const diag = c.ix !== undefined && c.v > 2 && Math.abs(c.ix) > .25 && Math.abs(c.iy) > .25, k = diag ? (c.iy > 0 ? 'd' : 'u') + (c.ix > 0 ? 'r' : 'l') : DIRNAMES[c.dir], s = c.spr[k] || c.spr[DIRNAMES[c.dir]], gs = (room && c.room === room && room.carScale && c.spr.right && c.spr.right.width <= 44) ? room.carScale : 1, dw0 = s.width * gs, dh0 = s.height * gs, X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y, side = !diag && (c.dir === 1 || c.dir === 2), bob = (c.boat ? Math.round(Math.sin(clock * 3 + c.x) * 1) : (c.balloon || c.fly) ? (() => { const occ = c === P.car || c.remote || P.ride === c; const tgt = occ ? (c.fly ? 24 : 30) : 0; c.alt = (c.alt || 0) + (tgt - (c.alt || 0)) * (1 - Math.exp(-frameDt * 2.4)); c._lift = c.alt + Math.sin(clock * .8) * 1.6 * (c.alt / 30); return -c._lift; })() : 0); if (c.kind === 'frostsled' || c.kind === 'frostmobile') g.globalAlpha = 1; /* Frosthaven: nothing ever transparent */ if (!c.boat) { g.fillStyle = 'rgba(20,30,50,.25)'; if (c.kind === 'frostsled' || c.kind === 'frostmobile') { g.beginPath(); g.ellipse(X, Y + 4, Math.max(10, (dw0 >> 1) * .8), 3.6, 0, 0, 6.3); g.fill(); } else if (side) g.fillRect(X - (dw0 >> 1) + 2, Y - 1, dw0 - 4, 4); else if (diag || c.kind === 'monster' || c.kind === 'rickshaw' || c.kind === 'foodtruck' || c.kind === 'tractor' || c.kind === 'jeep' || c.balloon || c.fly) { g.beginPath(); g.ellipse(X, Y + 3, Math.max(8, (dw0 >> 1) * .68), 3.2, 0, 0, 6.3); g.fill(); } /* diagonal sprites are square rotated canvases: the old rect shadow drew a weird gray box around them (Dave, Dec 5 2026) */ else g.fillRect(X - (dw0 >> 1) + 3, Y + 10 - dh0, dw0 - 6, dh0 - 8); } /* boats: no white foam line under the hull (Dave, Nov 29 2026) */ const ffT = carIsDown(c) ? 0.3 : 1; c._ff = c._ff === undefined ? ffT : c._ff + (ffT - c._ff) * 0.3; if (Math.abs(c._ff - ffT) < 0.02) c._ff = ffT; if (c._ff < 0.99) { const dw = dw0 * (1 + (1 - c._ff) * 0.35), dh = Math.max(4, dh0 * c._ff), base = side ? Y + 5 + bob : Y + 8 + bob; g.drawImage(s, Math.round(X - dw / 2), Math.round(base - dh), Math.round(dw), Math.round(dh)); } else if (side) g.drawImage(s, X - (dw0 >> 1), Y + 5 - dh0 + bob, dw0, dh0); else g.drawImage(s, X - (dw0 >> 1), Y + 8 - dh0 + bob, dw0, dh0); }
   let lgCache = null, lgKey = ''; const glowCache = {};
   function drawTreeO(o) { const t = o.t, sp = o.sp; if (treeIsDown(t)) { g.save(); g.translate(t[0] - cam.x, t[1] + 4 - cam.y); g.scale(1.35, .2); g.drawImage(sp, -(sp.width >> 1), -sp.height); g.restore(); } else g.drawImage(sp, t[0] - (sp.width >> 1) - cam.x, t[1] - sp.height + 4 - cam.y); }
   /* the greeting bubble (V0.72): a small white speech bubble over the head,
@@ -1445,6 +1474,7 @@
         g.drawImage(s.im, s.x - cam.x, s.y - cam.y, s.w, s.h);
         g.imageSmoothingEnabled = false;
       }
+      if (window.E2Frost && E2Frost.drawSea) E2Frost.drawSea(g, cam, VW, VH, clock); // Frosthaven round 22: cold sea surroundings blending smoothly to normal sea, over tiles/ground edge, under entities
       if (window.E2Euro) { E2Euro.drawRail(g, cam, VW, VH); E2Euro.drawClouds(g, cam, VW, VH, clock); E2Euro.drawJet(g, cam, VW, VH, clock); }
       if (mowDoneAt && performance.now() - mowDoneAt > 180000) { mowed.clear(); mowDoneAt = 0; mowRound++; mowShared.clear(); mowSharedRound = mowRound; } if (mowed.size || mowShared.size) { g.fillStyle = '#c9b96a'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 - cam.y, 10, 10); } g.fillStyle = 'rgba(90,70,30,.35)'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 + 7 - cam.y, 10, 1); } }
       for (const s of statics) if (s.x1 > cam.x - 8 && s.x0 < cam.x + VW + 8 && (s.y1 === undefined ? s.y : s.y1) > cam.y - 8 && s.y0 < cam.y + VH + 8) list.push(s);
@@ -1472,13 +1502,15 @@
     for (const n of npcs) if (n.room === room && n.bubT > 0 && n.bub) list.push({ y: n.y + 2, draw: () => drawBubble(n) });
     if (P.train) { }
     else if (P.ride) list.push({ y: (P.ride.balloon || P.ride.fly) ? 99999 : P.ride.y + 7, draw: () => drawHead(S.id, P.dir, Math.round(P.x) - cam.x, Math.round(P.y) - cam.y - (P.ride.kind === 'plane' ? 2 + (P.ride._lift || 0) : (P.ride.balloon || P.ride.fly) ? 18 + (P.ride._lift || 0) : P.ride.kind === 'rickshaw' ? 24 : P.ride.kind === 'cigarette' ? 2 : P.ride.kind === 'tractor' ? 2 : P.ride.kind === 'monster' ? 2 : 13), 19) });
+    else if (!P.car && window.E2Frost && E2Frost.chairliftRiding && E2Frost.chairliftRiding()) { /* Frosthaven round 21: seated on chairlift — frosthaven.js draws the seated rider, no standing sprite */ }
     else if (!P.car) list.push({ y: P.y + (P.mount ? 1 : 0), draw: () => P.mount ? drawChar(S.id, P.x, P.y - 46, P.dir, 0, false, false) : drawChar(S.id, P.x, P.y, P.dir, P.mv ? (P.t | 0) % 4 : 0, false, P.mv) });
     else if (P.car.kind === 'bike' && S.id === 'dave') { /* Dave's rendered bike sprite already includes him: no extra head (Dave) */ } else if (P.car.kind === 'buggy' || P.car.kind === 'bike' || P.car.kind === 'scooter') list.push({ y: P.car.y + 7, draw: () => { const c = P.car, col = c.dir === 0 ? 0 : c.dir === 3 ? 2 : 1, X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y - 8; if (!atlas) return; g.save(); g.translate(X, Y); if (c.dir === 2) g.scale(-1, 1); g.imageSmoothingEnabled = SC * Z < 1; g.drawImage(atlas, col * 144, CAST_ROW[S.id] * 196, 144, 118, -72 * SC, -192 * SC + 14, 144 * SC, 118 * SC); g.imageSmoothingEnabled = false; g.restore(); } });
-    else list.push({ y: (P.car.balloon || P.car.fly) ? 99999 : P.car.y + 7, draw: () => { const c = P.car, bal = !!c.balloon || !!c.fly, rk = c.kind === 'rickshaw', ft = c.kind === 'foodtruck', jp = c.kind === 'jeep' ? jeepHead(c) : null, fy = c.kind === 'ferry', fys = c.kind === 'ferry' && ferryVert(c) ? ferryOff(c) : null, mt = c.kind === 'monster', cig = c.kind === 'cigarette' ? cigSeat(c, CIG_DRIVER, CIG_DRIVER_V) : null, pln = c.kind === 'plane' ? seatOff(c, PLANE_DRIVER[0], PLANE_DRIVER[1]) : null, trc = c.kind === 'tractor' ? seatOff(c, TRACTOR_DRIVER[0], TRACTOR_DRIVER[1]) : null, dk = (c.ix !== undefined && Math.abs(c.ix) > .25) ? (c.ix > 0 ? 2 : 1) : c.dir; drawHead(S.id, P.dir, Math.round(c.x) - cam.x + (pln ? pln[0] : trc ? trc[0] : cig ? cig[0] : rk ? (c.dir === 1 ? 10 : c.dir === 2 ? -10 : 0) : ft ? ftHead(c)[0] : jp ? jp[0] : fys ? fys[0] : fy ? (dk === 2 ? 30 : -30) : mt ? (c.dir === 0 ? 5 : 0) : 0), Math.round(c.y) - cam.y - (pln ? -pln[1] + (c._lift || 0) : trc ? -trc[1] + (c.dir === 0 ? 13 : 7) : bal ? 18 + (c._lift || 0) : cig ? -cig[1] : ft ? ftHead(c)[1] : jp ? jp[1] : fys ? -fys[1] : fy ? 34 : mt ? (c.dir === 0 ? 53 : c.dir === 3 ? 47 : 52) : rk ? 26 : 13), bal ? 17 : mt ? 13 : 19); } });
+    else list.push({ y: (P.car.balloon || P.car.fly) ? 99999 : P.car.y + 7, draw: () => { const c = P.car, bal = !!c.balloon || !!c.fly, rk = c.kind === 'rickshaw', ft = c.kind === 'foodtruck', jp = c.kind === 'jeep' ? jeepHead(c) : null, fy = c.kind === 'ferry', fys = c.kind === 'ferry' && ferryVert(c) ? ferryOff(c) : null, mt = c.kind === 'monster', cig = c.kind === 'cigarette' ? cigSeat(c, CIG_DRIVER, CIG_DRIVER_V) : null, pln = c.kind === 'plane' ? seatOff(c, PLANE_DRIVER[0], PLANE_DRIVER[1]) : null, trc = c.kind === 'tractor' ? seatOff(c, TRACTOR_DRIVER[0], TRACTOR_DRIVER[1]) : null, dk = (c.ix !== undefined && Math.abs(c.ix) > .25) ? (c.ix > 0 ? 2 : 1) : c.dir; drawHead(S.id, P.dir, Math.round(c.x) - cam.x + (pln ? pln[0] : trc ? trc[0] : cig ? cig[0] : rk ? (c.dir === 1 ? 10 : c.dir === 2 ? -10 : 0) : ft ? ftHead(c)[0] : jp ? jp[0] : fys ? fys[0] : fy ? (dk === 2 ? 30 : -30) : mt ? (c.dir === 0 ? 5 : 0) : 0), Math.round(c.y) - cam.y - (pln ? -pln[1] + (c._lift || 0) : trc ? -trc[1] + (c.dir === 0 ? 13 : 7) : bal ? 18 + (c._lift || 0) : cig ? -cig[1] : ft ? ftHead(c)[1] : jp ? jp[1] : fys ? -fys[1] : fy ? 34 : mt ? (c.dir === 0 ? 53 : c.dir === 3 ? 47 : 52) : rk ? 26 : (c.kind === 'frostsled' || c.kind === 'frostmobile') ? 22 : 13), bal ? 17 : mt ? 13 : (c.kind === 'frostsled' || c.kind === 'frostmobile') ? 27 : 19); } });
 
     if (window.E2Drops) for (const d of E2Drops()) { const dw = d.w || ''; if (room ? dw === '2d:' + room.id : dw === '') list.push({ y: d.y + 8, draw: () => drawPile(d) }); }
     if (!room) for (const sp of SILVER_SPOTS) if (!silverClaimed(sp.id)) list.push({ y: sp.y + 8, draw: () => drawSilverCoin(sp) });
     if (window.E2Net) E2Net.collect(list, drawChar, g, cam);
+    if (window.E2Frost) E2Frost.drawList(list, g, cam, VW, VH, clock, room); // Frosthaven y-sorted sprites/animals
     list.sort((a, b) => a.y - b.y); for (const o of list) { if (o.kind === 'tree') drawTreeO(o); else o.draw(); }
     if (lightMode !== 'day') {
       const dusk = lightMode === 'dusk';
@@ -1504,6 +1536,7 @@
       g.restore();
     }
     if (!room && window.E2Euro) E2Euro.drawAurora(g, cam, VW, VH, clock, true);
+    if (window.E2Frost) E2Frost.drawOverlay(g, cam, VW, VH, clock, room); // Frosthaven aurora/snow/fog/fireworks
     g = sg; g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(wcv, 0, 0, cv.width, cv.height);
     if (window.E2Net && E2Net.flushTags) { g.setTransform(cv.width / wcv.width * SS, 0, 0, cv.height / wcv.height * SS, 0, 0); E2Net.flushTags(g); g.setTransform(1, 0, 0, 1, 0, 0); }   // tags are queued in view units: the world buffer is supersampled SSx, so the tag scale is the composite scale times SS or every name plate and chat bubble lands shrunk toward the top-left corner (Dave, Nov 23 2026)
     if (doorFade > 0) { g.fillStyle = 'rgba(4,6,14,' + doorFade.toFixed(3) + ')'; g.fillRect(0, 0, cv.width, cv.height); }
@@ -1608,20 +1641,33 @@
   // framing, click teleport) goes through this shift.
   const EV_X0 = 6624, EV_DY = -176;
   const mapY = (x, y) => x >= EV_X0 ? y - EV_DY : y;
+  // Frosthaven minimap: display space DW x DH with a northern band above both
+  // islands; existing display shifted down intact (E2Frost.mapXY/mapInv).
+  const DW = 14720, DH = 9280;
+  const mapXY = (x, y) => window.E2Frost ? E2Frost.mapXY(x, y) : [x, mapY(x, y)];
+  const mapInv = (dx, dy) => window.E2Frost ? E2Frost.mapInv(dx, dy) : [dx, dy];
   const MAP_HINT = $('#mapHint').innerHTML;
   function inSkyMap() { return !!(room && room.id === 'sky'); }
   function mapLive() {
     const sky = inSkyMap(), t = $('#mapTrain'), dot = $('#mapDot'), here = $('#mapHere');
     if (sky) { // Dave, Nov 23 2026: no separate sky map; on the normal map the dot sits at the Sky Portal
       t.style.display = '';
-      const c = TR.cars[0]; t.style.left = (c.x / WW * 100) + '%'; t.style.top = (c.y / WH * 100) + '%';
-      dot.style.left = (W.PORTAL[0] / WW * 100) + '%'; dot.style.top = (W.PORTAL[1] / WH * 100) + '%';
+      const c = TR.cars[0]; { const [mx, my] = mapXY(c.x, c.y); t.style.left = (mx / DW * 100) + '%'; t.style.top = (my / DH * 100) + '%'; }
+      { const [mx, my] = mapXY(W.PORTAL[0], W.PORTAL[1]); dot.style.left = (mx / DW * 100) + '%'; dot.style.top = (my / DH * 100) + '%'; }
     } else {
       t.style.display = '';
-      const c = TR.cars[0]; t.style.left = (c.x / WW * 100) + '%'; t.style.top = (c.y / WH * 100) + '%';
+      const c = TR.cars[0]; { const [mx, my] = mapXY(c.x, c.y); t.style.left = (mx / DW * 100) + '%'; t.style.top = (my / DH * 100) + '%'; }
       let rb = back; while (rb && rb.prev) rb = rb.prev;
       const x = room ? rb.x : P.x, y = room ? rb.y : P.y;
-      dot.style.left = (x / WW * 100) + '%'; dot.style.top = (mapY(x, y) / WH * 100) + '%';
+      // Frosthaven ferry: dot sails the display route marina -> harbour, never the bottom mat.
+      const fu = !room && window.E2Frost && E2Frost.ferryProgress ? E2Frost.ferryProgress() : null;
+      if (fu !== null && fu !== undefined) {
+        const a = mapXY(2892, 2440), b = mapXY(2520, 6180);
+        const toFrost = P.y > 3000 || fu > 0.5;
+        const u = toFrost ? fu : 1 - fu;
+        dot.style.left = ((a[0] + (b[0] - a[0]) * u) / DW * 100) + '%';
+        dot.style.top = ((a[1] + (b[1] - a[1]) * u) / DH * 100) + '%';
+      } else { const [mx, my] = mapXY(x, y); dot.style.left = (mx / DW * 100) + '%'; dot.style.top = (my / DH * 100) + '%'; }
     }
     if (here) { // near the right edge the label flips to the left of the dot so it is never clipped (Dave, Nov 30 2026)
       here.style.left = dot.style.left; here.style.top = dot.style.top;
@@ -1650,30 +1696,34 @@
     } else {
     { const mi = $('#mapImg'); if (mi && mi.dataset.src) { mi.src = mi.dataset.src; delete mi.dataset.src; } } // the real island render loads on first open, not on page load
     if (!railDrawn) { railDrawn = true; const c = $('#mapRail'), q = c.getContext('2d'), k = c.width / WW, r = M.rail; const solid = new Path2D(), dash = new Path2D(); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], p = i >= TUN_A && i < TUN_B ? dash : solid; p.moveTo(a[0] * k, a[1] * k); p.lineTo(b[0] * k, b[1] * k); } q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(solid); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(solid); q.strokeStyle = '#2e2620'; q.lineWidth = 1.4; q.setLineDash([1.5, 4.5]); q.stroke(dash); q.setLineDash([]); /* Dave, Dec 1 2026: the rail overlay was big and blurry; keep it thin, sharp and minimal */ for (const st of TR.stops) { q.fillStyle = '#fff'; q.strokeStyle = '#7a1c2a'; q.lineWidth = 1.1; q.beginPath(); q.arc(st.x * k, st.y * k, 2.6, 0, 7); /* tiny station dots, not white blobs (Dave, Dec 1 2026) */ q.fill(); q.stroke(); } if (window.E2Euro && E2Euro.LOOP && E2Euro.Z) { const ep = new Path2D(); const pts = E2Euro.LOOP.map(n => E2Euro.Z[n]); if (pts.length > 1) { pts.forEach((p, i) => i ? ep.lineTo(p[0] * k, (p[1] - EV_DY) * k) : ep.moveTo(p[0] * k, (p[1] - EV_DY) * k)); ep.closePath(); q.lineJoin = 'round'; q.strokeStyle = '#2e2620'; q.lineWidth = 2.6; q.stroke(ep); q.strokeStyle = '#e8ddc4'; q.lineWidth = 1.2; q.stroke(ep); } } }
-    mapLive(); const MT1 = new Set(['mountains', 'lake', 'starvard', 'studio', 'french', 'tugboat', 'bank', 'welcome', 'farm', 'beach', 'euro-paris', 'euro-london', 'euro-rome', 'euro-venice', 'euro-alps', 'euro-berlin', 'euro-barcelona', 'euro-dutch']), MT2 = new Set(['tawny', 'rue', 'arcade', 'theater', 'grocery', 'garden', 'radio', 'rail-station', 'marina', 'park', 'town', 'raj', 'comedy', 'customs', 'amph', 'lookout', 'lighthouse', 'westdock', 'forest', 'biggym', 'coffee', 'euro-station', 'euro-harbor', 'euro-provence', 'euro-tuscany', 'euro-observatory', 'euro-geneva', 'euro-beaches', 'euro-greek', 'euro-village', 'euro-blackforest', 'euro-lighthouse']);
+    mapLive(); const MT1 = new Set(['mountains', 'lake', 'starvard', 'studio', 'french', 'tugboat', 'bank', 'welcome', 'farm', 'beach', 'euro-paris', 'euro-london', 'euro-rome', 'euro-venice', 'euro-alps', 'euro-berlin', 'euro-barcelona', 'euro-dutch', 'frosthaven', 'frost-town', 'frost-hotel-place', 'frost-lake', 'frost-peaks']), MT2 = new Set(['tawny', 'rue', 'arcade', 'theater', 'grocery', 'garden', 'radio', 'rail-station', 'marina', 'park', 'town', 'raj', 'comedy', 'customs', 'amph', 'lookout', 'lighthouse', 'westdock', 'forest', 'biggym', 'coffee', 'euro-station', 'euro-harbor', 'euro-provence', 'euro-tuscany', 'euro-observatory', 'euro-geneva', 'euro-beaches', 'euro-greek', 'euro-village', 'euro-blackforest', 'euro-lighthouse']);
     const LBLB = new Set(['welcome', 'arcade', 'tugboat', 'biggym', 'kaintayo', 'tawny', 'garden', 'orange', 'town', 'park', 'customs', 'marina', 'westdock', 'euro-airfield', 'euro-tuscany-town', 'euro-beaches']), LBLL = new Set(['rue', 'photo', 'euro-harbor', 'euro-lighthouse']), LBLR = new Set(['comedy', 'gallery', 'euro-pantheon', 'euro-tunnel']); const lblCls = id => LBLB.has(id) ? ' lblbelow' : LBLL.has(id) ? ' lbll' : LBLR.has(id) ? ' lblr' : '';
     const MAPN = { 'euro-paris': 'Paris', 'euro-london': 'London', 'euro-rome': 'Rome', 'euro-venice': 'Venice', 'euro-alps': 'Swiss Alps', 'euro-berlin': 'Berlin', 'euro-barcelona': 'Barcelona', 'euro-dutch': 'Dutch Coast', 'euro-station': 'Station', 'euro-airfield': 'Airfield', 'euro-harbor': 'Harbour', 'euro-provence': 'Provence', 'euro-tuscany': 'Pisa', 'euro-tuscany-town': 'Tuscany', 'euro-observatory': 'Observatory', 'euro-geneva': 'Geneva', 'euro-beaches': 'Riviera', 'euro-greek': 'Greek Ruins', 'euro-village': 'Alpine Village', 'euro-blackforest': 'Black Forest', 'euro-lighthouse': 'Lighthouse', 'euro-pine': 'Pine Forest', 'euro-tunnel': 'Tunnel', 'euro-castle-w': 'West Castle', 'euro-castle-e': 'East Castle', 'euro-pantheon': 'Pantheon', 'ferry-e2': 'E2 Ferry', 'ferry-euro': 'Euro Ferry', 'euroville': 'Euroville' };
-    $('#mapPins').innerHTML = W.PLACES.filter(([id]) => id !== 'euroville').map(([id, name, px, py]) => `<i data-x="${px}" data-y="${py}" class="${MT1.has(id) ? 't1' : MT2.has(id) ? 't2' : 't3'}${lblCls(id)}" style="left:${px / WW * 100}%;top:${mapY(px, py) / WH * 100}%"><b></b><span>${MAPN[id] || name}</span></i>`).join('') + `<i data-frame="e2" class="area" style="left:${2496 / WW * 100}%;top:${1280 / WH * 100}%"><b></b><span>E2 Island</span></i>` + `<i data-frame="euro" class="area" style="left:${10208 / WW * 100}%;top:${mapY(10208, 2144) / WH * 100}%"><b></b><span>Euroville</span></i>` + (inSkyMap()
-        ? `<i class="on t1 lblbelow homepin" title="Back to E2 Island" style="left:3%;top:5%;width:14px;height:14px;margin:-7px;background:#7fd8ff;box-shadow:0 0 10px #bff0ff;pointer-events:auto;cursor:pointer;z-index:5"><span style="opacity:1;color:#bff0ff">☁ Sky Islands (click to go back)</span></i>`
-        : `<i class="on t1 lblbelow skypin" title="Go to the Sky Islands" style="left:3%;top:5%;width:14px;height:14px;margin:-7px;background:#7fd8ff;box-shadow:0 0 10px #bff0ff;pointer-events:auto;cursor:pointer;z-index:5"><span style="opacity:1;color:#bff0ff">☁ Sky Islands (click)</span></i>`);
+    $('#mapPins').innerHTML = W.PLACES.filter(([id]) => id !== 'euroville').map(([id, name, px, py]) => { const [mx, my] = mapXY(px, py); return `<i data-x="${px}" data-y="${py}" class="${MT1.has(id) ? 't1' : MT2.has(id) ? 't2' : 't3'}${lblCls(id)}" style="left:${mx / DW * 100}%;top:${my / DH * 100}%"><b></b><span>${MAPN[id] || name}</span></i>`; }).join('') + `<i data-frame="e2" class="area" style="left:${mapXY(2496, 1280)[0] / DW * 100}%;top:${mapXY(2496, 1280)[1] / DH * 100}%"><b></b><span>E2 Island</span></i>` + `<i data-frame="euro" class="area" style="left:${mapXY(10208, 2144)[0] / DW * 100}%;top:${mapXY(10208, 2144)[1] / DH * 100}%"><b></b><span>Euroville</span></i>` + `<i data-frame="frost" class="area" style="left:${mapXY(3584, 4700)[0] / DW * 100}%;top:${mapXY(3584, 4700)[1] / DH * 100}%"><b></b><span>Frosthaven Isle</span></i>` + (inSkyMap()
+        ? `<i class="on t1 lblbelow homepin" title="Back to E2 Island" style="left:3%;top:29.2%;width:14px;height:14px;margin:-7px;background:#7fd8ff;box-shadow:0 0 10px #bff0ff;pointer-events:auto;cursor:pointer;z-index:5"><span style="opacity:1;color:#bff0ff">☁ Sky Islands (click to go back)</span></i>`
+        : `<i class="on t1 lblbelow skypin" title="Go to the Sky Islands" style="left:3%;top:29.2%;width:14px;height:14px;margin:-7px;background:#7fd8ff;box-shadow:0 0 10px #bff0ff;pointer-events:auto;cursor:pointer;z-index:5"><span style="opacity:1;color:#bff0ff">☁ Sky Islands (click)</span></i>`);
       $('#mapHint').innerHTML = MAP_HINT; if (inSkyMap()) $('#mapHint').textContent = 'You are in the Sky Islands';
     }
     mapLive();
-    if (window.__mapFrame) window.__mapFrame('all');
+    // Round 11 (user): map opens ZOOMED IN centred on the player on any
+    // island, not zoomed out. Zoom out / All still available.
+    if (window.__mapFocus) { let rb2 = back; while (rb2 && rb2.prev) rb2 = rb2.prev;
+      window.__mapFocus(room ? rb2.x : P.x, room ? rb2.y : P.y, 1.7); }
+    else if (window.__mapFrame) window.__mapFrame('all');
 
   }
   $('#mapPins').addEventListener('pointerdown', e => { const pin = e.target.closest && e.target.closest('i'); if (!pin) return; if (pin.dataset.frame) { e.stopPropagation(); if (window.__mapFrame) window.__mapFrame(pin.dataset.frame); return; } if (e.target.tagName === 'SPAN' && pin.dataset.x) { e.stopPropagation(); const tx = +pin.dataset.x, ty = +pin.dataset.y; if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); return; } document.querySelectorAll('#mapPins i.sel').forEach(p => p.classList.remove('sel')); pin.classList.add('sel'); });
   $('#bMap').onclick = toggleMap; $('#map').onclick = e => { if (e.target === $('#map') || e.target.id === 'mapX') $('#map').hidden = true; };
-  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.closest && (e.target.closest('#mapNav') || e.target.closest('.mapzb') || e.target.closest('#mapPins i.area'))) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapImg').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return; const tx = (e.clientX - b.left) / b.width * WW; let ty = (e.clientY - b.top) / b.height * WH; if (tx >= EV_X0) ty = Math.min(WH - 20, ty + EV_DY); if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
+  { let lt = 0, lx = 0, ly = 0; $('#mapBox').addEventListener('pointerup', e => { if (e.target.closest && (e.target.closest('#mapNav') || e.target.closest('.mapzb') || e.target.closest('#mapPins i.area'))) return; if (e.target.closest && e.target.closest('.skypin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(enterSky); return; } if (e.target.closest && e.target.closest('.homepin')) { e.stopPropagation(); P.train = false; if (P.car) { P.car.v = 0; P.car = null; } P.ride = null; P.mount = null; closePiano(); $('#map').hidden = true; goThrough(leaveRoom); return; } const now = performance.now(), b = $('#mapZoom').getBoundingClientRect(); if (now - lt < 420 && Math.hypot(e.clientX - lx, e.clientY - ly) < 28) { lt = 0; if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return; const [tx, ty0] = mapInv((e.clientX - b.left) / b.width * DW, (e.clientY - b.top) / b.height * DH); let ty = Math.min(WH - 20, ty0); if (inSkyMap()) { $('#map').hidden = true; goThrough(() => { leaveRoom(); teleport(tx, ty); }); return; } teleport(tx, ty); } else { lt = now; lx = e.clientX; ly = e.clientY; } }); }
   $('#bSound').onclick = () => setSound(!S.sound);
   { let mz = 1, mtx = 0, mty = 0; const zw = $('#mapZoom'), zb = $('#mapBox');
-    const E2W = 4992, E2H = 2560, EU = { x: 6624, y: 528, w: 7168, h: 3584 };
-    const mzMin = () => Math.min(E2W / WW, E2H / WH);
+    const E2W = 4992, E2H = 2560, EU = { x: 6624, y: 528 + 2368, w: 7168, h: 3584 }; // Frosthaven: Euro display rect shifted down by DY0
+    const mzMin = () => Math.min(E2W / DW, E2H / DH); // Frosthaven display space
     const sizeZoom = () => {
       const w = zb.clientWidth, h = zb.clientHeight;
       if (!w || !h) return;
-      zw.style.width = (w * WW / E2W) + 'px';
-      zw.style.height = (h * WH / E2H) + 'px';
+      zw.style.width = (w * DW / E2W) + 'px';
+      zw.style.height = (h * DH / E2H) + 'px';
     };
     const applyZ = () => {
       zw.style.transform = 'translate(' + mtx + 'px,' + mty + 'px) scale(' + mz + ')';
@@ -1690,7 +1740,7 @@
       mty = Math.min(M, Math.max(h - zwH - M, mty));
     };
     const setZ = (nz, cx, cy) => {
-      nz = Math.min(3, Math.max(mzMin(), nz));
+      nz = Math.min(5, Math.max(mzMin(), nz)); // round 11: up to 5x zoom in
       if (Math.abs(nz - mz) < 0.0001) return;
       const w = zb.clientWidth, h = zb.clientHeight;
       const px = cx === undefined ? w / 2 : cx, py = cy === undefined ? h / 2 : cy;
@@ -1702,28 +1752,35 @@
       const w = zb.clientWidth, h = zb.clientHeight;
       if (!w || !h) return;
       if (which === 'euro') {
-        const zoomW = w * WW / E2W, zoomH = h * WH / E2H;
-        const ex = EU.x / WW * zoomW, ey = EU.y / WH * zoomH, ew = EU.w / WW * zoomW, eh = EU.h / WH * zoomH;
+        const zoomW = w * DW / E2W, zoomH = h * DH / E2H;
+        const ex = EU.x / DW * zoomW, ey = EU.y / DH * zoomH, ew = EU.w / DW * zoomW, eh = EU.h / DH * zoomH;
+        mz = Math.min(w / ew, h / eh);
+        mtx = -ex * mz - (ew * mz - w) / 2;
+        mty = -ey * mz - (eh * mz - h) / 2;
+      } else if (which === 'frost') { // Frosthaven northern band framing
+        const zoomW = w * DW / E2W, zoomH = h * DH / E2H;
+        const ex = 1024 / DW * zoomW, ey = 128 / DH * zoomH, ew = 11264 / DW * zoomW, eh = 2112 / DH * zoomH;
         mz = Math.min(w / ew, h / eh);
         mtx = -ex * mz - (ew * mz - w) / 2;
         mty = -ey * mz - (eh * mz - h) / 2;
       } else if (which === 'e2') {
-        mz = 1; mtx = 0; mty = 0;
+        mz = 1; mtx = 0; mty = -2368 / E2H * h; // Frosthaven: E2 sits below the northern band
       } else if (which === 'all') {
         mz = mzMin();
         mtx = (w - zw.offsetWidth * mz) / 2;
         mty = (h - zw.offsetHeight * mz * .6) / 2;
       } else {
-        mz = 1; mtx = 0; mty = 0;
+        mz = 1; mtx = 0; mty = -2368 / E2H * h; // Frosthaven: default frame is E2, below the northern band
       }
       clampZ(); applyZ();
-      const ba = $('#mapAll'), be = $('#mapE2'), bu = $('#mapEu');
-      if (ba && be && bu) { ba.classList.toggle('on', which === 'all'); be.classList.toggle('on', which === 'e2'); bu.classList.toggle('on', which === 'euro'); }
+      const ba = $('#mapAll'), be = $('#mapE2'), bu = $('#mapEu'), bf = $('#mapFrost');
+      if (ba) ba.classList.toggle('on', which === 'all'); if (be) be.classList.toggle('on', which === 'e2'); if (bu) bu.classList.toggle('on', which === 'euro'); if (bf) bf.classList.toggle('on', which === 'frost');
     };
     zb.addEventListener('wheel', e => { e.preventDefault(); const r = zb.getBoundingClientRect(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; const f = Math.min(1.22, Math.max(1 / 1.22, Math.exp(-dy * 0.0011))); setZ(mz * f, e.clientX - r.left, e.clientY - r.top); }, { passive: false }); // gentle zoom: proportional to the scroll, trackpads no longer lurch (Dave, Nov 30 2026)
     $('#mapAll').onclick = e => { e.stopPropagation(); frame('all'); };
     if ($('#mapE2')) $('#mapE2').onclick = e => { e.stopPropagation(); frame('e2'); };
     if ($('#mapEu')) $('#mapEu').onclick = e => { e.stopPropagation(); frame('euro'); };
+    if ($('#mapFrost')) $('#mapFrost').onclick = e => { e.stopPropagation(); frame('frost'); };
     let drag = null;
     zb.addEventListener('pointerdown', e => { if (mz > mzMin() + 0.02 && e.target.id !== 'mapX' && e.target.id !== 'mapSkyBtn' && !(e.target.closest && (e.target.closest('#mapNav') || e.target.closest('.mapzb')))) drag = { x: e.clientX - mtx, y: e.clientY - mty }; });
     addEventListener('pointermove', e => { if (drag) { mtx = e.clientX - drag.x; mty = e.clientY - drag.y; clampZ(); applyZ(); } });
@@ -1753,9 +1810,10 @@
       sizeZoom();
       const w = zb.clientWidth, h = zb.clientHeight;
       if (!w || !h) return;
-      const zoomW = w * WW / E2W, zoomH = h * WH / E2H;
-      const px = wx / WW * zoomW, py = mapY(wx, wy) / WH * zoomH;
-      mz = Math.min(3, Math.max(mzMin(), nz == null ? 2 : nz));
+      const zoomW = w * DW / E2W, zoomH = h * DH / E2H;
+      const [dmx, dmy] = mapXY(wx, wy);
+      const px = dmx / DW * zoomW, py = dmy / DH * zoomH;
+      mz = Math.min(5, Math.max(mzMin(), nz == null ? 2 : nz));
       mtx = w / 2 - px * mz;
       mty = h / 2 - py * mz;
       clampZ(); applyZ();
