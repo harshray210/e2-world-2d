@@ -1140,7 +1140,28 @@ window.E2Frost = (() => {
     src.connect(g); g.connect(santaGainNode); g.connect(santaWetNode);
     src.start(ctx.currentTime + 0.02);
   }
+  function tickSantaSparks(dt) {
+    // Round 26: gold spark + snow-dust trail behind the sleigh.
+    const moving = santa.mode === 'fly' || santa.mode === 'depart' ||
+      (santa.mode === 'land' && !santa.landed) ||
+      (santa.mode === 'rescue' && !bearEvent.santaStopped);
+    if (moving) {
+      santa.sparkAcc += dt * 65;
+      while (santa.sparkAcc >= 1) { santa.sparkAcc--;
+        santa.sparks.push({ x: santa.x - santa.dir * 124 + (Math.random() - .5) * 16,
+          y: santa.y - 18 + (Math.random() - .5) * 44,
+          vx: -santa.dir * (26 + Math.random() * 46), vy: 12 + Math.random() * 30,
+          t: 0, life: .7 + Math.random() * .9, r: 0.8 + Math.random() * 1.5,
+          gold: Math.random() < .72 });
+      }
+      if (santa.sparks.length > 260) santa.sparks.splice(0, santa.sparks.length - 260);
+    }
+    for (const sp of santa.sparks) { sp.t += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 16 * dt; }
+    santa.sparks = santa.sparks.filter(sp => sp.t < sp.life);
+    santa.frame = moving ? Math.floor(clockT * 7) % 4 : 0; // reindeer gallop legs
+  }
   function tickSantaSound(dt, P) {
+    tickSantaSparks(dt);
     const cfg = FROST_MUSIC.santaSound;
     const g = game();
     const soundOn = !(g && g.S && !g.S.sound);
@@ -1503,7 +1524,7 @@ window.E2Frost = (() => {
   /* ---------- activities / spot routing ---------- */
   let snowball = null, skiRun = null, flash = 0, bellCool = 0;
   const skating = { on: false, vx: 0, vy: 0, marks: [], markT: 0 }; // round 18 Mirror Lake skates
-  const santa = { mode: 'wait', t: 45, x: 0, y: 0, vx: 115, dir: 1, landed: false, giftGiven: false, drops: [] }; // sprite faces LEFT: flip when flying east
+  const santa = { mode: 'wait', t: 45, x: 0, y: 0, vx: 115, dir: 1, landed: false, giftGiven: false, drops: [], sparks: [], sparkAcc: 0, frame: 0 }; // sprite faces LEFT: flip when flying east
   // Direction arrow under the "Santa is coming" banner: shown only while
   // that banner is up AND Santa is still off-screen; angle tracks him live
   // and the arrow vanishes the moment any of the sleigh enters the view.
@@ -2508,8 +2529,21 @@ window.E2Frost = (() => {
         g.fillText('!', 0, 1); g.restore(); } });
     }
     if (CHRISTMAS && santa.mode !== 'wait' && near(santa.x, santa.y)) {
-      const sw = santa.mode === 'rescue' ? 134 : 168, sh = santa.mode === 'rescue' ? 46 : 58;
-      list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, 'santa-sleigh', santa.x, santa.y, sw, sh, santa.dir > 0) }); }
+      const sw = santa.mode === 'rescue' ? 228 : 264, sh = sw * 460 / 1420;
+      list.push({ y: santa.y + 39, draw: () => { // spark trail behind sleigh
+        for (const sp of santa.sparks) {
+          const u = 1 - sp.t / sp.life, sx = sp.x - cam.x, sy = sp.y - cam.y, r = sp.r * (0.5 + u);
+          g.globalAlpha = Math.min(1, u * 1.6);
+          if (sp.gold) { g.strokeStyle = '#ffd66e'; g.lineWidth = 1.6;
+            g.beginPath(); g.moveTo(sx - r * 1.7, sy); g.lineTo(sx + r * 1.7, sy);
+            g.moveTo(sx, sy - r * 1.7); g.lineTo(sx, sy + r * 1.7); g.stroke();
+            g.fillStyle = '#fff6d6'; g.beginPath(); g.arc(sx, sy, r * .55, 0, 7); g.fill();
+          } else { g.fillStyle = 'rgba(255,255,255,.92)';
+            g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill(); }
+        }
+        g.globalAlpha = 1; } });
+      const skey = spriteImg('santa-sleigh-f' + santa.frame) ? 'santa-sleigh-f' + santa.frame : 'santa-sleigh';
+      list.push({ y: santa.y + 40, draw: () => drawSprite(g, cam, skey, santa.x, santa.y, sw, sh, santa.dir > 0) }); }
     // Snow spray behind a moving sled (descent or lake driving). The
     // sled itself is a vehicle drawn by game.js drawCar — one sled,
     // exactly one place, never duplicated.
@@ -3118,7 +3152,7 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, skating: () => skating, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN, christmas: CHRISTMAS, spawnT: Math.round(bearEvent.spawnT || 0) } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), snowball: { joined: !!snowball, score: snowball ? snowball.score : 0, them: snowball ? snowball.them : 0, ammo: snowball ? snowball.ammo : 0, t: snowball ? Math.round(snowball.t) : 0, balls: sb.balls.map(b => ({ from: b.from, target: b.target, x: Math.round(b.x), y: Math.round(b.y) })), marks: sb.marks.map(m => m.id), thrown: sb.thrown, npcThrown: sb.npcThrown, ambientThrown: sb.ambientThrown }, treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed, sparks: santa.sparks.length, frame: santa.frame }, bear: (() => { const b = bearRef(); return b ? { x: Math.round(b.x), y: Math.round(b.y), phase: bearEvent.phase, hidden: !!b.hidden, cool: Math.round(bearEvent.cool), moving: b.moving, gallop: !!b.gallop, flip: b.flip, fullOnScreen: bearFullyOnScreen(b), santaStopped: bearEvent.santaStopped, santaTx: Math.round(bearEvent.santaTx), santaTy: Math.round(bearEvent.santaTy), drops: santa.drops.length, chaseSpeed: BEAR_CHASE, playerRun: PLAYER_RUN, christmas: CHRISTMAS, spawnT: Math.round(bearEvent.spawnT || 0) } : null; })(), view: lastView ? { x: Math.round(lastView.x), y: Math.round(lastView.y), w: Math.round(lastView.w), h: Math.round(lastView.h) } : null, santaArrow: { visible: santaArrow.visible, dist: Math.round(santaArrow.dist || 0), angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner }, sleds: sledCars.map(c => ({ name: c.name, id: c.frostSled, x: Math.round(c.x), y: Math.round(c.y), onLake: !!c.onLake, v: Math.round(c.v || 0), remote: !!c.remote })), snowball: { joined: !!snowball, score: snowball ? snowball.score : 0, them: snowball ? snowball.them : 0, ammo: snowball ? snowball.ammo : 0, t: snowball ? Math.round(snowball.t) : 0, balls: sb.balls.map(b => ({ from: b.from, target: b.target, x: Math.round(b.x), y: Math.round(b.y) })), marks: sb.marks.map(m => m.id), thrown: sb.thrown, npcThrown: sb.npcThrown, ambientThrown: sb.ambientThrown }, treeLights: { trees: TREE_LIGHTS.length, dots: TREE_LIGHTS.reduce((n, t) => n + t.dots.length, 0), bells: TREE_LIGHTS.reduce((n, t) => n + t.bells.length, 0), christmas: CHRISTMAS } }),
     forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; santa.bannerShown = true; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
     forceBear: () => { const P = game() && game().P, b = bearRef(); if (!P || !b) return false;
       b.hidden = false; b.x = P.x + 170; b.y = P.y; bearEvent.phase = 'idle'; bearEvent.cool = 0; return true; },

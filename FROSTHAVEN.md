@@ -548,3 +548,20 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   land -> walk, NW plateau blocked, 0 pageerrors);
   verify/r24-lighthouse.js regression (NW-diagonal check now allows
   legit east-of-house ground).
+
+## Round 26 (Santa + 3 reindeer realistic, gallop legs, spark trail)
+- Santa sleigh redrawn bigger (264px flyby / 228px rescue): detailed
+  painted Santa (face, white beard, fur suit, glove on reins), ornate
+  gold-trim sleigh with prow curl + gift sack, and THREE reindeer
+  (lead red-nose + two) in harness with bells — was 2, static.
+- 4 gallop frames (tools/make-santa-team.py, sprite-santa-sleigh-f0..3):
+  each reindeer offset phase, legs visibly moving at 7fps while flying/
+  landing/departing/rescue-swoop; frame 0 when stopped/landed (brake).
+- Gold spark + snow-dust trail emitted behind the sleigh while moving
+  (flyby, lake landing approach, depart, bear-rescue swoop), fading
+  particles, both directions.
+- frosthaven.js v28, assets v17. Verify: verify/r26-santa.js ALL PASS
+  (frames cycle 0-3, spark trail >75 particles, east+west flyby,
+  0 pageerrors); r13 bear encounter regression ALL PASS.
+  Contact sheet: assets-final/sprites/anim/santa-team-contact-sheet.png;
+  in-game: verify/shots/r26-santa-flyby.png.
