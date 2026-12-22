@@ -209,7 +209,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #mapAll{position:absolute;left:10px;top:10px;z-index:3;padding:8px 12px;border:0;border-radius:18px;background:rgba(255,255,255,.94);color:#18365d;font:800 13px var(--ui);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 /* Frosthaven minimap band: northern island above E2+Euroville; existing
    layers shifted down by DY0/DH=25.52% and scaled by 6912/9280=74.48%. */
-#mapBox #mapFrostImg{position:absolute;left:6.96%;top:1.38%;width:76.52%;height:22.76%;object-fit:fill;pointer-events:none}
+#mapBox #mapFrostImg{position:absolute;left:6.96%;top:1.38%;width:76.52%;height:22.76%;object-fit:fill;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent),linear-gradient(to bottom,transparent,#000 8%,#000 92%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent),linear-gradient(to bottom,transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
 #mapBox #mapImg{position:absolute;left:0;top:25.52%;width:100%;height:74.48%}
 #mapBox #mapEuroMat{position:absolute;left:42%;top:25.52%;width:58%;height:74.48%;background:#2573d5;pointer-events:none}
 #mapBox #mapEuroImg{position:absolute;left:45%;top:31.21%;width:48.7%;height:38.62%;object-fit:fill;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
@@ -435,7 +435,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <script src="euroville.js?v=27"></script>
 <script src="frosthaven-assets-1.js?v=1"></script>
 <script src="frosthaven-assets-2.js?v=1"></script>
-<script src="frosthaven-assets-3.js?v=1"></script>
+<script src="frosthaven-assets-3.js?v=2"></script>
 <script src="frosthaven-assets-4.js?v=1"></script>
 <script src="frosthaven.js?v=1"></script>
 <script src="game.js?v=208"></script>

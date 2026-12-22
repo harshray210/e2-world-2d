@@ -39,7 +39,7 @@ rects, every solid labelled with its visible painted footprint
   `game.js`, `music.js`, `net.js`, `talk.js`.
 - Assets ship as base64 data URLs in `frosthaven-assets-1..4.js` (59 assets:
   8 painted district panels, snowfield filler, 41 sprites, 6 interiors,
-  minimap montage, 2 music tracks) because this push route is text-only.
+  seamless painted minimap island, 2 music tracks) because this push route is text-only.
   With git access the team can extract them to real `.webp`/`.mp3`
   files later; the loader already falls back to file paths.
 
