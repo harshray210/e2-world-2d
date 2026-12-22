@@ -72,17 +72,51 @@ window.E2Frost = (() => {
     pinewood: [4550, 5920], lake: [5600, 6020], cave: [6100, 5920], peaks: [5720, 4880],
     igloo: [1550, 5920], penguin: [1780, 5045], lighthouse: [1960, 4655],
   };
+  // Centreline of every segment is walkable ground (round-3 audit: paths
+  // previously ran through the research station, woodcutter cabin, moored
+  // boats, cottages and the ice-cave cliff — invisible blocks on roads).
   const PATHS = [
-    [CENTRE.dock, CENTRE.harbour], [CENTRE.harbour, [2880, 5450]], [[2880, 5450], CENTRE.town],
-    [CENTRE.town, [3250, 4870]], [[3250, 4870], [3600, 4950]], [[3600, 4950], [4020, 5090]], [[4020, 5090], CENTRE.hotel],
-    [CENTRE.hotel, [4400, 5200]], [[4400, 5200], [4450, 5600]], [[4450, 5600], CENTRE.pinewood],
-    [CENTRE.pinewood, [4800, 6140]], [[4800, 6140], [5200, 6050]], [[5200, 6050], CENTRE.lake], [CENTRE.lake, [5950, 6060]], [[5950, 6060], CENTRE.cave],
-    [CENTRE.cave, [6050, 5400]], [[6050, 5400], CENTRE.peaks],
-    [CENTRE.peaks, [5450, 5120]], [[5450, 5120], [5200, 5450]], [[5200, 5450], [5300, 5800]], // chairlift base -> lake sled hill
-    [CENTRE.town, [2200, 5450]], [[2200, 5450], CENTRE.igloo],
-    [CENTRE.igloo, [1950, 6140]], [[1950, 6140], [2450, 6120]], [[2450, 6120], CENTRE.harbour], [CENTRE.igloo, CENTRE.penguin],
-    [CENTRE.penguin, CENTRE.lighthouse], [CENTRE.penguin, CENTRE.town],
-    [[5150, 5780], [5350, 5980]], // sled hill run-out
+    [[2528, 6176], [2640, 6096]],
+    [[2640, 6096], [2784, 6032]],
+    [[2784, 6032], [2885, 6050]], [[2885, 6050], [2896, 5984]],
+    [[2896, 5984], [2880, 5450]],
+    [[2880, 5450], [2880, 4928]],
+    [[2880, 4928], [3840, 4944]],
+    [[3840, 4944], [4064, 4944]],
+    [[4064, 4944], [4192, 5008]],
+    [[4192, 5008], [4400, 5008]],
+    [[4400, 5008], [4528, 5008]],
+    [[4528, 5008], [4550, 5150]], [[4550, 5150], [4464, 5888]],
+    [[4464, 5888], [4400, 6000]],
+    [[4400, 6000], [4752, 5952]],
+    [[4752, 5952], [5584, 6000]],
+    [[5584, 6000], [5600, 6016]],
+    [[5600, 6016], [6000, 6048]],
+    [[6000, 6048], [6080, 6048]],
+    [[6080, 6048], [6128, 5968]],
+    [[6128, 5968], [6080, 5856]],
+    [[6080, 5856], [5728, 4880]],
+    [[5728, 4880], [5450, 5120]],
+    [[5450, 5120], [5328, 5776]],
+    [[5328, 5776], [5296, 5808]],
+    [[2880, 4928], [2352, 5024]],
+    [[2352, 5024], [1488, 5840]],
+    [[1488, 5840], [1552, 5920]],
+    [[1552, 5920], [1584, 6000]],
+    [[1584, 6000], [1968, 6032]],
+    [[1968, 6032], [2784, 6032]],
+    [[2784, 6032], [2885, 6050]], [[2885, 6050], [2896, 5984]],
+    [[1552, 5920], [1488, 5808]],
+    [[1488, 5808], [1600, 5600]], [[1600, 5600], [1856, 5440]],
+    [[1856, 5440], [1936, 5280]],
+    [[1936, 5280], [1776, 5040]],
+    [[1776, 5040], [1856, 5040]],
+    [[1856, 5040], [1936, 4992]],
+    [[1936, 4992], [1968, 4816]],
+    [[1776, 5040], [2448, 5024]],
+    [[2448, 5024], [2688, 4960]],
+    [[2688, 4960], [2880, 4928]],
+    [[5150, 5780], [5350, 5980]],
   ];
   // Painted water that must block walking (panel sea / river / hot spring).
   // [cx, cy, rx, ry, tile]
@@ -207,7 +241,7 @@ window.E2Frost = (() => {
         [930, 530, 190, 100, 'square lamp planter'], [1140, 610, 230, 190, 'covered bridge house'],
         [240, 120, 90, 260, 'town pine west'], [1780, 180, 110, 300, 'town pines east'],
       ],
-      doors: [[620, 430, 'frost-bakery', 'Frosthaven Bakery']],
+      doors: [[620, 430, 'frost-bakery', 'Frosthaven Bakery'], [455, 705, 'frost-house-sw', "Milo's Cottage"], [845, 205, 'frost-house-north', "Mayor Ingrid's House"], [1415, 315, 'frost-house-ne', "Ana & Ben's Cottage"], [1680, 595, 'frost-house-east', "Noor's Family Cottage"]],
       spots: [
         [1020, 560, 54, 'Read', 'the notice board', 'me', ['Notices, quest cards, and one very serious lost-sock report.'], null, null, 'frost_notice'],
         [1020, 300, 50, 'Listen to', 'the clock tower', 'me', ['The tower chimes the island theme, four notes at a time.'], null, null, 'frost_bells'],
@@ -420,7 +454,8 @@ window.E2Frost = (() => {
     if (/pine|tree/.test(L) && w > 60) { // painted tree/cluster -> trunk base
       return [Math.round(x + w / 2 - 20), y + h - 46, 40, 46, label];
     }
-    if (/fence|arch post|mast|pole|bench/.test(L)) return s.slice();
+    if (/arch post/.test(L)) return [x, y + h - 48, w, 48, label]; // post base only
+    if (/fence|mast|pole|bench/.test(L)) return s.slice();
     if (/cliff|glacier/.test(L)) return [x, Math.round(y + h * 0.45), w, Math.round(h * 0.55), label];
     if (/covered bridge/.test(L)) { // bridge deck corridor stays open; only south rail/base blocks
       return [x, Math.round(y + h * 0.82), w, Math.round(h * 0.18), label];
@@ -438,7 +473,7 @@ window.E2Frost = (() => {
       return [Math.round(x + w * 0.03), Math.round(y + h * 0.02), Math.round(w * 0.94), Math.round(h * 0.98), label];
     }
     if (/boat|snowmobile|cargo sled/.test(L)) {
-      return [Math.round(x + w * 0.05), Math.round(y + h * 0.3), Math.round(w * 0.9), Math.round(h * 0.7), label];
+      return [Math.round(x + w * 0.12), Math.round(y + h * 0.45), Math.round(w * 0.76), Math.round(h * 0.5), label];
     }
     if (h > 130) return [x, Math.round(y + h * 0.45), w, Math.round(h * 0.55), label];
     return s.slice();
@@ -533,7 +568,7 @@ window.E2Frost = (() => {
   // home/street are world px on PATH/SNOW; roomed staff carry `room`.
   const FOLK = [
     { id: 'frost-mayor', name: 'Mayor Ingrid', home: [2880, 5020], street: [2720, 3040], look: look('#f0c8a0', '#d8d8dc', '#8a2e4a', '#2e3448'), job: 'I am the mayor of Frosthaven. I open festivals, judge snowmen, and know every chimney by its smoke.', fact: 'I live above the town hall, under the clock tower.', lines: ['Welcome to Frosthaven Isle! Mind the ice, enjoy the aurora.', 'Our quest board by the square will show you the whole island.', 'Twelve aurora shards are scattered about. Find them all and the island owes you an outfit.'] },
-    { id: 'frost-baker', name: 'Berta the Baker', home: [300, 250], room: 'frost-bakery', look: look('#e8b48c', '#6b4423', '#d94f30', '#5a4632'), job: 'I bake cardamom buns and gingerbread for the whole island.', fact: 'The bakery oven has not gone cold in eleven winters.', lines: ['Fresh buns! The secret is cardamom and patience.', 'Try the gingerbread. The house outside is not edible, whatever it looks like.'] },
+    { id: 'frost-baker', name: 'Berta the Baker', home: [207, 145], room: 'frost-bakery', look: look('#e8b48c', '#6b4423', '#d94f30', '#5a4632'), job: 'I bake cardamom buns and gingerbread for the whole island.', fact: 'The bakery oven has not gone cold in eleven winters.', lines: ['Fresh buns! The secret is cardamom and patience.', 'Try the gingerbread. The house outside is not edible, whatever it looks like.'] },
     { id: 'frost-postman', name: 'Piotr the Postman', home: [3050, 5450], street: [2900, 3200], look: look('#c68863', '#2a1c12', '#2e5a8a', '#26324a'), job: 'I deliver post by sled, ski and stubbornness.', fact: 'Every letter to Santa passes through my bag. Every single one.', lines: ['Post for the hotel, post for the igloos, post for a penguin. Again.', 'If it snows, I ski. If it storms, I ski faster.'] },
     { id: 'frost-keeper', name: 'Old Tomas', home: [1650, 4980], street: [1540, 1720], look: look('#e8b48c', '#e8e8e8', '#c22f4e', '#33526e'), job: 'I keep the Penguin Point lighthouse. Forty winters, one lamp.', fact: 'The penguins inspect my work every morning.', lines: ['Lamp lit, lens polished, penguins fed. A good day.', 'Sailors say our light looks like a friendly eye. I like that.'] },
     { id: 'frost-researcher1', name: 'Dr. Aila', home: [300, 230], room: 'frost-station', look: look('#8a5a34', '#17130f', '#e07b39', '#22242c'), job: 'I study the aurora and the ice shelf at the research station.', fact: 'The glacier moves about a sled-length a year.', lines: ['Aurora forecast tonight: spectacular. It usually is.', 'Our weather balloon has seen things. Mostly snow.'] },
@@ -559,19 +594,30 @@ window.E2Frost = (() => {
   ];
 
   /* ---------- interiors (painted bg rooms) ---------- */
-  function room(name, assetKey, pw, ph, ref, rects, spots) {
+  function room(name, assetKey, pw, ph, ref, rects, spots, opts) {
+    opts = opts || {};
     return { name, bg: asset(assetKey) || ('frost-' + assetKey + '.webp'), pw, ph, ref,
-      inset: [70, 380, 70], dx: Math.round(pw / 2), exitW: 40, props: [], npcs: [], rects, spots };
+      inset: opts.inset || [70, 380, 70], dx: opts.dx || Math.round(pw / 2), exitW: opts.exitW || 40,
+      charScale: opts.charScale || 1.8, props: [], npcs: [], rects, spots };
   }
+  // Top-down house halls (round 3): furniture at player scale, floor centre
+  // open, sofa + fireplace fire + kitchen. Rects = furniture footprints.
+  const HALL_A = { inset: [90, 320, 90], dx: 267, exitW: 56, charScale: 2,
+    rects: [[575,0,320,365],[465,280,95,95],[895,0,340,285],[185,315,115,95],[55,255,85,155],[655,335,260,110],[610,415,500,235],[20,375,320,360],[1120,185,165,190],[1245,325,291,390]],
+    spots: [[735,430,46,'Warm up by','the fireplace','me',['A real fire, a deep sofa, and snow against the window. This is how Frosthaven winters.']],[860,700,46,'Sit on','the sofa','me',['Soft cushions, a plaid blanket, zero hurry.']]] };
+  const HALL_B = { inset: [90, 300, 90], dx: 295, exitW: 56, charScale: 2,
+    rects: [[300,35,240,360],[255,225,105,175],[0,360,250,330],[495,240,210,250],[455,405,345,175],[720,340,185,145],[790,130,255,245],[1035,280,75,110],[1240,330,285,215]],
+    spots: [[915,445,46,'Warm up by','the fireplace','me',['Fire crackling, cocoa on the stove, aurora later.']],[630,635,46,'Sit on','the sofa','me',['The best seat in the house, and everyone knows it.']]] };
   function makeRooms() {
     return {
       'frost-hotel': room('Aurora Grand Lodge', 'interior-hotel', 640, 427, [1536, 1024],
         [[0, 430, 360, 300], [760, 540, 430, 220], [1180, 620, 356, 404], [420, 700, 260, 180]],
         [[230, 620, 46, 'Warm up by', 'the fireplace', 'me', ['A stone fireplace, plaid chairs, and cocoa weather outside.']],
          [950, 600, 46, 'Ring', 'the desk bell', 'me', ['Ding! Clara appears like she was summoned by magic. Or practice.'], null, null, 'frost_bells']]),
-      'frost-bakery': room('Frosthaven Bakery', 'interior-bakery', 600, 400, [1351, 901],
-        [[0, 380, 330, 260], [880, 420, 471, 260], [430, 620, 300, 160]],
-        [[300, 560, 46, 'Smell', 'the cardamom buns', 'me', ['Warm spice, butter, and snow melting off your boots.']]]),
+      'frost-bakery': room('Frosthaven Bakery', 'interior-bakery-v2', 512, 341, [1536, 1024],
+        [[480,55,560,275],[1120,60,360,330],[1210,385,230,110],[105,365,855,215],[960,330,160,45],[105,535,215,115],[95,685,320,235],[1205,545,265,235]],
+        [[560,640,46, 'Smell', 'the cardamom buns', 'me', ['Warm spice, butter, and snow melting off your boots.']]],
+        { inset: [90, 315, 90], dx: 260, exitW: 56, charScale: 2 }),
       'frost-igloo': room('Igloo Home', 'interior-igloo', 560, 373, [1536, 1024],
         [[0, 460, 380, 280], [1060, 460, 476, 280], [560, 680, 300, 170]],
         [[760, 620, 46, 'Sit by', 'the seal-oil lamp', 'me', ['An igloo is warmer than it has any right to be. Snow is a great blanket.']]]),
@@ -585,6 +631,10 @@ window.E2Frost = (() => {
         [[0, 360, 330, 300], [1080, 360, 456, 300], [520, 120, 500, 240]],
         [[760, 560, 48, 'Polish', 'the great lens', 'me', ['The lamp turns all night, sweeping the sea so ships find home.'], null, null, 'frost_photo'],
          [330, 620, 46, 'Read', "the keeper's log", 'me', ['Forty winters of wind, ice, and one very punctual penguin inspection.']]]),
+      'frost-house-sw': room("Milo's Cottage", 'interior-house-a', 512, 341, [1536, 1024], HALL_A.rects, HALL_A.spots, HALL_A),
+      'frost-house-north': room("Mayor Ingrid's House", 'interior-house-b', 512, 341, [1536, 1024], HALL_B.rects, HALL_B.spots, HALL_B),
+      'frost-house-ne': room("Ana & Ben's Cottage", 'interior-house-c', 512, 341, [1536, 1024], HALL_A.rects, HALL_A.spots, HALL_A),
+      'frost-house-east': room("Noor's Family Cottage", 'interior-house-d', 512, 341, [1536, 1024], HALL_B.rects, HALL_B.spots, HALL_B),
       'frost-workshop': room(CHRISTMAS ? 'Toy Workshop' : 'Harbour Store', 'interior-workshop', 600, 400, [1351, 901],
         [[0, 380, 330, 260], [900, 400, 451, 260], [450, 620, 300, 160]],
         [[640, 560, 46, 'Look at', CHRISTMAS ? 'the toy shelves' : 'the store shelves', 'me',
@@ -593,10 +643,10 @@ window.E2Frost = (() => {
   }
 
   /* ---------- activities data ---------- */
-  const SHARDS = [[1937, 4790], [2880, 4780], [4280, 4880], [5720, 4760], [1550, 5780], [2620, 6020],
-    [4550, 5920], [5600, 5920], [6100, 5780], [1780, 4880], [3600, 4950], [5200, 5600]];
-  const PRESENTS = [[2760, 4980], [3380, 4700], [4450, 5100], [1600, 6000], [2900, 5960], [5450, 6160],
-    [1960, 4900], [4650, 5900], [3050, 5000], [5720, 5000], [2620, 6180], [6100, 5900]];
+  const SHARDS = [[1937, 4790], [2880, 4780], [4280, 4480], [5720, 4760], [1550, 5780], [2620, 6020],
+    [4400, 6000], [5600, 5920], [6100, 5780], [1642, 4737], [3600, 4950], [5200, 5600]];
+  const PRESENTS = [[2700, 5030], [3380, 4900], [4450, 5100], [1500, 6060], [2900, 5960], [5450, 6160],
+    [2020, 4920], [4692, 6018], [3050, 5000], [5720, 5000], [2520, 6280], [6130, 5960]];
   const QUEST = [
     { at: CENTRE.harbour, title: 'Quest: Welcome to Frosthaven', hint: 'Walk under the welcome arch at the harbour' },
     { at: CENTRE.hotel, title: 'Quest: The Aurora Grand Lodge', hint: 'Visit the hotel east of town' },
@@ -607,9 +657,8 @@ window.E2Frost = (() => {
   const SKI_GATES = [[5650, 4980], [5550, 5080], [5450, 5180], [5350, 5300], [5280, 5450]];
   // Ambient animals: [sprite, homeX, homeY, range, speed, height, name]
   const ANIMALS = [
-    ['penguin', 1650, 5150, 70, 14, 36, 'penguin'], ['penguin', 1720, 5200, 70, 13, 36, 'penguin'],
-    ['penguin', 1580, 5220, 60, 15, 34, 'penguin'], ['penguin-chick', 1680, 5180, 40, 12, 24, 'chick'],
-    ['seal', 1450, 5350, 50, 8, 30, 'seal'], ['seal', 2050, 5250, 60, 8, 30, 'seal'],
+    ['penguin', 1650, 5150, 70, 14, 38, 'penguin'], ['penguin', 1720, 5200, 70, 13, 38, 'penguin'],
+    ['penguin', 1580, 5220, 60, 15, 36, 'penguin'], ['penguin', 1760, 5110, 70, 14, 37, 'penguin'], ['seal', 1450, 5350, 50, 8, 30, 'seal'], ['seal', 2050, 5250, 60, 8, 30, 'seal'],
     ['reindeer', 4750, 5920, 110, 18, 46, 'reindeer'], ['reindeer', 4880, 5980, 110, 17, 46, 'reindeer'],
     ['reindeer', 4620, 6020, 100, 16, 44, 'reindeer'],
     ['arctic-fox', 4200, 6050, 130, 30, 30, 'fox'], ['snow-hare', 3300, 5250, 90, 34, 26, 'hare'],
@@ -927,7 +976,6 @@ window.E2Frost = (() => {
   // with pauses; leg phase advances with distance travelled.
   const ANIMAL_PATHS = {
     penguin: [[1580, 5180], [1700, 5140], [1800, 5200], [1700, 5270], [1590, 5260]],
-    'penguin-chick': [[1640, 5200], [1720, 5180], [1740, 5250], [1660, 5270]],
     seal: [[1420, 5320], [1520, 5360], [1460, 5420]],
     reindeer: [[4580, 6060], [4720, 6100], [4860, 6060], [4900, 5980], [4760, 6010], [4620, 5990]],
     'arctic-fox': [[4050, 6120], [4250, 6080], [4400, 6140], [4250, 6200]],
@@ -1121,8 +1169,8 @@ window.E2Frost = (() => {
     // Only when the player is genuinely behind/under the object (north of
     // its base line and within its body) — standing nearby in front or
     // beside it must look solid (playtest: arch went see-through nearby).
-    const behind = P.y < yBottom - 26 && P.y > yBottom - h && Math.abs(P.x - x) < w * 0.34;
-    return behind ? 0.55 : 1;
+    const behind = P.y < yBottom - 34 && P.y > yBottom - h * 0.72 && Math.abs(P.x - x) < Math.min(30, w * 0.2);
+    return behind ? 0.62 : 1;
   }
   function drawAnimal(g, cam, a, clock) {
     // Walk-cycle frame from leg phase (assets sprite-<key>-f0..f3 if packed,
