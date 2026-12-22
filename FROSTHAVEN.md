@@ -54,18 +54,19 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
 
 ## Music + rights flag
 - `music-frost`: original NES-chiptune snow theme (permanent).
-- Christmas event = THREE songs in RANDOM shuffle-bag rotation over
-  the whole island (outdoors + interiors + ferry; config `FROST_MUSIC`
-  at the top of `frosthaven.js`): all 3 play once in a random order,
-  then reshuffle, never the same song twice in a row (1,2,3,1,2,3...).
-  A song plays to its end, then crossfades to the next. Songs:
-  `music-frostx-carol` **Carol of the Bells — the POPULAR classic
-  piano version** (Bb-A-Bb-G ostinato, G minor 3/4, no vocals);
-  `music-frostx` **"Last Christmas" instrumental Mario/NES edit**;
-  `music-frostx-snowman` **Sia "Snowman"** — loop starts at the 0:40
-  portion of the official song ("I want you to know that I'm never
-  leaving / 'cause I'm Mrs. Snow, 'til death we'll be freezing /
-  ... let's go below zero ... / my snowman and me"), Db major 6/8.
+- Christmas event = ONLY TWO songs alternating over the whole island
+  (outdoors + interiors + ferry; config `FROST_MUSIC` at the top of
+  `frosthaven.js`): **Carol of the Bells** (`music-frostx-carol`, the
+  popular classic piano version, Bb-A-Bb-G ostinato, 54s) loops 3x
+  (~162s), then a true overlapping 6s equal-power CROSSFADE (outgoing
+  fades down on an aux audio element while incoming fades up on
+  `#music`, starting 6s before the final loop ends) into **"Last
+  Christmas"** (`music-frostx`, instrumental Mario/NES edit, 68.6s)
+  looping 2x (~137s), then crossfades back, Carol <-> Last Christmas
+  forever. Loop counts + `crossfadeSec` live in `FROST_MUSIC`.
+  Sia "Snowman" was REMOVED in round 6; its packed asset
+  `music-frostx-snowman` remains in `frosthaven-assets-*.js` unused
+  (delete from `tools/assets-manifest.json` + repack to reclaim).
   NES-palette synth renders, -14 LUFS, volume 0.32.
 - Santa flyby sound (Christmas only, realistic — NOT chiptune):
   popular sleigh-bell "ting-ting-ting" (inharmonic metallic partials,
@@ -74,7 +75,7 @@ barrels, crates, fences, lamps, rocks, logs) audited per district.
   per flyby, layered over the music (music never cuts or ducks),
   volume follows Santa's distance — fades in on approach, out as he
   leaves sight. Respects the game sound setting.
-- Rights: "Last Christmas" and "Snowman" are copyrighted compositions.
+- Rights: "Last Christmas" is a copyrighted composition.
   These are original syntheses — no original recordings/samples — but
   the melodies still **need Dave/Harsh approval before any live/public
   release**; fallback is swapping the track assets in `FROST_MUSIC`.
@@ -162,3 +163,31 @@ in `music.js` TRACKS, audio assets in `frosthaven-assets-*.js`).
   0 blocked centreline samples (both Christmas modes), low-clearance
   301 -> 21, no sealed pockets, building ring median 77% walkable,
   BFS 99.9% reachable both modes.
+
+## Round 6 (2026-12-22) — husky + music
+- White husky: new standing side-profile sprite (was grey/black,
+  head-to-camera, near-invisible leg swing = looked sitting/sliding).
+  4-frame diagonal-pair walk cycle with stride/lift, head bob, tail
+  sway, facing flip, contact shadow (make-husky-fox-anim.py in the
+  build workspace). Arctic fox was sitting/sliding too — same fix,
+  standing fox walk cycle. Other quadrupeds checked: reindeer/polar
+  bear already standing with leg swing; hare hops, seal galumphs,
+  penguin waddles, robin hops, owl stationary.
+- Music: Snowman removed; Carol <-> Last Christmas only, each loops
+  ~2-3 min then 6s overlapping crossfade (see Music above).
+- Santa arrow: red festive arrow below the "Santa is flying/landing"
+  banner while Santa is off-screen, angle tracking him live; banner +
+  arrow stay up during approach and both clear the moment he is in view.
+- Body blocking near big buildings (root cause finally found by viewing
+  + keyboard-walking all 30 buildings): authored solid rects did not
+  match the painting (shifted east/oversized, invisible margins up to
+  155px in open yard, e.g. town cottage east) and single axis rects
+  sealed the triangular yard corners of isometric buildings. Fix:
+  rects re-authored to painted bboxes + collision as 3 horizontal
+  diamond strips (baseRects), pergola posts-only, pine trunk rule
+  w>=50, cottage-east/harbour/station doors moved to painted entrances.
+  Proof: verify/r6-bodyblock.js (360 approaches + 120 hugs, before/
+  after), verify/r6-perimeter.js (32 big buildings, median ring
+  walkable 80% at 12px outside painted bbox, remaining ring blocks are
+  adjacent visible buildings/fences/water; own-building invisible
+  margin 0 by construction), path centrelines 0/1851 blocked, BFS 99.7%.

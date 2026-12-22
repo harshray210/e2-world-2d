@@ -54,48 +54,50 @@ window.E2Frost = (() => {
      (one line), bump ?v= for frosthaven.js in index.html, reload.
      That restores the permanent default theme everywhere and removes
      the Santa flyby sound. Test without editing: ?frostxmas=0
-     PLAYLIST (round 5): the 3 Christmas songs play over the WHOLE
-     island (outdoors + interiors + ferry) in random shuffle-bag
-     order — all 3 play once in a random permutation, then reshuffle,
-     never the same song twice in a row (1,2,3,1,2,3...). A song
-     plays to its end, then crossfades to the next. Swap a song =
-     change its track key here (and add the asset + TRACKS entry in
-     music.js). Santa sound: realistic sleigh bells (ting-ting-ting)
+     PLAYLIST (round 6): ONLY TWO Christmas songs, over the WHOLE
+     island (outdoors + interiors + ferry), alternating Carol of the
+     Bells <-> Last Christmas. Each song LOOPS for ~2-3 minutes
+     (loops x track length: Carol 54s x3 = 162s, Last Christmas
+     68.6s x2 = 137s), then a true overlapping CROSSFADE (crossfadeSec,
+     equal-power, two audio elements in music.js): the outgoing song
+     fades out while the incoming fades in, starting crossfadeSec
+     before the final loop ends. Snowman was removed in round 6; its
+     packed asset (music-frostx-snowman) stays in frosthaven-assets-*.js
+     unused — delete it from tools/assets-manifest.json + repack to
+     reclaim the bytes. Swap a song = change its track key here (and
+     add the asset + TRACKS entry in music.js). Santa sound:
+     realistic sleigh bells (ting-ting-ting)
      + one warm ho-ho per flyby, layered over the music, distance-
      faded, NOT chiptune.
      ================================================================ */
   const FROST_MUSIC = {
     christmas: CHRISTMAS,               // follows the switch above
     defaultTrack: 'frost',              // permanent theme (Christmas off)
-    playlist: [                         // shuffle-bag rotation, whole island
-      { track: 'frostx-carol',   name: 'Carol of the Bells (popular classic piano, Bb-A-Bb-G ostinato)' },
-      { track: 'frostx',         name: 'Last Christmas (NES edit)' },
-      { track: 'frostx-snowman', name: 'Snowman — Sia (from 0:40 "I want you to know that I\'m never leaving" chorus loop, Db 6/8)' },
+    crossfadeSec: 6,                    // overlap: out fades down, in fades up
+    playlist: [                         // alternating pair, whole island
+      { track: 'frostx-carol', loops: 3, name: 'Carol of the Bells (popular classic piano, Bb-A-Bb-G ostinato)' },
+      { track: 'frostx',       loops: 2, name: 'Last Christmas (NES edit)' },
     ],
     santaSound: { enabled: true, audibleDist: 1150, fullDist: 340,
                   hohoDist: 760, bellEverySec: 0.24, volume: 0.9 },
   };
-  /* Shuffle-bag rotation state. musicKey() returns the current song;
-     music.js calls nextSong() when a Frosthaven song ends. Leaving
-     the island keeps the state; re-entering resumes the rotation. */
-  const rotation = { bag: [], current: null, last: null, history: [] };
-  function drawSong() {
-    if (!rotation.bag.length) {
-      rotation.bag = FROST_MUSIC.playlist.map(s => s.track);
-      for (let i = rotation.bag.length - 1; i > 0; i--) {   // Fisher-Yates
-        const j = Math.floor(Math.random() * (i + 1));
-        [rotation.bag[i], rotation.bag[j]] = [rotation.bag[j], rotation.bag[i]];
-      }
-      if (rotation.bag[0] === rotation.last && rotation.bag.length > 1)
-        [rotation.bag[0], rotation.bag[1]] = [rotation.bag[1], rotation.bag[0]];
-    }
-    rotation.current = rotation.bag.shift();
+  /* Alternating-pair rotation state. musicKey() returns the current
+     song; music.js owns loop counting + crossfade timing and calls
+     nextSong() when a song's loops are done. Leaving the island keeps
+     the state; re-entering resumes the alternation. bag = [up next],
+     kept for debug/test compatibility. */
+  const rotation = { bag: [], current: null, last: null, history: [], index: -1 };
+  function setSong(i) {
+    const pl = FROST_MUSIC.playlist;
+    rotation.index = ((i % pl.length) + pl.length) % pl.length;
+    rotation.current = pl[rotation.index].track;
     rotation.last = rotation.current;
+    rotation.bag = [pl[(rotation.index + 1) % pl.length].track];
     rotation.history.push(rotation.current);
     return rotation.current;
   }
-  function currentSong() { return rotation.current || drawSong(); }
-  function nextSong() { return drawSong(); }
+  function currentSong() { return rotation.current || setSong(0); }
+  function nextSong() { return setSong(rotation.index + 1); }
   function isFrostSong(key) {
     return CHRISTMAS && FROST_MUSIC.playlist.some(s => s.track === key);
   }
@@ -269,10 +271,10 @@ window.E2Frost = (() => {
   const PANEL_DATA = {
     penguin: {
       solids: [
-        [1560, 10, 400, 320, 'lighthouse and keeper house'],
+        [1585, 0, 265, 300, 'lighthouse and keeper house'],
         [1480, 300, 175, 190, 'lighthouse rock cliff west'], [1790, 300, 165, 190, 'lighthouse rock cliff east'],
-        [1270, 460, 310, 180, 'penguin cottage west'], [1410, 555, 310, 180, 'penguin cottage east'],
-        [880, 750, 280, 160, 'dock hut'], [1170, 215, 26, 26, 'flag pole base'],
+        [1265, 450, 230, 185, 'penguin cottage west'], [1405, 545, 240, 190, 'penguin cottage east'],
+        [880, 745, 235, 160, 'dock hut'], [1170, 215, 26, 26, 'flag pole base'],
         [1030, 140, 330, 18, 'cliff fence north'], [820, 560, 190, 90, 'black shore rocks'],
         
       ],
@@ -284,16 +286,16 @@ window.E2Frost = (() => {
     },
     town: {
       solids: [
-        [420, 100, 390, 310, 'bakery (red roof)'], [320, 420, 275, 270, 'town cottage south-west'],
-        [900, 30, 200, 330, 'clock tower'], [1060, 250, 300, 230, 'town hall'],
+        [385, 80, 330, 330, 'bakery (red roof)'], [300, 405, 285, 295, 'town cottage south-west'],
+        [895, 25, 175, 330, 'clock tower'], [1005, 235, 245, 235, 'town hall'],
         [690, 370, 190, 140, 'market stall (red awning)'], [850, 350, 170, 130, 'market stall (blue awning)'],
         [1170, 370, 190, 140, 'market stall (green awning)'], [1270, 460, 200, 140, 'market stall (striped awning)'],
-        [1240, 50, 350, 250, 'town cottage north-east'], [1550, 290, 370, 290, 'town cottage east'],
-        [690, 0, 310, 190, 'town cottage north'], [1070, 0, 270, 180, 'town cottage north-east top'],
+        [1235, 35, 300, 235, 'town cottage north-east'], [1415, 285, 255, 200, 'town cottage east'],
+        [645, 0, 245, 190, 'town cottage north'], [1095, 0, 240, 175, 'town cottage north-east top'],
         [930, 530, 190, 100, 'square lamp planter'], [1140, 610, 230, 190, 'covered bridge house'],
         [240, 120, 90, 260, 'town pine west'], [1780, 180, 110, 300, 'town pines east'],
       ],
-      doors: [[620, 430, 'frost-bakery', 'Frosthaven Bakery'], [455, 705, 'frost-house-sw', "Milo's Cottage"], [845, 205, 'frost-house-north', "Mayor Ingrid's House"], [1415, 315, 'frost-house-ne', "Ana & Ben's Cottage"], [1680, 595, 'frost-house-east', "Noor's Family Cottage"]],
+      doors: [[620, 430, 'frost-bakery', 'Frosthaven Bakery'], [455, 705, 'frost-house-sw', "Milo's Cottage"], [845, 205, 'frost-house-north', "Mayor Ingrid's House"], [1415, 315, 'frost-house-ne', "Ana & Ben's Cottage"], [1500, 495, 'frost-house-east', "Noor's Family Cottage"]],
       spots: [
         [1020, 560, 54, 'Read', 'the notice board', 'me', ['Notices, quest cards, and one very serious lost-sock report.'], null, null, 'frost_notice'],
         [1020, 300, 50, 'Listen to', 'the clock tower', 'me', ['The tower chimes the island theme, four notes at a time.'], null, null, 'frost_bells'],
@@ -301,9 +303,9 @@ window.E2Frost = (() => {
     },
     hotel: {
       solids: [
-        [320, 80, 780, 570, 'Aurora Grand Lodge'], [1020, 50, 250, 190, 'sauna cabin'],
-        [1550, 100, 320, 230, 'hot spring pergola deck'], [1670, 320, 310, 200, 'glass igloo east'],
-        [1530, 510, 310, 200, 'glass igloo south'], [880, 770, 230, 150, 'ice swan sculpture'],
+        [350, 85, 680, 575, 'Aurora Grand Lodge'], [1015, 35, 235, 175, 'sauna cabin'],
+        [1470, 95, 285, 175, 'hot spring pergola deck'], [1655, 300, 255, 195, 'glass igloo east'],
+        [1515, 500, 270, 200, 'glass igloo south'], [880, 770, 230, 150, 'ice swan sculpture'],
         [1120, 690, 190, 160, 'ice fountain sculpture'], [560, 700, 220, 90, 'luggage sleds'],
         [90, 300, 110, 300, 'hotel pines west'], [1850, 430, 110, 320, 'hotel pines east'],
       ],
@@ -315,7 +317,7 @@ window.E2Frost = (() => {
     },
     peaks: {
       solids: [
-        [1270, 290, 270, 180, 'observatory'], [470, 290, 400, 310, 'glacier cliff face'],
+        [1315, 300, 190, 165, 'observatory'], [470, 290, 400, 310, 'glacier cliff face'],
         [1010, 390, 34, 90, 'chairlift tower west'], [1552, 300, 34, 70, 'chairlift tower east'],
         [240, 520, 180, 130, 'peaks boulders west'], [1650, 520, 200, 140, 'peaks boulders east'],
         [700, 640, 60, 170, 'peaks pine'], [1560, 640, 60, 180, 'peaks pine east'],
@@ -328,13 +330,13 @@ window.E2Frost = (() => {
     },
     igloo: {
       solids: [
-        [320, 290, 290, 210, 'igloo west'], [610, 330, 310, 220, 'igloo east (enterable)'],
-        [350, 140, 250, 180, 'igloo north-west'], [550, 70, 290, 200, 'igloo north'],
-        [1170, 220, 530, 310, 'research station'], [350, 480, 390, 150, 'husky kennel fence'],
+        [330, 285, 215, 185, 'igloo west'], [575, 320, 225, 190, 'igloo east (enterable)'],
+        [345, 135, 205, 175, 'igloo north-west'], [545, 60, 225, 195, 'igloo north'],
+        [1185, 215, 360, 255, 'research station'], [350, 465, 390, 150, 'husky kennel fence'],
         [725, 445, 200, 90, 'cargo sled'], [1070, 290, 34, 130, 'weather mast'],
         [1440, 560, 170, 90, 'snowmobile'], [1580, 430, 120, 80, 'fuel barrels'],
       ],
-      doors: [[760, 560, 'frost-igloo', 'Igloo Home'], [1320, 545, 'frost-station', 'Aurora Research Station']],
+      doors: [[760, 560, 'frost-igloo', 'Igloo Home'], [1320, 500, 'frost-station', 'Aurora Research Station']],
       spots: [
         [920, 650, 52, 'Ride', 'the husky sled', 'me', ['Six huskies, one sled, zero brakes worth mentioning.'], null, null, 'frost_husky'],
         [1080, 640, 48, 'Ice-fish', 'through the hole', 'me', ['A hole in the ice, a line, and optimism.'], null, null, 'frost_fishing'],
@@ -342,19 +344,19 @@ window.E2Frost = (() => {
     },
     harbour: {
       solids: [
-        [1170, 310, 470, 330, 'harbour store cottage'], [280, 610, 310, 180, 'moored fishing boat'],
-        [540, 690, 230, 130, 'moored rowing boat'], [1640, 300, 190, 130, 'harbour crates'],
+        [1165, 300, 330, 265, 'harbour store cottage'], [280, 610, 310, 180, 'moored fishing boat'],
+        [540, 690, 230, 130, 'moored rowing boat'], [1560, 285, 120, 80, 'harbour crates'],
         [700, 90, 90, 280, 'harbour pines north'], [1720, 430, 100, 320, 'harbour pines east'],
-        [1480, 700, 190, 20, 'harbour fence south'],
+        [1220, 660, 220, 20, 'harbour fence south'],
       ],
-      doors: [[1380, 655, 'frost-workshop', CHRISTMAS ? 'Toy Workshop' : 'Harbour Store']],
+      doors: [[1300, 580, 'frost-workshop', CHRISTMAS ? 'Toy Workshop' : 'Harbour Store']],
       spots: [
         [980, 700, 56, 'Walk under', 'the welcome arch', 'me', ['FROSTHAVEN ISLE, carved in pine and lit with lanterns. You made it.'], null, null, 'frost_arch'],
       ],
     },
     pinewood: {
       solids: [
-        [1310, 110, 430, 310, 'woodcutter cabin'],
+        [1355, 105, 355, 240, 'woodcutter cabin'],
         [180, 620, 60, 220, 'pinewood pine SW'], [430, 300, 60, 220, 'pinewood pine west'],
         [640, 430, 60, 220, 'pinewood pine centre'], [900, 120, 60, 240, 'pinewood pine north'],
         [1130, 260, 60, 220, 'pinewood pine cabin west'], [1780, 300, 70, 260, 'pinewood pine east'],
@@ -368,10 +370,10 @@ window.E2Frost = (() => {
     },
     lake: {
       solids: [
-        [690, 20, 230, 150, 'lake cottage west'], [890, 30, 250, 160, 'lake cottage centre'],
-        [1070, 80, 270, 180, 'lake cottage east'], [1410, 170, 145, 430, 'ice cave cliff west'],
-        [1710, 170, 320, 430, 'ice cave cliff east'], [1590, 170, 170, 170, 'ice cave cliff top'],
-        [870, 210, 210, 140, 'ice sculptures'], [675, 785, 90, 50, 'lake bench'],
+        [720, 15, 175, 145, 'lake cottage west'], [905, 25, 185, 155, 'lake cottage centre'],
+        [1085, 70, 205, 185, 'lake cottage east'], [1410, 170, 145, 300, 'ice cave cliff west'],
+        [1710, 170, 320, 340, 'ice cave cliff east'], [1590, 170, 170, 170, 'ice cave cliff top'],
+        [880, 215, 200, 70, 'ice sculptures'], [675, 785, 90, 50, 'lake bench'],
         [180, 480, 70, 240, 'lake pine west'], [1682, 678, 36, 36, 'lake pine east trunk'],
       ],
       doors: [[1660, 480, 'frost-cave', CHRISTMAS ? "Santa's Grotto" : 'Crystal Ice Cave']],
@@ -502,7 +504,7 @@ window.E2Frost = (() => {
   function baseRect(s) {
     let [x, y, w, h, label] = s;
     const L = (label || '').toLowerCase();
-    if (/pine|tree/.test(L) && w > 60) { // painted tree/cluster -> trunk base
+    if (/pine|tree/.test(L) && w >= 50) { // painted tree/cluster -> trunk base
       return [Math.round(x + w / 2 - 20), y + h - 46, 40, 46, label];
     }
     if (/arch post/.test(L)) return [x, y + h - 48, w, 48, label]; // post base only
@@ -512,23 +514,39 @@ window.E2Frost = (() => {
     if (/covered bridge/.test(L)) { // bridge deck corridor stays open; only south rail/base blocks
       return [x, Math.round(y + h * 0.82), w, Math.round(h * 0.18), label];
     }
-    if (/stall/.test(L)) { // canopy/umbrella overhead: only the counter base blocks, paths around stay open
-      return [Math.round(x + w * 0.22), Math.round(y + h * 0.68), Math.round(w * 0.56), Math.round(h * 0.32), label];
+    if (/stall/.test(L)) { // canopy overhead: counter base blocks, paths around stay open
+      return [Math.round(x + w * 0.08), Math.round(y + h * 0.55), Math.round(w * 0.84), Math.round(h * 0.45), label];
     }
-    if (/pergola|kennel/.test(L)) {
-      return [Math.round(x + w * 0.06), Math.round(y + h * 0.45), Math.round(w * 0.88), Math.round(h * 0.55), label];
-    }
+    if (/pergola/.test(L)) return s.slice(); // handled as posts in baseRects
     if (/cottage|house|lodge|hotel|station|cabin|igloo|hut|hall|bakery|tower|observatory|workshop|shed|lighthouse/.test(L)) {
-      // Painted footprint incl. roof projection, inset 7%/6% (round 4):
-      // 94%x98% ate yards/surroundings (24 props swallowed inside rects,
-      // ring audit); 86%x88% keeps roofs unwalkable, surroundings open.
-      return [Math.round(x + w * 0.07), Math.round(y + h * 0.06), Math.round(w * 0.86), Math.round(h * 0.88), label];
+      return s.slice(); // handled as diamond strips in baseRects
     }
     if (/boat|snowmobile|cargo sled/.test(L)) {
       return [Math.round(x + w * 0.12), Math.round(y + h * 0.45), Math.round(w * 0.76), Math.round(h * 0.5), label];
     }
     if (h > 130) return [x, Math.round(y + h * 0.45), w, Math.round(h * 0.55), label];
     return s.slice();
+  }
+
+  /* Round 6: buildings are isometric diamonds — a single axis rect seals
+     the triangular yard at all 4 corners and neighbouring rects seal
+     inter-building gaps (98/360 approaches start-blocked, 81/120 hugs
+     stuck). Authored rects now match the painted bbox; collision is 3
+     horizontal strips following the diamond outline: roofs/walls stay
+     unwalkable, yard corners + gaps open, walk right up to the walls. */
+  function baseRects(s) {
+    const [x, y, w, h, label] = s;
+    const L = (label || '').toLowerCase();
+    const strip = (fx, fy, fw, fh) => [Math.round(x + w * fx), Math.round(y + h * fy),
+      Math.round(w * fw), Math.round(h * fh), label];
+    if (/pergola/.test(L)) // posts/beams only, deck walkable
+      return [[x, y, w, 40, label], [x + w - 40, y, 40, h, label]];
+    if (/tower|lighthouse/.test(L)) return [strip(0.04, 0.02, 0.92, 0.96)];
+    if (/igloo|observatory/.test(L)) // round outline
+      return [strip(0.15, 0, 0.70, 0.30), strip(0.03, 0.30, 0.94, 0.42), strip(0.15, 0.72, 0.70, 0.28)];
+    if (/cottage|house|lodge|hotel|station|cabin|hut|hall|bakery|workshop|shed/.test(L))
+      return [strip(0.18, 0, 0.64, 0.30), strip(0.02, 0.30, 0.96, 0.42), strip(0.12, 0.72, 0.76, 0.28)];
+    return [baseRect(s)];
   }
 
   /* ---------- custom sprites (drawn y-sorted; solids via a hidden scene) ---------- */
@@ -621,7 +639,7 @@ window.E2Frost = (() => {
   // Labelled audit of EVERY solid rect we add (world px), for verification.
   // This list is the single source install() pushes into the game.
   const AUDIT = [];
-  for (const id in PANEL_DATA) for (const [x, y, w, h, label] of PANEL_DATA[id].solids.map(baseRect)) {
+  for (const id in PANEL_DATA) for (const [x, y, w, h, label] of PANEL_DATA[id].solids.flatMap(baseRects)) {
     const [wx, wy] = at(id, x, y);
     for (const r of corridorClip({ label: id + ': ' + label, x: wx, y: wy, w: Math.round(w * PK), h: Math.round(h * PK), panel: id }))
       AUDIT.push(r);
@@ -749,10 +767,11 @@ window.E2Frost = (() => {
     ['penguin', 1580, 5220, 60, 15, 36, 'penguin'], ['penguin', 1760, 5110, 70, 14, 37, 'penguin'], ['seal', 1450, 5350, 50, 8, 30, 'seal'], ['seal', 2050, 5250, 60, 8, 30, 'seal'],
     ['reindeer', 4750, 5920, 110, 18, 46, 'reindeer'], ['reindeer', 4880, 5980, 110, 17, 46, 'reindeer'],
     ['reindeer', 4620, 6020, 100, 16, 44, 'reindeer'],
-    ['arctic-fox', 4200, 6050, 130, 30, 30, 'fox'], ['snow-hare', 3300, 5250, 90, 34, 26, 'hare'],
+    ['arctic-fox', 4200, 6050, 130, 30, 27, 'fox'],  // round 6: standing fox (was sitting/sliding), 384x252
+    ['snow-hare', 3300, 5250, 90, 34, 26, 'hare'],
     ['snow-hare', 5000, 5650, 90, 34, 26, 'hare'], ['snowy-owl', 3350, 4650, 8, 4, 28, 'owl'],
     ['polar-bear', 5200, 4520, 90, 10, 56, 'polar bear'],
-    ['husky-dog', 1380, 5980, 45, 20, 34, 'husky'], ['husky-dog', 1480, 6020, 45, 20, 34, 'husky'],
+    ['husky-dog', 1380, 5980, 45, 20, 36, 'husky'], ['husky-dog', 1480, 6020, 45, 20, 36, 'husky'],  // round 6: white standing husky, 384x300
     ['robin', 2960, 4880, 80, 40, 20, 'robin'], ['robin', 4350, 4950, 80, 40, 20, 'robin'],
     ['whale-tail', 1050, 4750, 0, 0, 54, 'whale'],
   ];
@@ -1118,12 +1137,16 @@ window.E2Frost = (() => {
                      (P && (inFrost(P.x, P.y) || ferryRide));
     if (!onIsland) return null;
     if (!CHRISTMAS) return FROST_MUSIC.defaultTrack;
-    return currentSong();   // shuffle-bag rotation, whole island
+    return currentSong();   // alternating Carol <-> Last Christmas, whole island
   }
 
   /* ---------- activities / spot routing ---------- */
   let snowball = null, skiRun = null, flash = 0, bellCool = 0;
   const santa = { mode: 'wait', t: 45, x: 0, y: 0, vx: 115, dir: 1, landed: false, giftGiven: false, drops: [] }; // sprite faces LEFT: flip when flying east
+  // Direction arrow under the "Santa is coming" banner: shown only while
+  // that banner is up AND Santa is still off-screen; angle tracks him live
+  // and the arrow vanishes the moment any of the sleigh enters the view.
+  const santaArrow = { visible: false, angle: 0, onScreen: false, banner: false };
   let fireworks = [];
   function startRide(kind, path, dur, done) {
     const g = game(), P = g && g.P; if (!P || ride || ferryRide) return;
@@ -1284,7 +1307,7 @@ window.E2Frost = (() => {
         const anchorX = santa.mode === 'land' ? 5600 : P.x;
         santa.x = anchorX - 900 * santa.dir; santa.y = (santa.mode === 'land' ? 6020 : P.y) - 260;
         santa.landed = false; santa.giftGiven = false;
-        banner('🔔 Sleigh bells…', santa.mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 3000);
+        banner('🔔 Sleigh bells…', santa.mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000) // stays until he is in view (arrow below it); cleared on sighting in drawSantaArrow;
       } else if (santa.mode === 'fly' || santa.mode === 'depart') {
         santa.x += santa.vx * dt; santa.y += Math.sin(clockT * 2) * 12 * dt - (santa.mode === 'depart' ? 26 * dt : 0);
         if (santa.mode === 'fly' && Math.random() < dt * 0.35) santa.drops.push({ x: santa.x, y: santa.y + 30 });
@@ -1325,7 +1348,7 @@ window.E2Frost = (() => {
       const px = a.x + dx / l * (step + 10), py = a.y + dy / l * (step + 10);
       if (walkableAt(nx, ny) && walkableAt(px, py)) {
         a.x = nx; a.y = ny; a.moving = true;
-        a.phase += step * 0.14; // leg cycle tied to ground covered: no sliding
+        a.phase += step * ((a.key === 'husky-dog' || a.key === 'arctic-fox') ? 0.11 : 0.14); // leg cycle tied to ground covered: no sliding (round-6 stride is longer)
         if (Math.abs(dx) > 4) a.flip = dx > 0; // animal sprites face left
       } else { a.wp++; a.pause = 0.6; a.moving = false; }
     }
@@ -1597,6 +1620,61 @@ window.E2Frost = (() => {
       }
     }
     if (flash > 0) { g.fillStyle = 'rgba(255,255,255,' + Math.min(0.75, flash * 2).toFixed(3) + ')'; g.fillRect(0, 0, VW, VH); }
+    drawSantaArrow(g, cam, VW, VH, clock, room, P);
+  }
+  /* Red Christmas arrow below the "Santa is coming" banner text, pointing
+     from the player toward Santa while he is off-screen. The banner is a
+     DOM element (#banner in game.js/index.html), so gate on its live text
+     (another banner replacing it hides the arrow too) and sit the arrow
+     just under its real on-screen box. Canvas-drawn: no DOM of our own. */
+  function drawSantaArrow(g, cam, VW, VH, clock, room, P) {
+    santaArrow.angle = Math.atan2(santa.y - P.y, santa.x - P.x);
+    // Sleigh sprite is 168x58, centred on santa.x with its base at santa.y.
+    santaArrow.onScreen = santa.x + 84 > cam.x && santa.x - 84 < cam.x + VW &&
+      santa.y > cam.y && santa.y - 58 < cam.y + VH;
+    let bannerBottom = VH * 0.22 + 34; // fallback if the DOM box is unreadable
+    santaArrow.banner = false;
+    try {
+      const b = root.document && root.document.querySelector('#banner');
+      if (b && b.classList.contains('on') && /Santa is (flying|landing)/.test(b.textContent || '')) {
+        santaArrow.banner = true;
+        const r = b.getBoundingClientRect(), ih = root.innerHeight || 0;
+        if (r && r.height > 0 && ih > 0) bannerBottom = r.bottom / ih * VH;
+      }
+    } catch (e) { /* arrow simply stays hidden without the banner */ }
+    // Banner + arrow stay up while Santa approaches; the moment he is
+    // in view both come down (user: remove arrow when Santa is on view).
+    if (santaArrow.onScreen && santaArrow.banner) {
+      try { const b = root.document.querySelector('#banner'); if (b) b.classList.remove('on'); } catch (e) {}
+      santaArrow.banner = false;
+    }
+    santaArrow.visible = !!(CHRISTMAS && !room && inFrost(P.x, P.y) &&
+      (santa.mode === 'fly' || santa.mode === 'land') &&
+      santaArrow.banner && !santaArrow.onScreen);
+    if (!santaArrow.visible) return;
+    const a = santaArrow.angle;
+    const nudge = Math.sin(clock * 4) * 2.5; // gentle bob toward Santa
+    const cx = VW / 2 + Math.cos(a) * nudge;
+    const cy = bannerBottom + 18 + Math.sin(a) * nudge;
+    const s = 1 + Math.sin(clock * 5) * 0.07; // soft pulse
+    g.save(); g.translate(cx, cy); g.scale(s, s);
+    // Festive badge so the red reads clearly against snow and sky alike.
+    g.beginPath(); g.arc(0, 0, 14.5, 0, 7);
+    g.fillStyle = 'rgba(9,13,28,.62)'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = '#ffd23f'; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.9)'; // snow dots on the badge rim
+    for (const d of [[-10, -9], [11, -8], [-12, 7], [9, 10]]) {
+      g.beginPath(); g.arc(d[0], d[1], 1.4, 0, 7); g.fill();
+    }
+    g.rotate(a); g.scale(0.85, 0.85);
+    g.beginPath(); // chunky arrow, tip toward Santa
+    g.moveTo(15, 0); g.lineTo(3, -10); g.lineTo(3, -4.5); g.lineTo(-13, -4.5);
+    g.lineTo(-13, 4.5); g.lineTo(3, 4.5); g.lineTo(3, 10); g.closePath();
+    g.fillStyle = '#d7263d'; g.fill();
+    g.lineWidth = 2; g.lineJoin = 'round'; g.strokeStyle = '#ffffff'; g.stroke();
+    g.beginPath(); g.moveTo(-10, 0); g.lineTo(1, 0); // white Santa-suit trim
+    g.lineWidth = 2.4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+    g.restore();
   }
 
   install();
@@ -1610,8 +1688,8 @@ window.E2Frost = (() => {
       spots: ACT_SPOTS.concat(CHRISTMAS ? ACT_SPOTS_XMAS : []), places: PLACES, shards: SHARDS,
       presents: PRESENTS, audit: activeAudit(), dock: FERRY_FROST.stand, christmas: CHRISTMAS }),
     buildGrid, tileAt, walkableAt, solidAt, baseRect, LAMP, PATHS, state: () => state,
-    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed } }),
-    forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; },
+    debug: () => ({ santaSound: { gain: +santaSnd.gain.toFixed(3), hohoCount: santaSnd.hohoCount, bellCount: santaSnd.bellCount, active: santaSnd.active, dist: Math.round(santaSnd.dist) }, rotation: { current: rotation.current, bag: rotation.bag.slice(), history: rotation.history.slice() }, animals: animals.map(a => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), moving: a.moving, phase: +a.phase.toFixed(2), flip: a.flip })), santa: { mode: santa.mode, x: Math.round(santa.x), y: Math.round(santa.y), dir: santa.dir, landed: santa.landed }, santaArrow: { visible: santaArrow.visible, angleDeg: +(santaArrow.angle * 180 / Math.PI).toFixed(1), onScreen: santaArrow.onScreen, banner: santaArrow.banner } }),
+    forceSanta: (mode, dir) => { santaSnd.hohoDone = false; santaSnd.bellTimer = 0; santa.mode = mode || 'fly'; santa.dir = dir || 1; santa.vx = 115 * santa.dir; santa.t = 16; const P = game() && game().P; santa.x = (mode === 'land' ? 5600 : (P ? P.x : 3600)) - 380 * santa.dir; santa.y = mode === 'land' ? 5760 : (P ? P.y - 105 : 4780); santa.landed = false; banner('🔔 Sleigh bells…', mode === 'land' ? 'Santa is landing on Mirror Lake!' : 'Santa is flying over Frosthaven!', 20000); },
     TX0, TY0, TW, TH, X0, Y0, X1, Y1, FROST_MUSIC,
   };
 })();
