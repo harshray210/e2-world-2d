@@ -28,6 +28,16 @@
     airship: 'music/nes-ride.mp3',
     arcade: 'music/nes-arcade.mp3',
     raj: 'music/nes-raj.mp3',
+    // Frosthaven: NES chiptune loops shipped as data URLs (text-only push).
+    // frostx is an instrumental edit of "Last Christmas" — rights approval
+    // needed before live (see frosthaven.js header); original fallback swaps here.
+    frost: (window.E2FrostAssets && window.E2FrostAssets['music-frost']) || 'music/nes-frosthaven.mp3',
+    frostx: (window.E2FrostAssets && window.E2FrostAssets['music-frostx']) || 'music/nes-frosthaven-xmas.mp3',
+    // Christmas playlist (FROST_MUSIC in frosthaven.js, round 6): ONLY
+    // Carol of the Bells + Last Christmas (frostx above), alternating,
+    // each looping ~2-3 min then crossfading. Snowman removed round 6;
+    // its packed asset stays unused in frosthaven-assets-*.js.
+    'frostx-carol': (window.E2FrostAssets && window.E2FrostAssets['music-frostx-carol']) || 'music/nes-frosthaven-carol.mp3',
     rtown: 'music/rpgchip03_town.mp3',
     rpavane: 'music/rpgchip05_pavane.mp3',
     rfountain: 'music/rpgchip10_fountain_of_the_fairies.mp3',
@@ -175,10 +185,72 @@
   const el = document.querySelector('#music');
   if (!el) return;
   el.loop = true;
+  /* Frosthaven Christmas pair (round 6): each song loops loopsTotal times
+     (~2-3 min, FROST_MUSIC.playlist[].loops), then crossfades into the
+     other song with a true overlap. The aux element carries the OUTGOING
+     song (copy of #music at the same position) fading down while #music
+     itself starts the incoming song fading up — so #music is always the
+     current track and game.js sound/piano volume control keeps working.
+     Crossfade starts crossfadeSec before the final loop ends (tick check);
+     if that moment is missed (throttled tab), 'ended' advances directly. */
+  const frost = { loopsDone: 0, loopsTotal: 1, crossfading: false, aux: null, xTimer: 0 };
+  function frostCfg(key) {
+    const fm = window.E2Frost && E2Frost.FROST_MUSIC;
+    return (fm && fm.playlist.find(s => s.track === key)) || null;
+  }
+  function isFrost(key) { return !!(window.E2Frost && E2Frost.isFrostSong && E2Frost.isFrostSong(key)); }
+  function stopCrossfade() {
+    clearInterval(frost.xTimer); frost.crossfading = false;
+    if (frost.aux) { try { frost.aux.pause(); frost.aux.removeAttribute('src'); frost.aux.load(); } catch (e) {} }
+  }
+  function startCrossfade(nextKey) {
+    const fm = E2Frost.FROST_MUSIC, secs = Math.max(1, fm.crossfadeSec || 6);
+    if (!frost.aux) { frost.aux = document.createElement('audio'); frost.aux.preload = 'auto'; }
+    const aux = frost.aux, startVol = el.volume || 0.32;
+    try {
+      aux.src = el.src; aux.currentTime = el.currentTime; aux.volume = startVol;
+      aux.play().catch(() => {});
+      el.src = TRACKS[nextKey]; el.load(); el.currentTime = 0; el.loop = false; el.volume = 0;
+      cur = nextKey;
+      frost.loopsDone = 0;
+      frost.loopsTotal = (frostCfg(nextKey) || {}).loops || 1;
+      frost.crossfading = true;
+      el.play().catch(() => {});
+    } catch (e) { stopCrossfade(); apply(nextKey); return; }
+    clearInterval(fadeTimer);
+    const t0 = Date.now();
+    clearInterval(frost.xTimer);
+    frost.xTimer = setInterval(() => {
+      const u = Math.min(1, (Date.now() - t0) / (secs * 1000));
+      el.volume = 0.32 * Math.sin(u * Math.PI / 2);          // equal-power
+      aux.volume = startVol * Math.cos(u * Math.PI / 2);
+      if (u >= 1) { el.volume = 0.32; stopCrossfade(); }
+    }, 100);
+  }
+  function frostTick() {
+    if (frost.crossfading || radio || playlist || soundOff()) return;
+    if (!isFrost(cur) || el.paused || !isFinite(el.duration) || el.duration <= 0) return;
+    if (frost.loopsDone < frost.loopsTotal - 1) return;      // still looping
+    const secs = Math.max(1, (E2Frost.FROST_MUSIC || {}).crossfadeSec || 6);
+    if (el.duration - el.currentTime <= secs && desired() === cur)
+      startCrossfade(E2Frost.nextSong());
+  }
   el.addEventListener('loadedmetadata', () => {
     if (radio && cur === radio.key && isFinite(el.duration) && el.duration > 5) radio.until = Date.now() + el.duration * 1000 + 1200;
   });
   el.addEventListener('ended', () => {
+    // Frosthaven Christmas pair: loop the same song until loopsTotal,
+    // then alternate (normally via the crossfade in frostTick; this is
+    // the fallback when the crossfade moment was missed).
+    if (isFrost(cur)) {
+      frost.loopsDone++;
+      if (frost.loopsDone < frost.loopsTotal) {
+        try { el.currentTime = 0; } catch (e) {}
+        if (!soundOff()) el.play().then(() => fadeTo(0.32)).catch(() => {});
+        return;
+      }
+      E2Frost.nextSong(); apply(desired()); return;
+    }
     if (rotOn && !radio && !playlist && cur === ROT[rotI]) { rotI = (rotI + 1) % ROT.length; el.loop = false; apply(ROT[rotI]); return; }
     if (playlist && radio && cur === radio.key) {
       if (playlist.i < playlist.keys.length - 1) {
@@ -211,6 +283,8 @@
     if (!G || !W) return 'title';
     if (document.body.classList.contains('titleOn')) return 'title';
     const P = G.P;
+    // Frosthaven BEFORE the rotation, or the island theme never plays.
+    if (window.E2Frost && E2Frost.musicKey) { const fk = E2Frost.musicKey(P, G.room && G.room()); if (fk) return fk; }
     if (rotOn) return ROT[rotI];   // the chill rotation is the soundtrack now, everywhere on the island
     const rm = G.room && G.room();
     if (rm) return rm.id === 'arcade' ? 'arcade' : 'pavane';
@@ -231,10 +305,15 @@
   }
   function apply(key) {
     const my = ++token;
+    stopCrossfade();   // leaving the pair / radio / skip cancels any overlap
     fadeTo(0, () => {
       if (my !== token) return;
       try { el.src = TRACKS[key]; el.load(); } catch (e) {}
       cur = key;
+      // Frosthaven Christmas songs: loop counting + crossfade handled
+      // above (el.loop stays off; 'ended' replays until loopsTotal).
+      el.loop = !isFrost(key);
+      if (isFrost(key)) { frost.loopsDone = 0; frost.loopsTotal = (frostCfg(key) || {}).loops || 1; }
       if (soundOff()) return;
       el.play().then(() => { if (my === token) fadeTo(0.32); }).catch(() => {});
     });
@@ -243,7 +322,7 @@
     const G = window.E2Game;
     if (!G) return;
     if (G.piano && G.piano()) return;              // the piano owns the volume while you play it
-    if (!G.S.sound) { if (!el.paused) el.pause(); return; }
+    if (!G.S.sound) { if (!el.paused) el.pause(); if (frost.aux && !frost.aux.paused) frost.aux.pause(); return; }
     if (!document.body.classList.contains('titleOn') && !enteredAt) {   // just stepped onto the island: Find Your Island (Nintendo style) plays once
       enteredAt = Date.now();
       if (!radio && !playlist) { rotOn = true; rotI = 0; el.loop = false; apply('findisle'); }
@@ -251,11 +330,15 @@
     if (radio && el.readyState < 2 && !el.paused && Date.now() - (radio.at || 0) > 7000 && !radio.retried) { radio.retried = true; try { el.load(); el.play().catch(() => {}); } catch (e) {} }
     const d = desired();
     if (d !== cur) { apply(d); return; }
-    if (el.paused) el.play().then(() => fadeTo(0.32)).catch(() => {});   // title screen before the first tap lands here; retried until a gesture unlocks audio
+    frostTick();   // loop-count crossfade into the other Christmas song
+    if (el.paused) el.play().then(() => { if (!frost.crossfading) fadeTo(0.32); }).catch(() => {});   // title screen before the first tap lands here; retried until a gesture unlocks audio
   }
   setInterval(tick, 400);
-  const unlock = () => { const G = window.E2Game; if (G && G.S.sound && el.paused && cur) { el.play().then(() => fadeTo(0.32)).catch(() => {}); } };
+  const unlock = () => { const G = window.E2Game; if (G && G.S.sound && el.paused && cur) { el.play().then(() => { if (!frost.crossfading) fadeTo(0.32); }).catch(() => {}); } };
   addEventListener('pointerdown', unlock);
   addEventListener('keydown', unlock);
-  window.E2MusicDbg = { track: () => cur, desired, el, radio: () => radio, playlist: () => (playlist ? playlist.id : null), rot: () => (rotOn ? ROT[rotI] : null) };
+  window.E2MusicDbg = { track: () => cur, desired, el, radio: () => radio, playlist: () => (playlist ? playlist.id : null), rot: () => (rotOn ? ROT[rotI] : null),
+    frost: () => ({ key: cur, loopsDone: frost.loopsDone, loopsTotal: frost.loopsTotal, crossfading: frost.crossfading,
+      volume: +el.volume.toFixed(3), auxVolume: frost.aux ? +frost.aux.volume.toFixed(3) : null,
+      auxPaused: frost.aux ? frost.aux.paused : null, auxTime: frost.aux ? +frost.aux.currentTime.toFixed(2) : null }) };
 })();

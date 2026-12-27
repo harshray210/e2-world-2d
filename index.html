@@ -30,7 +30,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #prompt b{color:var(--gold)}#prompt kbd{font:800 12px var(--ui);background:#fff;color:var(--ink);border-radius:6px;padding:2px 7px;margin-right:9px}
 .touch #prompt kbd{display:none}.touch #prompt{bottom:max(150px,calc(env(safe-area-inset-bottom,0px) + 150px))}
 #banner{position:absolute;left:50%;top:22%;transform:translate(-50%,-8px);text-align:center;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;width:fit-content;max-width:min(92vw,600px);padding:11px 22px 12px;background:rgba(9,13,28,.8);border:1.5px solid rgba(255,210,63,.5);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-#banner.on{opacity:1;transform:translate(-50%,0)}#banner small{display:block;font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}#banner b{font-size:clamp(24px,5vw,40px);font-weight:900;line-height:1.1}
+#banner.on{opacity:1;transform:translate(-50%,0)}
+/* Frosthaven event banners: top-centre, compact, below the HUD row (round 9) */
+#banner.frostTop{top:max(64px,calc(env(safe-area-inset-top,0px) + 60px));padding:7px 20px 8px;max-width:min(92vw,560px);box-sizing:border-box;overflow-wrap:break-word}#banner.frostTop small{letter-spacing:.08em}
+#banner.frostTop b{font-size:clamp(20px,3.6vw,32px)}#banner.frostTop small{font-size:11px}#banner small{display:block;font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}#banner b{font-size:clamp(24px,5vw,40px);font-weight:900;line-height:1.1}
 #dialog{position:absolute;left:50%;bottom:max(20px,calc(env(safe-area-inset-bottom,0px) + 12px));transform:translateX(-50%);width:min(94vw,620px);box-sizing:border-box;background:var(--hg2);border:1px solid var(--hl);border-radius:24px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:14px 18px 14px 14px;display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center;cursor:pointer;box-shadow:0 10px 30px rgba(8,18,40,.45)}
 #dFace{width:72px;height:72px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:#8fd0f6;image-rendering:pixelated}.px{image-rendering:pixelated}
 #dName{font-weight:900;color:var(--gold);font-size:15px;letter-spacing:.04em;text-transform:uppercase}#dText{font-size:18px;font-weight:600;line-height:1.35;min-height:2.7em;margin-top:2px}
@@ -210,9 +213,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #mapNav{position:absolute;left:10px;top:10px;z-index:3;display:flex;gap:6px}
 #mapNav button{padding:8px 12px;border:0;border-radius:18px;background:rgba(255,255,255,.94);color:#18365d;font:800 13px var(--ui);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #mapNav button.on{background:#18365d;color:#fff}
-#mapBox #mapEuroMat{position:absolute;left:42%;top:0;width:58%;height:100%;background:#2573d5;pointer-events:none}
-#mapBox #mapEuroImg{position:absolute;left:45%;top:7.638889%;width:48.695652%;height:51.851852%;object-fit:fill;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
-#mapBox #mapBottomMat{position:absolute;left:0;top:59%;width:100%;height:41%;background:#2573d5;pointer-events:none}
+/* Frosthaven minimap band: northern island above E2+Euroville; existing
+   layers shifted down by DY0/DH=25.52% and scaled by 6912/9280=74.48%. */
+#mapBox #mapFrostImg{position:absolute;left:6.96%;top:1.38%;width:76.52%;height:22.76%;object-fit:fill;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent),linear-gradient(to bottom,transparent,#000 8%,#000 92%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent),linear-gradient(to bottom,transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
+#mapBox #mapImg{position:absolute;left:0;top:25.52%;width:100%;height:74.48%}
+#mapBox #mapEuroMat{position:absolute;left:42%;top:25.52%;width:58%;height:74.48%;background:#2573d5;pointer-events:none}
+#mapBox #mapEuroImg{position:absolute;left:45%;top:31.21%;width:48.7%;height:38.62%;object-fit:fill;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
+#mapBox #mapBottomMat{position:absolute;left:0;top:69.46%;width:100%;height:30.54%;background:#2573d5;pointer-events:none}
 #mapRail{display:none}
 .mapzb{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:3}
 .mapzb button{width:38px;height:38px;border-radius:50%;border:1px solid rgba(30,40,30,.07);background:rgba(255,255,255,.92);color:#23262b;box-shadow:0 4px 14px rgba(23,43,28,.18);font:800 20px/1 var(--ui);cursor:pointer}
@@ -379,7 +386,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div id="stick"><div id="knob"></div></div>
 <button id="bAct" type="button">ACTION</button>
 <div id="fade"></div>
-<div id="map" hidden><div id="mapBox"><div id="mapZoom"><img id="mapImg" data-src="map.webp?v=18" alt="Map of the E2 island" draggable="false"><div id="mapEuroMat"></div><img id="mapEuroImg" src="euro-master.webp?v=1" alt="Euroville map" draggable="false"><div id="mapBottomMat"></div><canvas id="mapSky" width="1616" height="864" hidden></canvas><canvas id="mapRail" width="1616" height="864"></canvas><div id="mapPins" class="zv1"></div><div id="mapTrain"></div><div id="mapDot"></div><div id="mapHere">You are here</div><div id="mapSkyBox" class="skypin" hidden><canvas id="mapSkyCv" width="288" height="192"></canvas><span>☁ Sky World</span></div><div id="mapHomeBox" class="homepin" hidden><img id="mapHomeImg" alt="Map of the E2 island"><span>⌂ E2 Island · Main Street</span></div></div><div id="mapNav"><button id="mapAll" type="button" aria-label="Show both islands">Both islands</button><button id="mapE2" type="button" aria-label="Zoom to E2 Island">E2 Island</button><button id="mapEu" type="button" aria-label="Zoom to Euroville">Euroville</button></div><button id="mapX" type="button" aria-label="Close map">&times;</button><div class="mapzb"><button id="mapZo" type="button" aria-label="Zoom out">&minus;</button><button id="mapZi" type="button" aria-label="Zoom in">+</button></div></div><div id="mapHint" class="pill"><span class="kb">Double click</span><span class="tc">Double tap</span> anywhere to travel there</div></div>
+<div id="map" hidden><div id="mapBox"><div id="mapZoom"><img id="mapFrostImg" alt="Frosthaven Isle map" draggable="false"><img id="mapImg" data-src="map.webp?v=18" alt="Map of the E2 island" draggable="false"><div id="mapEuroMat"></div><img id="mapEuroImg" src="euro-master.webp?v=1" alt="Euroville map" draggable="false"><div id="mapBottomMat"></div><canvas id="mapSky" width="1616" height="864" hidden></canvas><canvas id="mapRail" width="1616" height="864"></canvas><div id="mapPins" class="zv1"></div><div id="mapTrain"></div><div id="mapDot"></div><div id="mapHere">You are here</div><div id="mapSkyBox" class="skypin" hidden><canvas id="mapSkyCv" width="288" height="192"></canvas><span>☁ Sky World</span></div><div id="mapHomeBox" class="homepin" hidden><img id="mapHomeImg" alt="Map of the E2 island"><span>⌂ E2 Island · Main Street</span></div></div><div id="mapNav"><button id="mapAll" type="button" aria-label="Show all islands">All islands</button><button id="mapE2" type="button" aria-label="Zoom to E2 Island">E2 Island</button><button id="mapEu" type="button" aria-label="Zoom to Euroville">Euroville</button><button id="mapFrost" type="button" aria-label="Zoom to Frosthaven Isle">Frosthaven</button></div><button id="mapX" type="button" aria-label="Close map">&times;</button><div class="mapzb"><button id="mapZo" type="button" aria-label="Zoom out">&minus;</button><button id="mapZi" type="button" aria-label="Zoom in">+</button></div></div><div id="mapHint" class="pill"><span class="kb">Double click</span><span class="tc">Double tap</span> anywhere to travel there</div></div>
 
 <div id="lookout" hidden><button id="lookoutX" type="button" aria-label="Close">&times;</button><div id="lookoutBox"><canvas id="lookoutCv" width="720" height="720"></canvas></div><div id="lookoutHint" class="pill">E or Esc to close</div></div>
 <div id="missions" hidden><div id="misBox"><img id="misImg" src="mission-board.webp" alt="Mission Board"><div class="misRow" data-m="coin" style="top:29.44%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="oficina" style="top:42.86%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="monster" style="top:56.27%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="train" style="top:69.59%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="plane" style="top:82.90%"><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_train" style="top:29.44%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_paris" style="top:42.86%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_london" style="top:56.27%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_interior" style="top:69.59%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><div class="misRow" data-m="euro_return" style="top:82.90%" hidden><span class="misName"></span><button class="misBtn" type="button">Start</button></div><button id="misX" type="button" aria-label="Close">&times;</button></div><div id="misHint" class="pill"></div></div>
@@ -433,16 +440,24 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <script src="euro-fill.js?v=1"></script>
 <script src="euro-rooms.js?v=2"></script>
 <script src="euroville.js?v=33"></script>
-<script src="game.js?v=212"></script>
+<script src="frosthaven-assets-1.js?v=20"></script>
+<script src="frosthaven-assets-2.js?v=20"></script>
+<script src="frosthaven-assets-3.js?v=20"></script>
+<script src="frosthaven-assets-4.js?v=20"></script>
+<script src="frosthaven-assets-5.js?v=20"></script>
+<script src="frosthaven-assets-6.js?v=20"></script>
+<script src="frosthaven-assets-7.js?v=20"></script>
+<script src="frosthaven.js?v=33"></script>
+<script src="game.js?v=218"></script>
 
 <script src="mqtt.min.js?v=1"></script>
-<script src="net.js?v=75"></script>
+<script src="net.js?v=76"></script>
 <script>
 /* Lazy modules (Dave, Dec 5 2026: LOAD IT FAST): everything not needed for
    the first playable frame streams in after boot, in this order. The island
    is playable the moment the core lands. */
 (function () {
-  var q = [['talk.js?v=26'], ['customs.js?v=3'], ['clothes.js?v=4'], ['grocery.js?v=2'], ['skycastle.js?v=2'], ['ski.js?v=1'], ['hoops.js?v=2'], ['steve.js?v=8'], ['morning.js?v=7'], ['music.js?v=16'], ['pad.js?v=4'], ['vr.js?v=8', 'module']];
+  var q = [['talk.js?v=27'], ['customs.js?v=3'], ['clothes.js?v=4'], ['grocery.js?v=2'], ['skycastle.js?v=2'], ['ski.js?v=1'], ['hoops.js?v=2'], ['steve.js?v=8'], ['morning.js?v=7'], ['music.js?v=20'], ['pad.js?v=4'], ['vr.js?v=8', 'module']];
   var i = 0, started = false;
   function next() {
     if (i >= q.length) return;
