@@ -96,6 +96,23 @@ window.E2Euro = (() => {
       [1191,310,1191,475,1150,520,1148,636],[946,640,946,546,1039,498,1090,445],
       [1336,204,1336,287,1390,353,1441,416,1441,507,1428,619],[492,801,463,712,553,608]
     ]) line(PATH,1,route);
+    // Connect each doorstep to the nearest street before laying its paving.
+    const streets=[];
+    for(let y=0;y<TH;y++) for(let x=0;x<TW;x++) if(tile(x,y)===PATH) streets.push([x,y]);
+    for(const b of window.E2World.BUILDINGS) {
+      if(!b.enter || !b.id.startsWith('euro-')) continue;
+      const x=((b.x+b.door-X0)>>4), y=((b.y+b.h+32-Y0)>>4);
+      let end,dist=Infinity;
+      for(const p of streets) {
+        const d=(p[0]-x)**2+(p[1]-y)**2;
+        if(d<dist) { dist=d; end=p; }
+      }
+      const steps=Math.max(1,Math.ceil(Math.sqrt(dist)));
+      for(let n=0;n<=steps;n++) {
+        const a=Math.round(x+(end[0]-x)*n/steps), b=Math.round(y+(end[1]-y)*n/steps);
+        for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++) set(a+i,b+j,PATH);
+      }
+    }
     // Tile foundations keep water collision, walk animation and paving consistent.
     const W=window.E2World;
     for(const d of W.WALKABLE) if(d.x>=X0) {
@@ -105,13 +122,15 @@ window.E2Euro = (() => {
     for(let y=1;y<TH-1;y++) for(let x=1;x<TW-1;x++) {
       if(tile(x,y)===LAKE && [tile(x-1,y),tile(x+1,y),tile(x,y-1),tile(x,y+1)].every(t=>t>=SAND)) set(x,y,PATH);
     }
+    // Fields are clipped to the same ground grid used for movement.
+    M.euroBounds={left:TX0,right:TX0+TW,top:TY0,bottom:TY0+TH};
     const result=trees.filter(([x])=>x<X0);
     for(let y=2;y<TH-2;y++) for(let x=2;x<TW-2;x++) {
       const t=tile(x,y), seed=(Math.imul(x+73,73856093)^Math.imul(y+19,19349663))>>>0;
       if(t!==FOREST && t!==GRASS && t!==SNOW) continue;
       if(seed%100 >= (t===FOREST?22:t===SNOW?5:3)) continue;
       if([tile(x-1,y),tile(x+1,y),tile(x,y-1),tile(x,y+1)].includes(PATH)) continue;
-      result.push([(TX0+x)*16+8,(TY0+y)*16+8,t===GRASS?0:1]);
+      result.push([(TX0+x)*16+8,(TY0+y)*16+8,t===GRASS?1:0]);
     }
     return result;
   }
@@ -123,8 +142,7 @@ window.E2Euro = (() => {
     const resolve = p => typeof p === 'string' ? Z[p] : point(...p);
     const prop = (name,x,y,w=0,h=0) => W.PROPS.push([name,x,y,w,h]);
     const spot = (x,y,r,label,what,lines,snd) => Sp.push({x,y,r,label,what,lines,snd,name:'me',li:0,room:null});
-    function pave(x,y,w,h,t='plaza') {
-      W.DECALS.push({t,x,y,w,h});
+    function pave(x,y,w,h) {
       W.WALKABLE.push({x,y,w,h});
     }
     const R = W.ROOMS;
@@ -258,27 +276,6 @@ window.E2Euro = (() => {
 
 
 
-    function storefront(id, title, subject, message, cafe = false) {
-      const key = 'inside-' + id;
-      R[key] = {
-        name: title, style: 'library', w: 20, h: 13, dx: 160,
-        props: [['plant', 22, 146, 1], ['plant', 276, 146, 1], ['rug', 138, 150, 0],
-          ['shelf', 28, 26, 1], ['shelf', 260, 26, 1], ['chand', 150, 8, 0],
-          [cafe ? 'table' : 'studyDesk', 64, 106, 1], [cafe ? 'table' : 'studyDesk', 222, 106, 1],
-          [cafe ? 'chalkboard' : 'shelf', 140, 26, 1], ['lectern', 150, 68, 1]],
-        npcs: [], spots: [[160, 98, 34, 'Read', subject, 'me', [message]]]
-      };
-      const items = R[key].props;
-      if (cafe) {
-        items.push(['table', 64, 54, 1], ['table', 222, 54, 1], ['plant', 106, 40, 1], ['plant', 188, 40, 1]);
-      } else if (id === 'euro-station' || id === 'euro-harbour-inn') {
-        items.push(['bench', 42, 70, 1], ['bench', 240, 70, 1], ['globe', 110, 44, 1]);
-      } else {
-        items.push(['shelf', 62, 26, 1], ['shelf', 226, 26, 1], ['shelf', 28, 76, 1], ['shelf', 260, 76, 1]);
-      }
-      return key;
-    }
-
     // id, atlas position, sprite, dimensions, optional room and sign, shop dialogue
     const buildings = [
       ["station","station","station",231,133,null,"Euroville Station","the departures board","Board the Express outside by the station sign. For the ferry, head south past the mills and turn west at the harbour.",false],
@@ -351,11 +348,11 @@ window.E2Euro = (() => {
     for (const [name,pos,sprite,w,h,room,label,subject,message,cafe] of buildings) {
       const id = 'euro-'+name;
       const [x,y] = feet[name] = resolve(pos);
-      const enter = room || (label ? storefront(id,label,subject,message,cafe) : undefined);
+      const enter = room || (label ? E2EuroRooms.create(R,id,label,subject,message,cafe,x,y) : undefined);
       const bridge = name.includes('viaduct') || name==='bridge' || name==='pier-beach';
       const solids = bridge ? [] : [[Math.round(w*.16),h-30,Math.round(w*.68),28]];
       W.BUILDINGS.push({id,x:x-(w>>1),y:y-h,w,h,img:'euro-'+sprite+'.webp?v=1',solids,enter,label,door:enter?w>>1:null});
-      pave(x-(w>>1)-8,y-38,w+16,bridge?68:92,bridge?'cobble':'plaza');
+      pave(x-(w>>1)-8,y-38,w+16,bridge?68:92);
     }
     const places = [
       ["euro-harbor","Harbour Town","harbor",400],
@@ -495,10 +492,10 @@ window.E2Euro = (() => {
       ['tulips',152,167,56,42],['tulips',250,168,42,42],['lavender',416,633,128,47],
       ['lavender',558,529,75,40],['vineyard',758,558,135,44],['vineyard',1004,545,107,40],
       ['vineyard',1255,268,120,46],['vineyard',1380,330,105,50],['wheat',1260,568,116,36],
-      ['wheat',1354,646,106,44],['farmland',323,193,56,54]
+      ['wheat',1354,646,106,44],['tulips',352,168,32,42]
     ]) {
       const [x,y]=point(u,v),[a,b]=point(u+w,v+h);
-      W.DECALS.push({t,x,y,w:a-x,h:b-y});
+      W.DECALS.push({t,x,y,w:a-x,h:b-y,field:true});
     }
     for(const key of ['station','harbor','paris','london','rome','berlin','venice','barcelona','greek','tuscany','alpine_village','provence','pisa']) {
       const [x,y]=Z[key];
@@ -821,7 +818,7 @@ window.E2Euro = (() => {
       g.stroke();
     }
     g.setLineDash([]);
-    g.font = 'bold 8px sans-serif';
+
     g.textAlign = 'center';
     for (let i = 0; i < LOOP.length; i++) {
       const x = Math.round(xt.stations[i][0] - cam.x), y = Math.round(xt.stations[i][1] - cam.y);
@@ -831,7 +828,7 @@ window.E2Euro = (() => {
       g.fillStyle = '#193952';
       g.fillRect(x - 68, y + 15, 60, 14);
       g.fillStyle = xt.stop === i && xt.dwell > 0 ? '#ffdb72' : '#ffffff';
-      g.fillText('EXPRESS', x - 38, y + 25);
+      E2Art.text(g,'EXPRESS',x-51,y+19,g.fillStyle);
     }
     g.restore();
   }

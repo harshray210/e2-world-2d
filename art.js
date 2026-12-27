@@ -30,6 +30,20 @@ window.E2Art = (() => {
     const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(px + x, py + y, w, h); };
     P(0, 0, T, T, BASE[c]);
     const n = tileAt(tx, ty - 1), s = tileAt(tx, ty + 1), w = tileAt(tx - 1, ty), e = tileAt(tx + 1, ty);
+    const region = M.euroBounds;
+    if (c === PATH && region && tx>=region.left && tx<region.right && ty>=region.top && ty<region.bottom) {
+      // A continuous staggered stone surface across streets, plazas and platforms.
+      P(0,0,T,T,'#c4ad8a');
+      for(let j=0;j<4;j++) for(let i=-(j%2)*4;i<16;i+=8) {
+        const x=Math.max(0,i), width=Math.min(16,i+7)-x;
+        P(x,j*4,width,3,R(70+j+i)<.45?'#e6d4b1':'#ecdcbc');
+        P(x,j*4,width,1,'#f5e6c9');
+      }
+      for(const [nb,x,y,bw,bh] of [[n,0,0,16,1],[s,0,15,16,1],[w,0,0,1,16],[e,15,0,1,16]]) {
+        if(nb!==PATH) P(x,y,bw,bh,isWater(nb)?'#856147':'#ad926b');
+      }
+      return;
+    }
     if (c === GRASS || c === FOREST) {
       const d = c === GRASS ? '#55a83e' : '#3c8636', l = c === GRASS ? '#8bd662' : '#5fb24e';
       for (let i = 0; i < 3; i++) { const x = (R(i) * 13) | 0, y = 2 + ((R(i + 9) * 12) | 0); P(x, y, 1, 2, d); P(x + 2, y, 1, 2, d); P(x + 1, y + 1, 1, 1, d); }
@@ -227,7 +241,17 @@ window.E2Art = (() => {
       const [c, g] = mk(CH * T, CH * T); g.translate(-cx * CH * T, -cy * CH * T);
       for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) drawTile(g, cx * CH + x, cy * CH + y, f);
       const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;
-      for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) drawDecal(g, d);
+      for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) {
+        if (!d.field) { drawDecal(g,d); continue; }
+        g.save();
+        g.beginPath();
+        for(let y=cy*CH;y<(cy+1)*CH;y++) for(let x=cx*CH;x<(cx+1)*CH;x++) {
+          if(tileAt(x,y)===GRASS) g.rect(x*T,y*T,T,T);
+        }
+        g.clip();
+        drawDecal(g,d);
+        g.restore();
+      }
       drawRail(g, x0, y0, x1, y1);
       e.f[f] = c;
     }
