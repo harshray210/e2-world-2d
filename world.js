@@ -439,7 +439,7 @@ window.E2World = (() => {
       rects: [
         [0, 855, 495, 42], [617, 855, 1137, 42],
         [30, 30, 1310, 165], [1360, 30, 394, 95],
-        [700, 330, 182, 75], [923, 330, 187, 75],
+        [700, 330, 182, 75], [923, 330, 187, 75], [1135, 330, 184, 82],
         [678, 451, 160, 65], [900, 451, 160, 65], [1108, 451, 160, 65],
         [678, 573, 160, 65], [900, 573, 160, 65], [1062, 600, 123, 88],
         [100, 380, 225, 105], [46, 700, 203, 75],
@@ -450,6 +450,7 @@ window.E2World = (() => {
         [695, 250, 50, 'Open', 'Tasks', null, null, null, null, 'hub'],
         [1115, 250, 50, 'Check', 'Analytics', null, null, null, null, 'analytics'],
         [790, 445, 34, 'View', "Sam's computer", null, null, null, null, 'samdesk'],
+        [1227, 433, 38, 'Open', "Ralph's laptop", null, null, null, null, 'ralphdesk'],
         [1015, 445, 34, 'View', "Mike's computer", null, null, null, null, 'mikedesk'],
         [1558, 250, 34, 'View', "Henri's computer", null, null, null, null, 'design'],
         [1558, 495, 34, 'View', "Dave's computer", null, null, null, null, 'davepage'],   // the middle office is Dave's desk (Dave, Nov 30 2026)
