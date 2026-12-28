@@ -507,6 +507,7 @@ window.E2Euro = (() => {
     }
     for(const u of [352,388,444,537,580,700,781,855]) prop('palm',...point(u,812));
     for(const [u,v] of [[339,802],[522,808],[721,794],[802,801]]) prop('umbrella',...point(u,v));
+    EuroLand.install(W,Z);
     const homes=['shop-crepe','paris-cafe','bigben','bridge','mill-1','station','sagrada','mercado',
       'colosseum','pantheon','venice','campanile','brandenburg','castle-bf','chalet-1','shop-lavender',
       'villa-1','temple','lighthouse','beaches','shop-lakeside','castle-e','observatory','pisa','castle-w','shop-cheese'];

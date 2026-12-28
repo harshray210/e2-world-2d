@@ -300,6 +300,7 @@
       });
       if (b.enter) doors.push({ x: b.x + (b.door === undefined ? b.w >> 1 : b.door), y: b.y + b.h, b }); else if (b.house || b.door !== null && !b.stage) doors.push({ x: b.x + (b.door === undefined ? b.w >> 1 : b.door), y: b.y + b.h, b, closed: true });
     }
+    for (const box of W.euroFootprints) addRect(...box);
     for (const [x, y, w, h] of W.WALLS) addRect(x, y, w, h);
     for (const [name, x, y, sw, sh, fr] of W.PROPS) {
       const spr = A.prop(name, fr || 0), flat = !sw && name !== 'gazebo', anim = name === 'fountain' ? [A.prop(name, 0), A.prop(name, 1)] : (name === 'dutchWindmill' || name === 'windmill') ? [A.prop(name, 0), A.prop(name, 1), A.prop(name, 2), A.prop(name, 3)] : null;
@@ -1462,10 +1463,16 @@
     // Supersample the world buffer on big screens (Dave, Nov 23 2026: the room
     // paintings looked low res, crushed to unit size then blown back up). Sprites
     // stay nearest-neighbor crisp; the paintings get real resolution to sample.
+    // Match the final viewport for Irish so the painting is sampled only once.
+    const nativeRoom = room === W.ROOMS.irish;
     const SS = Math.min(3, Math.max(1, Math.round(ZE / 3)));
-    const fvx = Math.ceil(cv.width / ZE) * SS, fvy = Math.ceil(cv.height / ZE) * SS;
+    const fvx = nativeRoom ? cv.width : Math.ceil(cv.width / ZE) * SS;
+    const fvy = nativeRoom ? cv.height : Math.ceil(cv.height / ZE) * SS;
     if (wcv.width !== fvx || wcv.height !== fvy) { wcv.width = fvx; wcv.height = fvy; }
-    g = wg; g.setTransform(SS, 0, 0, SS, 0, 0); g.imageSmoothingEnabled = false;
+    g = wg;
+    const sx = nativeRoom ? fvx / Math.ceil(cv.width / ZE) : SS;
+    const sy = nativeRoom ? fvy / Math.ceil(cv.height / ZE) : SS;
+    g.setTransform(sx, 0, 0, sy, 0, 0); g.imageSmoothingEnabled = false;
     if (!room) {
       const fr = wf, c0 = Math.floor(cam.x / 256), c1 = Math.floor((cam.x + VW) / 256), r0 = Math.floor(cam.y / 256), r1 = Math.floor((cam.y + VH) / 256);
       for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { if (cx < 0 || cy < 0 || cx * 16 >= M.w || cy * 16 >= M.h) { g.fillStyle = '#2b6cc4'; g.fillRect(cx * 256 - cam.x, cy * 256 - cam.y, 256, 256); continue; } g.drawImage(A.chunk(cx, cy, fr), cx * 256 - cam.x, cy * 256 - cam.y); }
@@ -1479,7 +1486,7 @@
       if (mowDoneAt && performance.now() - mowDoneAt > 180000) { mowed.clear(); mowDoneAt = 0; mowRound++; mowShared.clear(); mowSharedRound = mowRound; } if (mowed.size || mowShared.size) { g.fillStyle = '#c9b96a'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 - cam.y, 10, 10); } g.fillStyle = 'rgba(90,70,30,.35)'; for (const set of [mowed, mowShared]) for (const k of set) { const p = k.split(','); g.fillRect(1752 + p[0] * 10 - cam.x, 1604 + p[1] * 10 + 7 - cam.y, 10, 1); } }
       for (const s of statics) if (s.x1 > cam.x - 8 && s.x0 < cam.x + VW + 8 && (s.y1 === undefined ? s.y : s.y1) > cam.y - 8 && s.y0 < cam.y + VH + 8) list.push(s);
       const TS = A.trees();
-      for (let cy = (cam.y >> 5) - 1; cy <= ((cam.y + VH + 40) >> 5); cy++) for (let cx = (cam.x >> 5) - 1; cx <= ((cam.x + VW) >> 5) + 1; cx++) { const a = treeGrid.get(cellKey(cx, cy)); if (a) for (const t of a) { const sp = TS[t[2]]; list.push({ y: t[1], kind: 'tree', t, sp }); } }
+      for (let cy = (cam.y >> 5) - 1; cy <= ((cam.y + VH + 40) >> 5); cy++) for (let cx = (cam.x >> 5) - 1; cx <= ((cam.x + VW) >> 5) + 1; cx++) { const a = treeGrid.get(cellKey(cx, cy)); if (a) for (const t of a) { const sp = EuroLand.tree(t[0],t[1],TS[t[2]]); list.push({ y: t[1], kind: 'tree', t, sp }); } }
       for (const c of TR.cars) if ((TR.at || !inTunnel(c.x, c.y)) && Math.abs(c.x - cam.x - VW / 2) < VW / 2 + 60 && Math.abs(c.y - cam.y - VH / 2) < VH / 2 + 60) list.push({ y: c.y + (c.o === 'r' || c.o === 'l' ? 12 : 22), draw: () => { const sp = c.spr[c.o], X = Math.round(c.x) - cam.x, Y = Math.round(c.y) - cam.y; g.fillStyle = 'rgba(20,30,50,.22)'; if (c.o === 'r' || c.o === 'l') { g.fillRect(X - 24, Y + 9, 48, 4); g.drawImage(sp, X - 25, Y - 19); } else { g.fillRect(X - 12, Y - 22, 26, 48); g.drawImage(sp, X - 13, Y - 26); } if (P.train && c === TR.cars[1] && atlas) rider(c, X, Y); } });
       for (const c of cars) if (!c.room && Math.abs(c.x - cam.x - VW / 2) < VW / 2 + 40 && Math.abs(c.y - cam.y - VH / 2) < VH / 2 + 40) list.push({ y: (c.balloon || c.fly) ? 99999 : c.y + 6, draw: () => { drawCar(c); if (c.drive && P.car !== c && P.ride !== c) drawDriverHead(c); if (c === P.car && !c.boat && c.kind === 'buggy') { } } });
     } else {
@@ -1511,6 +1518,7 @@
     if (window.E2Drops) for (const d of E2Drops()) { const dw = d.w || ''; if (room ? dw === '2d:' + room.id : dw === '') list.push({ y: d.y + 8, draw: () => drawPile(d) }); }
     if (!room) for (const sp of SILVER_SPOTS) if (!silverClaimed(sp.id)) list.push({ y: sp.y + 8, draw: () => drawSilverCoin(sp) });
     if (window.E2Net) E2Net.collect(list, drawChar, g, cam);
+    if (!room) EuroLand.decorate(list,g,cam,VW,VH,clock);
     if (window.E2Frost) E2Frost.drawList(list, g, cam, VW, VH, clock, room); // Frosthaven y-sorted sprites/animals
     list.sort((a, b) => a.y - b.y); for (const o of list) { if (o.kind === 'tree') drawTreeO(o); else o.draw(); }
     if (lightMode !== 'day') {
@@ -1539,7 +1547,7 @@
     if (!room && window.E2Euro) E2Euro.drawAurora(g, cam, VW, VH, clock, true);
     if (window.E2Frost) E2Frost.drawOverlay(g, cam, VW, VH, clock, room); // Frosthaven aurora/snow/fog/fireworks
     g = sg; g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(wcv, 0, 0, cv.width, cv.height);
-    if (window.E2Net && E2Net.flushTags) { g.setTransform(cv.width / wcv.width * SS, 0, 0, cv.height / wcv.height * SS, 0, 0); E2Net.flushTags(g); g.setTransform(1, 0, 0, 1, 0, 0); }   // tags are queued in view units: the world buffer is supersampled SSx, so the tag scale is the composite scale times SS or every name plate and chat bubble lands shrunk toward the top-left corner (Dave, Nov 23 2026)
+    if (window.E2Net && E2Net.flushTags) { g.setTransform(cv.width / wcv.width * sx, 0, 0, cv.height / wcv.height * sy, 0, 0); E2Net.flushTags(g); g.setTransform(1, 0, 0, 1, 0, 0); }   // tags are queued in view units: the world buffer is supersampled SSx, so the tag scale is the composite scale times SS or every name plate and chat bubble lands shrunk toward the top-left corner (Dave, Nov 23 2026)
     if (doorFade > 0) { g.fillStyle = 'rgba(4,6,14,' + doorFade.toFixed(3) + ')'; g.fillRect(0, 0, cv.width, cv.height); }
   }
 
@@ -2213,6 +2221,11 @@
     const EURO_AT = { euroville: 1, paris: 1, rome: 1, london: 1, venice: 1, alps: 1, berlin: 1, barcelona: 1, pisa: 1, dutch: 1, windmills: 1, station: 1, geneva: 1, observatory: 1, greek: 1, eurolight: 1, beaches: 1, castle: 1, sagrada: 1, blackforest: 1, village: 1, tuscany: 1, provence: 1, bridge: 1, 'ferry-e2': 1, 'ferry-euro': 1, harbor: 1, harbour: 1 };
     if (at0 && window.E2Euro && (EURO_AT[at0] || Object.hasOwn(E2Euro.Z, at0))) E2Euro.goto(at0);
     else if (at0 === 'ski' && window.E2Euro) { E2Euro.goto('ski'); setTimeout(() => { if (window.E2Ski) E2Ski.open(); }, 200); }
+    if (at0 === 'irish') {
+      const hall = doors.find(d => d.b.enter === 'chateau');
+      const door = W.ROOMS.chateau.doors.find(([,id]) => id === 'irish');
+      if (hall && door) { enterRoom(hall); enterDoor(door[0], door[1]); }
+    }
     const INTERIOR_AT = { 'eiffel-in': 'eiffel', 'eiffel-top': 'eiffel-top', 'colosseum-in': 'colosseum', 'bigben-in': 'bigben', 'sagrada-in': 'sagradain', 'pantheon-in': 'pantheon', 'pisa-in': 'pisain', 'observatory-in': 'euroobs', 'castle-in': 'eurocastle', 'e2-lookout': 'e2lookout', 'e2lookout': 'e2lookout' };
     if (at0 && INTERIOR_AT[at0] && W.ROOMS[INTERIOR_AT[at0]]) { const rid = INTERIOR_AT[at0]; const entry = doors.find(d => d.b.enter === (rid === 'eiffel-top' ? 'eiffel' : rid)); const sp2 = entry ? [entry.x, entry.y + 12] : null; if (sp2) { P.x = sp2[0]; P.y = sp2[1]; } enterDoor(P.x, rid); }
     if (!S.found.length && !S.met.length) setTimeout(() => banner('Explore the whole island', 'Welcome to E2 World 2D', 3600), 500);
