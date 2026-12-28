@@ -30,6 +30,9 @@ window.E2Art = (() => {
     const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(px + x, py + y, w, h); };
     P(0, 0, T, T, BASE[c]);
     const n = tileAt(tx, ty - 1), s = tileAt(tx, ty + 1), w = tileAt(tx - 1, ty), e = tileAt(tx + 1, ty);
+    const region = M.euroBounds;
+    if (region && tx>=region.left && tx<region.right && ty>=region.top && ty<region.bottom &&
+        EuroLand.tile(P,px,py,c,n,s,w,e,E2Art.classes,fr)) return;
     if (c === GRASS || c === FOREST) {
       const d = c === GRASS ? '#55a83e' : '#3c8636', l = c === GRASS ? '#8bd662' : '#5fb24e';
       for (let i = 0; i < 3; i++) { const x = (R(i) * 13) | 0, y = 2 + ((R(i + 9) * 12) | 0); P(x, y, 1, 2, d); P(x + 2, y, 1, 2, d); P(x + 1, y + 1, 1, 1, d); }
@@ -227,7 +230,17 @@ window.E2Art = (() => {
       const [c, g] = mk(CH * T, CH * T); g.translate(-cx * CH * T, -cy * CH * T);
       for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) drawTile(g, cx * CH + x, cy * CH + y, f);
       const x0 = cx * CH * T, y0 = cy * CH * T, x1 = x0 + CH * T, y1 = y0 + CH * T;
-      for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) drawDecal(g, d);
+      for (const d of M.decals) if (d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) {
+        if (!d.field) { drawDecal(g,d); continue; }
+        g.save();
+        g.beginPath();
+        for(let y=cy*CH;y<(cy+1)*CH;y++) for(let x=cx*CH;x<(cx+1)*CH;x++) {
+          if(tileAt(x,y)===GRASS) g.rect(x*T,y*T,T,T);
+        }
+        g.clip();
+        if (!window.EuroLand || !EuroLand.field(g,d,x0,y0,x1,y1)) drawDecal(g,d);
+        g.restore();
+      }
       drawRail(g, x0, y0, x1, y1);
       e.f[f] = c;
     }
