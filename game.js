@@ -450,29 +450,28 @@
   /* ---------- The desk browser: one big window the desks share ---------- */
   function drawRalphDesk() {
     if (!ok(room.im)) return;
-    // Reuse the painted workstation and its floor shadow at the room's native scale.
+    // Match the lower teal laptop and its painted shadow, clear of the meeting aisle.
     g.save();
     g.translate(-cam.x, -cam.y);
     g.scale(room.pw / room.ref[0], room.ph / room.ref[1]);
     g.imageSmoothingEnabled = true;
-    g.drawImage(room.im, 906, 325, 214, 106, 1120, 325, 214, 106);
-    const gold = g.createLinearGradient(0, 391, 0, 408);
-    gold.addColorStop(0, '#ffe4a1');
-    gold.addColorStop(1, '#e5b95e');
-    g.fillStyle = gold;
-    g.fillRect(1204, 391, 46, 17);
-    g.fillStyle = '#291c15';
-    g.font = '900 14px monospace';
+    g.drawImage(room.im, 1054, 587, 138, 103, 866, 700, 138, 103);
+    g.fillStyle = '#062840';
+    g.fillRect(909, 756, 50, 15);
+    g.fillStyle = '#ffdf85';
+    g.font = 'bold 13px monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('RALPH', 1227, 400);
+    g.fillText('RALPH', 934, 764);
     g.restore();
   }
-  const ralphProfile = 'https://e2.life/people/ralph/';
   function openDesk(title, url) {
-    $('#ralphDashboard').hidden = url !== ralphProfile;
-    const h = $('#deskOv'); h.hidden = false; P.dir = 3; keys.clear(); $('#deskTitle').textContent = title; const lk = $('#deskLink'); lk.href = url; const nk = $('#deskNoteLink'); nk.href = url; nk.textContent = url.replace('https://', ''); const f = $('#deskFrame'); let src = url, tok = ''; try { tok = localStorage.getItem('oa_token') || ''; } catch (e) {} if (tok && url !== ralphProfile && (url.indexOf('llamachat.lol') >= 0 || url.indexOf('e2.life') >= 0)) src = url + '#t=' + encodeURIComponent(tok); /* first-party pages take the game's login in the fragment, so the desk opens already signed in (Dave, Nov 22 2026) */ if (f.dataset.u !== src) { f.dataset.u = src; f.src = src; } f.hidden = false; sfx.door(); }
-  function closeDesk() { $('#deskOv').hidden = true; }
+    const h = $('#deskOv'); h.hidden = false; P.dir = 3; keys.clear(); $('#deskTitle').textContent = title; const lk = $('#deskLink'); lk.href = url; const nk = $('#deskNoteLink'); nk.href = url; nk.textContent = url.replace('https://', ''); const f = $('#deskFrame'); let src = url, tok = ''; try { tok = localStorage.getItem('oa_token') || ''; } catch (e) {} if (tok && (url.indexOf('llamachat.lol') >= 0 || url.indexOf('e2.life') >= 0)) src = url + '#t=' + encodeURIComponent(tok); /* first-party pages take the game's login in the fragment, so the desk opens already signed in (Dave, Nov 22 2026) */ if (f.dataset.u !== src) { f.dataset.u = src; f.src = src; } f.hidden = false; sfx.door(); }
+  function closeDesk() {
+    const frame = $('#deskFrame');
+    if (frame.dataset.u?.startsWith('ralph-desktop.html')) frame.contentWindow?.postMessage('desk-closed', location.origin);
+    $('#deskOv').hidden = true;
+  }
   $('#deskX').onclick = closeDesk; $('#deskOv').addEventListener('pointerdown', e => { if (e.target.id === 'deskOv') closeDesk(); });
   /* The Orange Store script is heavy (it carries the product photos), so
      it loads on first use instead of at boot (review item E). */
@@ -1018,7 +1017,7 @@
     if (sp.snd === 'empcart') { const was = !!S.foodie; if (!was) { S.foodie = true; save(); } grantItem('empanada'); if (window.E2PaintTippy) E2PaintTippy(); sfx.found(); banner(was ? 'Another empanada! Free' : 'Empanada! Restaurants unlocked', "Ermalieh's empanada cart", 2600); return; }
     if (sp.snd && sp.snd.startsWith('customs_') && window.E2Customs) { E2Customs.open(sp.snd); return; } if (sp.snd && sp.snd.startsWith('cab:')) { const cn = { ast: 'Asteroids', brk: 'Breakout', rail: 'Rail Runner', snk: 'Snake', flp: 'Flappy Flight', e2: 'E2 World' }[sp.snd.slice(4)]; if (cn) { openDesk(cn, 'https://openarcade.lol/cabinetgames/?g=' + sp.snd.slice(4) + '&v=2'); setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } } if (sp.snd === 'beachrun') { openDesk('Beach Run!', 'https://e2.life/BeachRun/'); return; } if (sp.snd === 'ridgerunner') { openDesk('Ridge Runner', 'https://openarcade.lol/play/coastalridgegp2/'); return; } if (sp.snd === 'pong') { openPong(); return; } if (sp.snd === 'missions') { openBoard(); return; } if (sp.snd === 'claw') { playClaw(); return; } if (sp.snd === 'ermstories') { openDesk("Ermalieh's Stories", 'https://booktube.lol/authors/ermalieh/'); return; } if (sp.snd === 'piano') { openPiano({ x: sp.x - 16, y: sp.y - 20, spr: { width: 32, height: 26 } }); return; } if (sp.snd === 'atm') { openAtm(); return; } if (sp.snd === 'hub') { openHub(); return; } if (sp.snd === 'design') { openDesign(); return; } if (sp.snd === 'hiring') { openHiring(); return; } if (sp.snd === 'partner') { openPartner(); return; } if (sp.snd === 'commerce') { openDesk('Commerce', 'https://e2.life/commerce'); return; } if (sp.snd === 'davedesk') { openDesk("Dave's Dashboard", 'https://e2.life/d/'); return; } if (sp.snd === 'harshdesk') { openDesk("Harsh's Games", 'https://openarcade.lol/harshgames/'); return; } if (sp.snd === 'davepage') { openDesk("Dave's Computer", 'https://e2.life/DaveComputer/'); return; } if (sp.snd === 'dhpage') { openDesk("Harsh's Computer", 'https://e2.life/dh/'); return; } if (sp.snd === 'harshvid') { openDesk('Harsh From India', 'https://youboob.lol/watch/daily-life-of-harsh'); return; } if (sp.snd === 'analytics') { openDesk('Analytics', 'https://e2.life/analytics/'); return; } if (sp.snd === 'goals') { openDesk('Goals', 'https://e2.life/goals/'); return; } if (sp.snd === 'llama') { openDesk('LlamaChat', 'https://llamachat.lol/'); return; } if (sp.snd === 'studio') { openDesk('The Studio', 'https://www.thestudio.io/'); return; } if (sp.snd === 'shippy') { openDesk('Shippy: Recent Shipments', 'https://e2.life/shippy/'); return; } if (sp.snd === 'updates') { openDesk('E2 Updates', 'https://e2.life/updates/'); return; }
 
-        if (sp.snd === 'glove') { noteTalked('glove'); if (window.E2Talk) E2Talk.open({ id: 'glove', name: 'G Love', x: sp.x, y: sp.y, lines: ['You are on E2 Radio, baby. I take requests, so ask me for a song and the whole island hears it.', 'Funk, soul, and the classics. That is the format, and the format is forever.', 'See a record you like in the crates? Point me at it and I will spin it.'] }); return; } if (sp.snd === 'scoreboard') { openDesk('E2 Scoreboard', 'https://e2.life/scoreboard/'); return; } if (sp.snd === 'dineshdesk') { openDesk('Servers', 'https://e2.life/servers/'); return; } if (sp.snd === 'mikedesk') { openDesk("Mike's Computer: Tasks", 'https://openarcade.lol/mike/'); return; } if (sp.snd === 'ralphdesk') { openDesk("Ralph’s laptop", ralphProfile); return; } if (sp.snd === 'samdesk') { openDesk("Sam's Computer: Community Scoreboard", 'https://openarcade.lol/sam/scoreboard/'); return; } if (sp.snd === 'quezzastore') { openDesk("Quezza's Store", 'https://tenerr.net/quezza'); return; } if (sp.snd === 'sallydesk') { openDesk("Sally's Computer: Music", 'https://openarcade.lol/sally/'); return; } if (sp.snd === 'chadwickdesk') { openDesk("Chadwick's Computer: Gym", 'https://openarcade.lol/chadwick/'); return; } if (sp.snd === 'stevedesk') { openDesk("Steve's Computer: Incentives", 'https://e2.life/bounties/'); return; } if (sp.snd === 'chestcoin') { if (chestClaimed()) sp.li = 1; else { chestCollect(); sp.li = 0; } } const me = sp.name === 'me'; say({ id: me ? S.id : null, name: me ? C.CAST[S.id].name : sp.name, face: spotFace(sp) }, sp.lines[sp.li++ % sp.lines.length]); if (sp.snd === 'woof') { tone(300, .09, 'square', .06, -80); setTimeout(() => tone(340, .1, 'square', .06, -90), 170); } if (sp.meet && sp.meet !== S.id && !S.met.includes(sp.meet)) { S.met.push(sp.meet); sfx.meet(); hud(); save(); checkWin(); } }
+        if (sp.snd === 'glove') { noteTalked('glove'); if (window.E2Talk) E2Talk.open({ id: 'glove', name: 'G Love', x: sp.x, y: sp.y, lines: ['You are on E2 Radio, baby. I take requests, so ask me for a song and the whole island hears it.', 'Funk, soul, and the classics. That is the format, and the format is forever.', 'See a record you like in the crates? Point me at it and I will spin it.'] }); return; } if (sp.snd === 'scoreboard') { openDesk('E2 Scoreboard', 'https://e2.life/scoreboard/'); return; } if (sp.snd === 'dineshdesk') { openDesk('Servers', 'https://e2.life/servers/'); return; } if (sp.snd === 'mikedesk') { openDesk("Mike's Computer: Tasks", 'https://openarcade.lol/mike/'); return; } if (sp.snd === 'ralphdesk') { openDesk("Ralph’s laptop", 'ralph-desktop.html?v=2'); return; } if (sp.snd === 'samdesk') { openDesk("Sam's Computer: Community Scoreboard", 'https://openarcade.lol/sam/scoreboard/'); return; } if (sp.snd === 'quezzastore') { openDesk("Quezza's Store", 'https://tenerr.net/quezza'); return; } if (sp.snd === 'sallydesk') { openDesk("Sally's Computer: Music", 'https://openarcade.lol/sally/'); return; } if (sp.snd === 'chadwickdesk') { openDesk("Chadwick's Computer: Gym", 'https://openarcade.lol/chadwick/'); return; } if (sp.snd === 'stevedesk') { openDesk("Steve's Computer: Incentives", 'https://e2.life/bounties/'); return; } if (sp.snd === 'chestcoin') { if (chestClaimed()) sp.li = 1; else { chestCollect(); sp.li = 0; } } const me = sp.name === 'me'; say({ id: me ? S.id : null, name: me ? C.CAST[S.id].name : sp.name, face: spotFace(sp) }, sp.lines[sp.li++ % sp.lines.length]); if (sp.snd === 'woof') { tone(300, .09, 'square', .06, -80); setTimeout(() => tone(340, .1, 'square', .06, -90), 170); } if (sp.meet && sp.meet !== S.id && !S.met.includes(sp.meet)) { S.met.push(sp.meet); sfx.meet(); hud(); save(); checkWin(); } }
     else if (a.t === 'roomDoor') goThrough(() => enterDoor(a.dx, a.id));
     else if (a.t === 'door') { if (!foodGate(a.d)) { if (window.E2Euro && E2Euro.inEuro(P.x, P.y) && a.d.b && a.d.b.enter === 'bigben') boardDone('euro_london'); goThrough(() => enterRoom(a.d)); } }
     else if (a.t === 'train') { P.train = true; sfx.door(); banner('E2 Express', TR.at ? 'All aboard' : 'Hold on', 1800); boardDone('train'); }
@@ -1522,7 +1521,7 @@
       g.fillStyle = '#ffd23f'; g.fillRect((room.dx || room.w * 8) - 20 - cam.x, room.h * T - 5 - cam.y, 40, 5); g.fillStyle = '#c8384a'; g.fillRect((room.dx || room.w * 8) - 18 - cam.x, room.h * T - 4 - cam.y, 36, 4);
       for (const dd of (room.hideDoors ? [] : (room.doors || []))) { const X = dd[0] - cam.x, Y = 8 - cam.y; g.fillStyle = '#231a2e'; g.fillRect(X - 12, Y - 2, 24, 28); g.fillStyle = '#8a5a3a'; g.fillRect(X - 10, Y, 20, 26); g.fillStyle = '#74482c'; g.fillRect(X - 8, Y + 2, 7, 22); g.fillRect(X + 1, Y + 2, 7, 22); g.fillStyle = '#ffd23f'; g.fillRect(X - 3, Y - 6, 6, 3); g.fillRect(X + 5, Y + 13, 2, 2); const tr = W.ROOMS[dd[1]]; if (tr && tr.name) { g.font = 'bold ' + Math.round(7 * Math.min(3, Math.max(1, 3 / ZE))) + 'px sans-serif'; g.textAlign = 'center'; const lbl = tr.name.replace(/['’]s Room$/, ''); g.fillStyle = '#231a2e'; g.fillText(lbl, X + 1, Y - 7); g.fillStyle = '#ffd23f'; g.fillText(lbl, X, Y - 8); g.textAlign = 'start'; } }
       }
-      if (room === W.ROOMS.oficina) list.push({ y: 234, draw: drawRalphDesk });
+      if (room === W.ROOMS.oficina) list.push({ y: 445, draw: drawRalphDesk });
       for (const it of room.items) list.push({ y: it.flat ? -1 : it.top ? 9999 : it.y + it.spr.height - 3, draw: () => { const s2 = it.anim ? it.anim[wf] : it.spr; if (s2) g.drawImage(s2, it.x - cam.x, it.y - cam.y); } });
       if (room.id === 'welcome' && !coinClaimed()) { const cp = coinPos(); if (cp) list.push({ y: cp[1] + 8, draw: () => drawCoin(cp[0], cp[1]) }); }
       if (room.id === 'welcome') list.push({ y: 340, draw: () => drawBoard() });
@@ -2247,7 +2246,7 @@
     else if (at0 === 'ski' && window.E2Euro) { E2Euro.goto('ski'); setTimeout(() => { if (window.E2Ski) E2Ski.open(); }, 200); }
     if (at0 === 'ralphdesk') {
       const office = doors.find(d => d.b.enter === 'oficina');
-      if (office) { enterRoom(office); P.x = 726; P.y = 248; }
+      if (office) { enterRoom(office); P.x = 554; P.y = 460; }
     }
     if (at0 === 'irish') {
       const hall = doors.find(d => d.b.enter === 'chateau');
