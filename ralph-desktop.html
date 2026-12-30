@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ralph’s Computer</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;font:13px Tahoma,Arial,sans-serif;background:#008080;color:#111;user-select:none}
+button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+button{border:0;background:none;padding:4px 8px}
+main{height:calc(100dvh - 38px);position:relative;background:radial-gradient(#ffffff10 1px,transparent 1px) 0 0/22px 22px;overflow:hidden}
+aside{display:flex;flex-flow:column wrap;align-content:flex-start;height:100%;gap:8px;padding:10px}
+aside>*{width:94px;padding:5px 0;text-align:center;color:white;text-shadow:1px 1px 2px black}
+aside>*:hover,aside>*:focus-visible{outline:1px dotted white;background:#00008040}
+i{display:grid;place-items:center;margin:0 auto 6px;background:linear-gradient(145deg,#ffffff36,transparent 50%,#0003),var(--color);width:54px;height:54px;border-radius:14px;box-shadow:inset 0 1px 1px #fff9,inset 0 -3px 3px #0003,0 4px 8px #002c3480;font:normal 30px Arial;text-shadow:1px 2px 1px #0004}
+.raised,header button,footer button,section,nav,.tools a{background:#c0c0c0;box-shadow:inset 1px 1px white,inset -1px -1px #181818,inset 2px 2px #ddd,inset -2px -2px #777}
+.inset,textarea,iframe,footer button[aria-pressed=true],footer button:active,header button:active{box-shadow:inset 1px 1px #777,inset -1px -1px #fff,inset 2px 2px #222,inset -2px -2px #ddd}
+section{position:absolute;display:flex;flex-direction:column;padding:4px;min-width:min(286px,100%);min-height:min(185px,100%);overflow:hidden;resize:both;filter:drop-shadow(3px 5px 3px #00232950)}
+section.max{inset:0!important;width:100%!important;height:100%!important;resize:none}
+header{display:flex;align-items:center;gap:3px;background:#777;color:white;padding:3px;min-height:27px;cursor:move;touch-action:none}
+.active header{background:linear-gradient(90deg,#000079,#1667b1)}
+header b{flex:1;padding-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{color:black;font:bold 15px Arial;width:22px;height:21px;padding:0}
+.tools,section small{display:flex;align-items:center;gap:6px;padding:4px;font-size:12px}
+.tools span{background:white;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:6px}
+.tools a{padding:6px 10px}
+iframe,textarea{background:white;flex:1;width:100%;border:0;min-height:0;padding:2px}
+textarea{resize:none;padding:10px;font:16px/1.5 monospace}
+body.drag iframe{pointer-events:none}
+footer{height:38px;padding:4px;display:flex;gap:4px;background:#c0c0c0;border-top:2px outset white;position:relative;z-index:10001}
+footer button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;max-width:165px;text-align:left}
+footer button[aria-pressed=true]{background:#dedede;font-weight:bold}
+#start{flex:none;font-size:15px;font-weight:bold}
+#start strong{color:#00447b;font-style:italic}
+time{margin-left:auto;padding:6px 9px;white-space:nowrap}
+nav{position:absolute;bottom:36px;left:3px;z-index:10002;padding:4px 4px 4px 34px;width:220px}
+nav strong{position:absolute;inset:4px auto 4px 4px;background:linear-gradient(#008080,navy);color:white;writing-mode:vertical-rl;transform:rotate(180deg);padding:6px;font-size:15px}
+nav>*:not(strong){display:block;width:100%;text-align:left;padding:10px}
+nav>*:hover,nav>*:focus{background:navy;color:white}
+#player{background:#282939;color:#bfc0d1;padding:10px;flex:1;overflow:auto}
+#track{background:#06120a;color:#89ff48;font:bold 16px monospace;padding:10px;border:2px inset #676777}
+audio{width:100%;height:36px;margin:8px 0}
+#player button{display:block;width:100%;text-align:left;color:#b6fd80;font:14px monospace}
+#player button.selected{background:navy;color:white}
+#photo img{object-fit:contain;min-height:0;flex:1;background:#161622}
+@media(max-height:500px){aside{gap:2px;padding:4px}i{width:36px;height:36px;font-size:22px;border-radius:9px;margin-bottom:3px}}
+</style>
+<main>
+<aside aria-label="Desktop">
+<button data-app="profile"><i style="--color:#2875cd">👤</i>Ralph’s E2</button>
+<button data-app="music"><i style="--color:#171724;color:#ffd83e">♫</i>Music Player</button>
+<a href="https://muse.ai/library/artifacts/roy-tip-jar-dash-website" target="_blank" rel="noopener noreferrer"><i style="--color:#e48c0b">🪙</i>Roy Tip Jar ↗</a>
+<button data-app="notes"><i style="--color:#139855">📝</i>Notepad</button>
+<button data-app="photo"><i style="--color:#b34c80">🌄</i>My Room</button>
+</aside>
+<section id="profile" data-title="Ralph’s E2" hidden>
+<div class="tools">Address <span class="inset">https://e2.life/people/ralph/</span><a href="https://e2.life/people/ralph/" target="_blank" rel="noopener">Open ↗</a></div>
+<iframe title="Ralph’s E2 profile" src="https://e2.life/people/ralph/"></iframe>
+</section>
+<section id="music" data-title="Music Player" hidden>
+<div id="player"><div id="track"></div><audio controls preload="none"></audio></div>
+</section>
+<section id="notes" data-title="Notepad" hidden>
+<textarea aria-label="Personal notes" placeholder="Write your own notes here…"></textarea>
+<small id="saved">Local notes · Only on this device</small>
+</section>
+<section id="photo" data-title="My Room" hidden><img src="room-ralph.jpg" alt="Ralph’s room"><small>room-ralph.jpg</small></section>
+</main>
+<nav hidden><strong>Ralph · E2 World</strong></nav>
+<footer><button id="start" aria-expanded="false"><strong>E2</strong> Start</button><time></time></footer>
+<script>
+const $=q=>document.querySelector(q), area=$('main'), menu=$('nav'), start=$('#start');
+const apps=[...document.querySelectorAll('section')];
+function showMenu(on){menu.hidden=!on;start.setAttribute('aria-expanded',on)}
+start.onclick=()=>showMenu(menu.hidden);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('nav,#start'))showMenu(false)},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')showMenu(false)});
+function activate(win){
+  const order=apps.filter(w=>!w.hidden&&w!==win).sort((a,b)=>a.style.zIndex-b.style.zIndex);
+  if(win)order.push(win);
+  for(const w of apps){
+    w.classList.toggle('active',w===order.at(-1));
+    w.task.setAttribute('aria-pressed',w.classList.contains('active'));
+  }
+  order.forEach((w,i)=>w.style.zIndex=i+1);
+}
+function position(w,x,y){
+  if(w.classList.contains('max'))return;
+  const px=Math.max(0,Math.min(x,area.clientWidth-w.offsetWidth));
+  const py=Math.max(0,Math.min(y,area.clientHeight-w.offsetHeight));
+  Object.assign(w.style,{left:px+'px',top:py+'px',maxWidth:area.clientWidth-px+'px',maxHeight:area.clientHeight-py+'px'});
+}
+function openApp(w){
+  w.hidden=w.task.hidden=false;
+  activate(w);showMenu(false);
+  if(!w.style.width){
+    const wide=area.clientWidth>640, first=w.id==='profile';
+    const x=wide?(first?120:area.clientWidth*.28):0;
+    const y=first?14:38;
+    w.style.width=Math.min(area.clientWidth-x-(wide?20:0),first?960:w.id==='music'?370:530)+'px';
+    w.style.height=Math.min(area.clientHeight-24,first?720:365)+'px';
+    position(w,x,y);
+  }else position(w,w.offsetLeft,w.offsetTop);
+  if(w.id==='notes')$('textarea').focus();
+}
+const audio=$('audio');
+function hide(w,close=false){
+  w.hidden=true;
+  if(close){w.task.hidden=true;if(w.id==='music')audio.pause()}
+  activate();
+}
+for(const w of apps){
+  const bar=document.createElement('header');
+  bar.innerHTML='<b></b><button aria-label="Minimize">_</button><button aria-label="Maximize">□</button><button aria-label="Close window">×</button>';
+  bar.firstChild.textContent=w.dataset.title;
+  w.prepend(bar);
+  const [min,max,close]=bar.querySelectorAll('button');
+  const task=w.task=document.createElement('button');
+  task.hidden=true;task.textContent=w.dataset.title;$('time').before(task);
+  task.onclick=()=>w.classList.contains('active')?hide(w):openApp(w);
+  min.onclick=()=>hide(w);
+  close.onclick=()=>hide(w,true);
+  max.onclick=()=>{
+    const full=w.classList.toggle('max');
+    max.setAttribute('aria-label',full?'Restore':'Maximize');
+    position(w,w.offsetLeft,w.offsetTop);
+  };
+  bar.ondblclick=e=>{if(!e.target.closest('button'))max.click()};
+  w.onpointerdown=()=>activate(w);
+  bar.onpointerdown=e=>{
+    if(e.target.closest('button')||w.classList.contains('max'))return;
+    const dx=e.clientX-w.offsetLeft,dy=e.clientY-w.offsetTop;
+    bar.setPointerCapture(e.pointerId);document.body.classList.add('drag');
+    bar.onpointermove=p=>position(w,p.clientX-dx,p.clientY-dy);
+  };
+  bar.onlostpointercapture=()=>{bar.onpointermove=null;document.body.classList.remove('drag')};
+}
+for(const icon of $('aside').children){
+  const item=icon.cloneNode(true);
+  item.firstChild.remove();menu.append(item);
+  if(icon.dataset.app)item.onclick=icon.onclick=()=>openApp(document.getElementById(icon.dataset.app));
+  else item.onclick=()=>showMenu(false);
+}
+addEventListener('resize',()=>apps.filter(w=>!w.hidden).forEach(w=>{
+  w.style.maxWidth='100%';w.style.maxHeight='100%';position(w,w.offsetLeft,w.offsetTop);
+}));
+const notes=$('textarea'),key='e2-ralph-local-notes';
+try{notes.value=localStorage.getItem(key)||''}catch{}
+notes.oninput=()=>{
+  try{localStorage.setItem(key,notes.value);$('#saved').textContent='Saved on this device'}
+  catch{$('#saved').textContent='Storage unavailable · Keep this window open'}
+};
+const tracks=[['Island Theme','findisland-nes'],['Arcade','nes-arcade'],['Town Square','nes-town'],['Waterfront','nes-water']];
+function selectTrack(i,play){
+  $('#track').textContent='0'+(i+1)+' · '+tracks[i][0];
+  audio.src='music/'+tracks[i][1]+'.mp3';
+  [...document.querySelectorAll('#player button')].forEach((b,n)=>b.classList.toggle('selected',i===n));
+  audio.onended=()=>selectTrack((i+1)%tracks.length,true);
+  if(play)audio.play().catch(()=>{$('#track').textContent='Press Play to resume'});
+}
+tracks.forEach(([name],i)=>{
+  const b=document.createElement('button');b.textContent='0'+(i+1)+'  '+name;b.onclick=()=>selectTrack(i,true);$('#player').append(b);
+});
+selectTrack(0,false);
+addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data==='desk-closed')audio.pause()});
+function clock(){const now=new Date();$('time').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});$('time').title=now.toDateString()}
+clock();setInterval(clock,10000);
+openApp($('#profile'));
+</script>
+</html>

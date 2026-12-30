@@ -322,7 +322,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #partnerFrame[hidden]+#partnerNote{display:grid}#partnerNote a{font-size:18px;padding:12px 22px}
 #deskOv{position:absolute;inset:0;background:rgba(20,30,22,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:grid;place-items:center;z-index:5}
 #deskBox{width:min(97vw,1500px);height:min(94vh,1000px);background:#f7f8f6;border:1px solid rgba(255,255,255,.65);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(23,43,28,.35);color:#23262b}
-#deskBar #ralphDashboard[hidden]{display:none}#deskBar #ralphDashboard{background:#087f79;color:white;border:none;border-radius:18px;font-weight:800;padding:8px 12px;cursor:pointer}#deskBar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px 10px 18px;background:transparent}#deskBar b{font-weight:900;color:#20242a;font-size:17px;margin-right:auto}
+#deskBar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px 10px 18px;background:transparent}#deskBar b{font-weight:900;color:#20242a;font-size:17px;margin-right:auto}
 #deskBar a{color:#fff;background:#2e7cf6;font-weight:800;font-size:14px;padding:8px 14px;border-radius:999px;text-decoration:none}
 #deskNote a{color:#fff;background:#2e7cf6;font-weight:800;font-size:14px;padding:8px 14px;border-radius:999px;text-decoration:none}
 #deskX{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid rgba(30,40,30,.07);background:rgba(255,255,255,.85);color:#2b2f36;box-shadow:0 2px 6px rgba(23,43,28,.12);font:800 22px/1 var(--ui);cursor:pointer}
@@ -416,7 +416,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div id="tippy" hidden><div id="tippyBox"><div id="tippyBar"><img src="atm.webp" alt=""><b>E2 Bank ATM</b><a id="tippyLink" href="https://tippy.lol/" target="_blank" rel="noopener">Open Tippy in a new tab</a><button id="tippyX" type="button" aria-label="Close">&times;</button></div><iframe id="tippyFrame" title="Tippy, your real account"></iframe><div id="tippyNote">This ATM connects to Tippy, where your real account and balance live.<br><a href="https://tippy.lol/" target="_blank" rel="noopener">tippy.lol</a></div></div></div>
 <div id="hiring" hidden><div id="hiringBox"><div id="hiringBar"><b>Hiring HQ</b><a id="hiringLink" href="https://e2.life/hiringhq/" target="_blank" rel="noopener">Open in a new tab</a><button id="hiringX" type="button" aria-label="Close">&times;</button></div><iframe id="hiringFrame" title="Hiring HQ"></iframe><div id="hiringNote">Haddie's desk runs Hiring HQ, where the E2 hiring work lives.<br><a href="https://e2.life/hiringhq/" target="_blank" rel="noopener">e2.life/hiringhq</a></div></div></div>
 <div id="partner" hidden><div id="partnerBox"><div id="partnerBar"><b>Partnerships</b><a id="partnerLink" href="https://openarcade.lol/partnerships/" target="_blank" rel="noopener">Open in a new tab</a><button id="partnerX" type="button" aria-label="Close">&times;</button></div><iframe id="partnerFrame" title="Partnerships"></iframe><div id="partnerNote">Hank's desk runs the partnership work for E2.<br><a href="https://openarcade.lol/partnerships/" target="_blank" rel="noopener">openarcade.lol/partnerships</a></div></div></div>
-<div id="deskOv" hidden><div id="deskBox"><div id="deskBar"><b id="deskTitle">Desk</b><a hidden id="ralphDashboard" href="https://muse.ai/library/artifacts/roy-tip-jar-dash-website" target="_blank" rel="noopener noreferrer" title="Open Roy Tip Jar Dashboard in Muse (new tab)">Roy Tip Jar Dashboard ↗</a><a id="deskLink" href="#" target="_blank" rel="noopener">Open in a new tab</a><button id="deskX" type="button" aria-label="Close">&times;</button></div><iframe id="deskFrame" title="Desk" allowfullscreen allow="fullscreen"></iframe><div id="deskNote">This desk opens a page from the E2 web.<br><a id="deskNoteLink" href="#" target="_blank" rel="noopener">open it</a></div></div></div>
+<div id="deskOv" hidden><div id="deskBox"><div id="deskBar"><b id="deskTitle">Desk</b><a id="deskLink" href="#" target="_blank" rel="noopener">Open in a new tab</a><button id="deskX" type="button" aria-label="Close">&times;</button></div><iframe id="deskFrame" title="Desk" allowfullscreen allow="fullscreen"></iframe><div id="deskNote">This desk opens a page from the E2 web.<br><a id="deskNoteLink" href="#" target="_blank" rel="noopener">open it</a></div></div></div>
 <div id="pianoUI" hidden><div id="keys"><button type="button">A</button><button type="button">S</button><button type="button">D</button><button type="button">F</button><button type="button">G</button><button type="button">H</button><button type="button">J</button><button type="button">K</button><button type="button">L</button></div><button id="pianoUp" class="pill" type="button">Stand up</button></div>
 <div id="title" hidden>
   <div id="titleVer">V0.1</div>
@@ -436,7 +436,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div id="dropSheet" hidden><div class="dsCard"><div class="dsT">🎁 Airdrop Tippy pesos</div><div class="dsSub">From your Tippy balance. Whoever walks over the coin pile in the next 75 seconds shares it.</div><div class="dsRow"><button type="button" data-amt="1">₱1</button><button type="button" data-amt="5">₱5</button><button type="button" data-amt="10">₱10</button><button type="button" data-amt="20">₱20</button><button type="button" data-amt="50">₱50</button></div><button id="dropX" type="button">Cancel</button></div></div>
 <script src="chars.js?v=12"></script>
 <script src="art.js?v=78"></script>
-<script src="world.js?v=162"></script>
+<script src="world.js?v=163-ralph"></script>
 <script src="euro-fill.js?v=1"></script>
 <script src="euro-rooms.js?v=2"></script>
 <script src="euro-land.js?v=2"></script>
@@ -449,7 +449,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <script src="frosthaven-assets-6.js?v=20"></script>
 <script src="frosthaven-assets-7.js?v=20"></script>
 <script src="frosthaven.js?v=33"></script>
-<script src="game.js?v=223-ralph"></script>
+<script src="game.js?v=225-ralph"></script>
 
 <script src="mqtt.min.js?v=1"></script>
 <script src="net.js?v=76"></script>
