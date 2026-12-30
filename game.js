@@ -465,11 +465,55 @@
     g.fillText('RALPH', 934, 764);
     g.restore();
   }
+  let ralphDim = false, bloomUntil = 0;
+  function useRalphRoom(id) {
+    if (id === 'lamp') {
+      ralphDim = !ralphDim;
+      sfx.door();
+      banner(ralphDim ? 'Night lighting' : 'Lights on', "Ralph's room", 1300);
+    } else if (id === 'plant') {
+      bloomUntil = clock + 12;
+      sfx.found();
+      banner('Fresh blooms', 'The plants perk up', 1400);
+    } else if (id === 'notes' || id === 'music') {
+      openDesk(id === 'music' ? 'Record collection' : 'Project notebook', 'ralph-desktop.html?v=3&app=' + id);
+    } else {
+      const titles = { rain:'City rain', bed:'Bedtime', chair:'Reading nook', arcade:'Star Catcher', chest:'Keepsake chest' };
+      if (titles[id]) openDesk(titles[id], 'ralph-room.html?view=' + id);
+    }
+  }
+  function paintRalphRoom() {
+    g.save();
+    g.translate(-cam.x,-cam.y);
+    g.scale(room.pw/1024,room.ph/683);
+    if (ralphDim) {
+      const light=g.createRadialGradient(518,130,88,518,130,510);
+      light.addColorStop(0,'#10184425'); light.addColorStop(1,'#070e3bbd');
+      g.fillStyle=light; g.fillRect(0,0,1024,683);
+    }
+    g.fillStyle='#b9edff94';
+    for(let i=0;i<58;i++){
+      const x=405+(i*71)%215, y=(i*37+clock*(85+i%5*25))%185;
+      if(y>12+Math.abs(x-512)*.63)g.fillRect(x,y,1.5,8);
+    }
+    if(clock<bloomUntil) for(const [x,y] of [[390,205],[619,230],[732,450],[292,434]]) {
+      for(let i=0;i<5;i++){
+        const a=x+Math.cos(i*4)*24,b=y+Math.sin(i*4)*17;
+        g.fillStyle=i%2?'#ff86b6':'#ffda62';g.fillRect(a-6,b-3,12,6);g.fillRect(a-3,b-6,6,12);
+        g.fillStyle='#fff5bf';g.fillRect(a-2,b-2,4,4);
+      }
+    }
+    g.restore();
+  }
   function openDesk(title, url) {
     const h = $('#deskOv'); h.hidden = false; P.dir = 3; keys.clear(); $('#deskTitle').textContent = title; const lk = $('#deskLink'); lk.href = url; const nk = $('#deskNoteLink'); nk.href = url; nk.textContent = url.replace('https://', ''); const f = $('#deskFrame'); let src = url, tok = ''; try { tok = localStorage.getItem('oa_token') || ''; } catch (e) {} if (tok && (url.indexOf('llamachat.lol') >= 0 || url.indexOf('e2.life') >= 0)) src = url + '#t=' + encodeURIComponent(tok); /* first-party pages take the game's login in the fragment, so the desk opens already signed in (Dave, Nov 22 2026) */ if (f.dataset.u !== src) { f.dataset.u = src; f.src = src; } f.hidden = false; sfx.door(); }
   function closeDesk() {
     const frame = $('#deskFrame');
     if (frame.dataset.u?.startsWith('ralph-desktop.html')) frame.contentWindow?.postMessage('desk-closed', location.origin);
+    if (frame.dataset.u?.startsWith('ralph-room.html')) {
+      frame.src = 'about:blank';
+      delete frame.dataset.u;
+    }
     $('#deskOv').hidden = true;
   }
   $('#deskX').onclick = closeDesk; $('#deskOv').addEventListener('pointerdown', e => { if (e.target.id === 'deskOv') closeDesk(); });
@@ -1010,7 +1054,7 @@
     else if (a.t === 'trainoff') { if (window.E2Euro && E2Euro.alightTrain) E2Euro.alightTrain(); }
     else if (a.t === 'exitride') { const c = P.ride; P.ride = null; swimOK = true; const p = freeSpot(Math.round(c.x), Math.round(c.y + 22), 5, 3, 0, null, 150); swimOK = false; if (p) { P.x = p[0]; P.y = p[1]; } sfx.out(); }
     else if (a.t === 'exit') { const c = P.car, side = c.dir === 1 || c.dir === 2; const espr = c.spr[DIRNAMES[c.dir]] || c.spr.down, ehw = Math.max(9, (espr.width >> 1) - 3), ehh = Math.max(7, (espr.height >> 1) - 5); let p = null; swimOK = true; for (const [dx, dy] of side ? [[0, ehh + 16], [0, -ehh - 24], [-(ehw + 18), 0], [ehw + 18, 0]] : [[-(ehw + 14), 0], [ehw + 14, 0], [0, ehh + 18], [0, -ehh - 24]]) if (!blocked(c.x + dx, c.y + dy, 5, 3, 0)) { p = [c.x + dx, c.y + dy]; break; } if (!p) { for (let r = 24; r <= 104 && !p; r += 8) for (let k = 0; k < 16; k++) { const x = c.x + Math.cos(k * Math.PI / 8) * r, y = c.y + Math.sin(k * Math.PI / 8) * r; if (!blocked(x, y, 5, 3, 0)) { p = [x, y]; break; } } } swimOK = false; if (!p) { banner(c.boat ? 'Get closer to the shore' : c.balloon ? 'No clear spot to land below' : 'No room to hop out here', 'Hmm', 1500); return; } P.car = null; c.v = 0; P.x = p[0]; P.y = p[1]; sfx.out(); }
-    else if (a.t === 'spot') { const sp = a.sp; if (sp.snd === 'euro_atlas') { toggleMap(); window.__mapFrame?.('euro'); return; } if (window.E2Euro && E2Euro.inEuro(P.x, P.y) && /Eiffel Tower|Paris/i.test(sp.what || '')) boardDone('euro_paris'); if (sp.what === 'the Euroville welcome board') { openBoard(); return; } if (sp.snd === 'monstertruck') { const _mtn = (new URLSearchParams(location.search).get('name') || localStorage.getItem('e2w2d-nick') || '').trim() || C.CAST[S.id].name; openDesk('Monster Truck Alley', 'https://openarcade.lol/monstertruckalley/?name=' + encodeURIComponent(_mtn) + '&char=' + encodeURIComponent(S.id)); /* Dec 3 2026: pass identity so the Alley multiplayer shows your real name + avatar */ setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } if (sp.snd === 'dirtbike') { openDesk('E2 Dirtbike Ride', 'https://openarcade-api.dlaneycreative.workers.dev/play/e2-bike-racing/'); /* fixed Nov 30 2026: the old URL 404ed (uploads have no page on openarcade.lol; they play from the API worker) and Dave renamed the game E2 Dirtbike Ride */ setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } if (sp.snd === 'hoops') { if (window.E2Hoops) E2Hoops.open(); return; } if (sp.snd === 'ski_open') { openDesk('Ski Freeze', 'https://openarcade.lol/play/skifreeze/'); setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } /* Dave, Nov 30 2026: the Alps ski spot pops up Ski Freeze, the full Open Arcade game, instead of the built-in E2Ski mini run. ski.js is untouched; restore it by putting E2Ski.open() back here. */ if (sp.snd && sp.snd.startsWith('ferry_') && window.E2Euro && E2Euro.startFerry) { E2Euro.startFerry(sp.snd === 'ferry_to_e2' ? 'e2' : 'euro'); return; } if (sp.snd === 'eurotrain' && window.E2Euro && E2Euro.boardTrain) { E2Euro.boardTrain(); return; } if (sp.snd === 'enter_skycastle') { goThrough(() => enterDoor(960, 'skycastle')); return; } if (room && room.id === 'eiffel' && /stairs/.test(sp.what || '')) { const ent = (room.doors || []).find(dd => dd[1] === 'eiffel-top'); goThrough(() => enterDoor((ent && ent[0]) || 384, 'eiffel-top')); return; }
+    else if (a.t === 'spot') { const sp = a.sp; if (room === W.ROOMS.ralph && sp.snd?.startsWith('ralph-')) { useRalphRoom(sp.snd.slice(6)); return; } if (sp.snd === 'euro_atlas') { toggleMap(); window.__mapFrame?.('euro'); return; } if (window.E2Euro && E2Euro.inEuro(P.x, P.y) && /Eiffel Tower|Paris/i.test(sp.what || '')) boardDone('euro_paris'); if (sp.what === 'the Euroville welcome board') { openBoard(); return; } if (sp.snd === 'monstertruck') { const _mtn = (new URLSearchParams(location.search).get('name') || localStorage.getItem('e2w2d-nick') || '').trim() || C.CAST[S.id].name; openDesk('Monster Truck Alley', 'https://openarcade.lol/monstertruckalley/?name=' + encodeURIComponent(_mtn) + '&char=' + encodeURIComponent(S.id)); /* Dec 3 2026: pass identity so the Alley multiplayer shows your real name + avatar */ setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } if (sp.snd === 'dirtbike') { openDesk('E2 Dirtbike Ride', 'https://openarcade-api.dlaneycreative.workers.dev/play/e2-bike-racing/'); /* fixed Nov 30 2026: the old URL 404ed (uploads have no page on openarcade.lol; they play from the API worker) and Dave renamed the game E2 Dirtbike Ride */ setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } if (sp.snd === 'hoops') { if (window.E2Hoops) E2Hoops.open(); return; } if (sp.snd === 'ski_open') { openDesk('Ski Freeze', 'https://openarcade.lol/play/skifreeze/'); setTimeout(() => { const fr = $('#deskFrame'); if (fr) { try { fr.focus(); } catch (e) {} } }, 400); return; } /* Dave, Nov 30 2026: the Alps ski spot pops up Ski Freeze, the full Open Arcade game, instead of the built-in E2Ski mini run. ski.js is untouched; restore it by putting E2Ski.open() back here. */ if (sp.snd && sp.snd.startsWith('ferry_') && window.E2Euro && E2Euro.startFerry) { E2Euro.startFerry(sp.snd === 'ferry_to_e2' ? 'e2' : 'euro'); return; } if (sp.snd === 'eurotrain' && window.E2Euro && E2Euro.boardTrain) { E2Euro.boardTrain(); return; } if (sp.snd === 'enter_skycastle') { goThrough(() => enterDoor(960, 'skycastle')); return; } if (room && room.id === 'eiffel' && /stairs/.test(sp.what || '')) { const ent = (room.doors || []).find(dd => dd[1] === 'eiffel-top'); goThrough(() => enterDoor((ent && ent[0]) || 384, 'eiffel-top')); return; }
     if (sp.snd && sp.snd.startsWith('frost_') && window.E2Frost && E2Frost.spot(sp.snd, sp)) return; // Frosthaven activities route
     if (sp.snd && sp.snd.startsWith('clothes')) { if (window.E2Clothes) window.E2Clothes.open(sp.snd); return; } if (sp.snd && sp.snd.startsWith('zelda_') && window.E2ZeldaCastle) { E2ZeldaCastle.interact(sp.snd, sp); return; }
     if (sp.snd && sp.snd.startsWith('orange_')) { if (window.OrangeStore) { OrangeStore.interact(sp.snd, sp); return; } loadOrange(() => { if (window.OrangeStore) OrangeStore.interact(sp.snd, sp); }); return; }
@@ -1486,7 +1530,7 @@
     // paintings looked low res, crushed to unit size then blown back up). Sprites
     // stay nearest-neighbor crisp; the paintings get real resolution to sample.
     // Match the final viewport for Irish so the painting is sampled only once.
-    const nativeRoom = room === W.ROOMS.irish;
+    const nativeRoom = room === W.ROOMS.irish || room === W.ROOMS.ralph;
     const SS = Math.min(3, Math.max(1, Math.round(ZE / 3)));
     const fvx = nativeRoom ? cv.width : Math.ceil(cv.width / ZE) * SS;
     const fvy = nativeRoom ? cv.height : Math.ceil(cv.height / ZE) * SS;
@@ -1521,6 +1565,7 @@
       g.fillStyle = '#ffd23f'; g.fillRect((room.dx || room.w * 8) - 20 - cam.x, room.h * T - 5 - cam.y, 40, 5); g.fillStyle = '#c8384a'; g.fillRect((room.dx || room.w * 8) - 18 - cam.x, room.h * T - 4 - cam.y, 36, 4);
       for (const dd of (room.hideDoors ? [] : (room.doors || []))) { const X = dd[0] - cam.x, Y = 8 - cam.y; g.fillStyle = '#231a2e'; g.fillRect(X - 12, Y - 2, 24, 28); g.fillStyle = '#8a5a3a'; g.fillRect(X - 10, Y, 20, 26); g.fillStyle = '#74482c'; g.fillRect(X - 8, Y + 2, 7, 22); g.fillRect(X + 1, Y + 2, 7, 22); g.fillStyle = '#ffd23f'; g.fillRect(X - 3, Y - 6, 6, 3); g.fillRect(X + 5, Y + 13, 2, 2); const tr = W.ROOMS[dd[1]]; if (tr && tr.name) { g.font = 'bold ' + Math.round(7 * Math.min(3, Math.max(1, 3 / ZE))) + 'px sans-serif'; g.textAlign = 'center'; const lbl = tr.name.replace(/['’]s Room$/, ''); g.fillStyle = '#231a2e'; g.fillText(lbl, X + 1, Y - 7); g.fillStyle = '#ffd23f'; g.fillText(lbl, X, Y - 8); g.textAlign = 'start'; } }
       }
+      if (room === W.ROOMS.ralph) paintRalphRoom();
       if (room === W.ROOMS.oficina) list.push({ y: 445, draw: drawRalphDesk });
       for (const it of room.items) list.push({ y: it.flat ? -1 : it.top ? 9999 : it.y + it.spr.height - 3, draw: () => { const s2 = it.anim ? it.anim[wf] : it.spr; if (s2) g.drawImage(s2, it.x - cam.x, it.y - cam.y); } });
       if (room.id === 'welcome' && !coinClaimed()) { const cp = coinPos(); if (cp) list.push({ y: cp[1] + 8, draw: () => drawCoin(cp[0], cp[1]) }); }
@@ -2248,9 +2293,9 @@
       const office = doors.find(d => d.b.enter === 'oficina');
       if (office) { enterRoom(office); P.x = 554; P.y = 460; }
     }
-    if (at0 === 'irish') {
+    if (at0 === 'irish' || at0 === 'ralph') {
       const hall = doors.find(d => d.b.enter === 'chateau');
-      const door = W.ROOMS.chateau.doors.find(([,id]) => id === 'irish');
+      const door = W.ROOMS.chateau.doors.find(([,id]) => id === at0);
       if (hall && door) { enterRoom(hall); enterDoor(door[0], door[1]); }
     }
     const INTERIOR_AT = { 'eiffel-in': 'eiffel', 'eiffel-top': 'eiffel-top', 'colosseum-in': 'colosseum', 'bigben-in': 'bigben', 'sagrada-in': 'sagradain', 'pantheon-in': 'pantheon', 'pisa-in': 'pisain', 'observatory-in': 'euroobs', 'castle-in': 'eurocastle', 'e2-lookout': 'e2lookout', 'e2lookout': 'e2lookout' };

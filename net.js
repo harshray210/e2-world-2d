@@ -181,6 +181,24 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
     if (G.freeSpot) for (const [ox, oy] of [[18, 0], [-18, 0], [0, 18], [0, -18], [26, 26], [-26, 26], [26, -26], [-26, -26]]) { const s = G.freeSpot(p.x + ox, p.y + oy); if (s && Math.hypot(s[0] - p.x, s[1] - p.y) > 10) { G.go(s[0], s[1]); return; } }
     G.go(p.x, p.y);
   }
+  // Group duplicate custom display names only in the roster. Keep account
+  // records separate for tips, chat and other identity-sensitive operations.
+  function rosterPeers() {
+    const rows = new Map(), now = Date.now();
+    const self = normalizedName(myName());
+    for (const [pid, p] of peers) {
+      const nick = normalizedName(p.nm || '');
+      const custom = nick && !defaultNames.has(nick);
+      if (custom && nick === self) continue;
+      const key = custom ? 'name:' + nick : 'pid:' + pid;
+      const current = rows.get(key);
+      // Keep the selection stable while both sessions are sending heartbeats.
+      if (!current || (now - current[1].seen > 6500 && p.seen > current[1].seen)) {
+        rows.set(key, [pid, p]);
+      }
+    }
+    return rows;
+  }
   function renderPeople() {
     // Built with DOM nodes and textContent, never innerHTML (review item
     // 0b): the pid and the display name both arrive from the network.
@@ -197,7 +215,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
       return d;
     };
     list.append(mkRow('me', myName() + ' (you)', whereName(myW(), window.E2Game && E2Game.P ? E2Game.P.x : null, window.E2Game && E2Game.P ? E2Game.P.y : null), false, null, (window.E2Game && E2Game.S) ? E2Game.S.id : ''));
-    for (const [pid, p] of peers) { const go = canTeleport(p); list.append(mkRow(go ? 'go' : '', peerName(p), whereName(p.w, p.x, p.y), go, pid, p.c)); }
+    for (const [pid, p] of rosterPeers().values()) { const go = canTeleport(p); list.append(mkRow(go ? 'go' : '', peerName(p), whereName(p.w, p.x, p.y), go, pid, p.c)); }
   }
   function teleportTo(p) {
     const G = window.E2Game; if (!G) return;
@@ -549,20 +567,56 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
     const one = u => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = u; sc.onload = () => window.mqtt ? res() : rej(0); sc.onerror = () => rej(0); document.head.append(sc); });
     return urls.reduce((p, u) => p.catch(() => window.mqtt ? 0 : one(u)), Promise.reject(0));
   }
-  // Peers who vanished by silence (a backgrounded tab, a sleeping phone)
-  // are remembered for five minutes: when they reappear inside that
-  // window they were never really gone, so no "left" and no "is here"
-  // toast (Harsh, Dec 2 2026: switching tabs or apps dropped the
-  // connection and spammed joined/left messages for someone who never
-  // left). A real quit (the pagehide goodbye) still toasts as before.
-  const recentGone = new Map();
+  // A reload creates a new MQTT id. Prefer account ids, then custom nicknames.
+  // Never collapse unrelated guests who just picked the same default character.
+  const defaultNames = new Set(['guest', ...Object.values(NAMES).map(n => n.toLowerCase())]);
+  const normalizedName = n => clean(n).normalize('NFKC').replace(/[\u200b-\u200f\u2060\ufeff]/g, '').trim().toLowerCase();
+  const recentVisits = new Map();
+  const standby = new Map();
+  function visitKeys(pid, p) {
+    const keys = ['session:' + pid];
+    if (p.uid) keys.push('account:' + p.uid);
+    if (p.nm) keys.push('name:' + normalizedName(p.nm));
+    return keys;
+  }
+  function rememberVisit(pid, p, now) {
+    const keys = visitKeys(pid, p);
+    const returning = keys.some(k => recentVisits.has(k) && now - recentVisits.get(k) < 300000);
+    for (const k of keys) recentVisits.set(k, now);
+    return returning;
+  }
+  function acceptSession(pid, uid, name, now) {
+    const nick = normalizedName(name);
+    const custom = nick && !defaultNames.has(nick);
+    if (!uid && !custom) return true;
+    for (const [otherId, other] of peers) {
+      if (otherId === pid) continue;
+      const same = uid && other.uid ? uid === other.uid : custom && normalizedName(other.nm) === nick;
+      if (!same) continue;
+      // Do not let alternating heartbeats steal the visible slot back.
+      // Allow a backup to take over if the active session goes silent.
+      if (now - other.seen < 6500 && (standby.has(pid) || (other.uid && !uid))) {
+        standby.set(pid, now);
+        lastRaw.delete(pid);
+        if (peers.has(pid)) dropPeer(pid, true);
+        return false;
+      }
+      standby.set(otherId, now);
+      rememberVisit(otherId, other, now);
+      lastRaw.delete(otherId);
+      peers.delete(otherId);
+      liveCharsCache = null;
+    }
+    standby.delete(pid);
+    return true;
+  }
   function dropPeer(pid, quiet) {
     const p = peers.get(pid); if (!p) return;
     peers.delete(pid);
     lastRaw.delete(pid);
     liveCharsCache = null;
-    if (quiet) recentGone.set(pid, Date.now());
-    else if (Date.now() - bornAt > 5000) toast(peerName(p) + ' left', 2000);
+    rememberVisit(pid, p, Date.now());
+    if (!quiet && Date.now() - bornAt > 5000) toast(peerName(p) + ' left', 2000);
     hudCount();
   }
   function myRoomKey() {
@@ -582,7 +636,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
     return 'in E2 World 3D';
   }
   function hudCount() {
-    const n = 1 + peers.size;
+    const n = 1 + rosterPeers().size;
     const el = $('#chatNNet'); if (el) el.textContent = n + ' here';
     const b = $('#peopleNNet'); if (b) b.textContent = n;
     const pb = $('#bPeopleNet'); if (pb) pb.title = n === 1 ? "Just you right now (P)" : n + ' people playing (P)';
@@ -608,26 +662,28 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
     // brokers with different latencies. Pin each peer to the first broker
     // heard from; another broker takes over only after 1.5s of silence.
     if (p && bi !== undefined && p.bi !== undefined && bi !== p.bi && now - (p.biT || 0) < 1500) return;
+    const uid = 'u' in o ? (typeof o.u === 'string' && /^\d+$/.test(o.u) ? o.u : '') : (p?.uid || '');
+    const name = 'nm' in o ? (typeof o.nm === 'string' ? clean(o.nm) : '') : (p?.nm || '');
+    if (isNew || uid !== p.uid || name !== p.nm) {
+      const localAccount = uid && window.E2Verified && window.E2Verified();
+      if (localAccount && String(localAccount.uid) === uid) {
+        if (p) dropPeer(pid, true);
+        lastRaw.delete(pid);
+        return;
+      }
+      if (!acceptSession(pid, uid, name, now)) return;
+    }
     if (!p) { p = { x: o.x * U2PX, y: o.y * U2PX, tx: 0, ty: 0, dir: 0, t: Math.random() * 4, sayClock: 0, tpT: 0, rdT: 0, say: '', sayT: 0, w: null, buf: [], off: 0, vx: 0, vy: 0, cv: -1, pr: -1, c: 'dave', cOK: false }; peers.set(pid, p); }
     if (bi !== undefined) { p.bi = bi; p.biT = now; }
     if (typeof o.ts === 'number') { const off = now - o.ts; if (!p.off || off < p.off) p.off = off; else p.off += (off - p.off) * 0.01; }
     const prevCOK = p.cOK;
     if ('c' in o) { p.cRaw = typeof o.c === 'string' ? o.c : ''; p.cOK = CAST.includes(o.c); p.c = p.cOK ? o.c : 'dave'; }
-    if ('nm' in o) p.nm = typeof o.nm === 'string' ? clean(o.nm) : '';
+    p.nm = name;
     if ('of' in o) { const nof = typeof o.of === 'string' ? o.of : ''; if (nof !== (p.of || '') && (typeof o.ts !== 'number' || o.ts >= (p.ofTs || 0))) { p.of = nof; p.ofTs = typeof o.ts === 'number' ? o.ts : Date.now(); if (window.E2Game && E2Game.clearFrames) E2Game.clearFrames(); } }
-    if ('u' in o) p.uid = (typeof o.u === 'string' && /^\d+$/.test(o.u)) ? o.u : '';
+    p.uid = uid;
     if ('nh' in o) p.nh = o.nh ? 1 : 0;   // npc-host capable (a real game client; the bots never set it)
     if ('mtg' in o) p.mtg = o.mtg ? 1 : 0;   // a team meeting is on in La Oficina (late-joiner catch-up)
     if (isNew || prevCOK !== p.cOK) liveCharsCache = null;
-    // You are never your own peer: a second tab or device signed into the
-    // same account is the same person, not another player. (Dave's
-    // duplicate Dave stood in the Welcome Center, Nov 22 2026.)
-    if (p.uid) { const vv = window.E2Verified && window.E2Verified(); if (vv && vv.uid && vv.uid === p.uid) { peers.delete(pid); liveCharsCache = null; hudCount(); return; } }
-    // One person, one body (Dave, Nov 22 2026): the same account live on two
-    // sessions (phone + computer, or a stale tab still open) drew two Harshes
-    // and made him blink between rooms. A verified uid owns one peer entry;
-    // the session that just spoke is the one that stays.
-    if (p.uid) for (const [pid2, p2] of peers) if (pid2 !== pid && p2.uid === p.uid) { peers.delete(pid2); liveCharsCache = null; }
     // Stale-packet guard (Harsh, Dec 2 2026): the same stream arrives on
     // three brokers at three different lags, so a packet OLDER than the
     // newest sample already buffered is a ghost from a slower broker. The
@@ -693,7 +749,11 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
         }
       }
     }
-    if (isNew) { const rg = recentGone.get(pid); recentGone.delete(pid); if (now - bornAt > 5000 && !(rg && now - rg < 300000)) toast(peerName(p) + ' is here 👋', 2400); hudCount(); }
+    if (isNew) {
+      const returning = rememberVisit(pid, p, now);
+      if (!returning && now - bornAt > 5000) toast(peerName(p) + ' is here 👋', 2400);
+      hudCount();
+    }
     const sy = o.say;
     if (sy && typeof sy.m === 'string' && +sy.t > p.sayClock) {
       const fresh = p.sayClock !== 0 || now - ((+sy.t || 0) + (p.off || 0)) < 8000;
@@ -811,6 +871,9 @@ if (!CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.pr
       // 45s of silence before a peer fades out, and the fade is silent
       // (Harsh, Dec 2 2026): a backgrounded tab's timers throttle hard,
       // so the old 7s expiry dropped people who had only switched tabs.
+      for (const [key, time] of recentVisits) if (now - time >= 300000) recentVisits.delete(key);
+      for (const [key, time] of standby) if (now - time >= 45000) standby.delete(key);
+      for (const [key, time] of goneAt) if (now - time >= 10000) goneAt.delete(key);
       for (const [pid, p] of peers) if (now - p.seen > 45000) dropPeer(pid, true);
       // Meeting catch-up: walking into La Oficina while a meeting is
       // already on (someone's state carries mtg) joins the same meeting.

@@ -166,6 +166,7 @@ selectTrack(0,false);
 addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data==='desk-closed')audio.pause()});
 function clock(){const now=new Date();$('time').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});$('time').title=now.toDateString()}
 clock();setInterval(clock,10000);
-openApp($('#profile'));
+const requested = new URLSearchParams(location.search).get('app');
+openApp(apps.find(w=>w.id===requested)||$('#profile'));
 </script>
 </html>
